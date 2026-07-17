@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(php -v)",
+      "PowerShell(composer *)",
+      "PowerShell(node -v)",
+      "PowerShell(npm.cmd -v)"
+    ]
+  }
+}
