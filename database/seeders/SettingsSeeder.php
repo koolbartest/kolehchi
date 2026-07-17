@@ -1,0 +1,34 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Setting;
+use Illuminate\Database\Seeder;
+
+/**
+ * کلیدهای اولیه طبق DATA_MODEL_V1.md بخش 17. مقادیر فقط Default هستند و
+ * از پنل Admin (SettingsManager) قابل تغییرند؛ هیچ مقدار تجاری Hard-code
+ * در کد اپلیکیشن استفاده نمی‌شود.
+ */
+class SettingsSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $defaults = [
+            'registration_fee_cad' => ['value' => 20, 'group' => 'verification', 'public' => false],
+            'free_active_listings_per_month' => ['value' => 2, 'group' => 'listings', 'public' => false],
+            'listing_default_expiry_days' => ['value' => 30, 'group' => 'listings', 'public' => false],
+            'support_email' => ['value' => 'support@koolbarvancouver.com', 'group' => 'general', 'public' => true],
+            'support_telegram_username' => ['value' => 'koolbarvancouver_support', 'group' => 'general', 'public' => true],
+            'telegram_publish_enabled' => ['value' => false, 'group' => 'telegram', 'public' => false],
+            'maintenance_mode' => ['value' => false, 'group' => 'general', 'public' => true],
+        ];
+
+        foreach ($defaults as $key => $meta) {
+            Setting::firstOrCreate(
+                ['key' => $key],
+                ['value_json' => $meta['value'], 'group' => $meta['group'], 'is_public' => $meta['public']]
+            );
+        }
+    }
+}

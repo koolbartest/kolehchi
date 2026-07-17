@@ -1,0 +1,67 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\AuditLogController;
+use App\Http\Controllers\Api\Admin\SettingController;
+use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| /api/v1 — فقط Phase 1 API Surface (طبق API_ENDPOINT_PLAN_V1.md بخش پایانی)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('v1')->group(function () {
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1');
+
+    // نام Route عمداً متفاوت از نسخه وب (`verification.verify`) است تا
+    // تداخل نام هنگام `php artisan route:cache` رخ ندهد (رفع اشکال
+    // گزارش‌شده در بازبینی Revision 1).
+    //
+    // رفع اشکال Revision 3 مورد ۵: قبلاً این Route نیازمند `auth:sanctum`
+    // بود — یعنی کاربری که فقط از طریق API ثبت‌نام کرده (بدون Token در
+    // Header همان درخواست GET که از کلیک روی لینک ایمیل می‌آید — یک
+    // درخواست مرورگر ساده هرگز Header Authorization ندارد) هرگز نمی‌توانست
+    // این لینک را با موفقیت باز کند. اکنون این Route فقط به `signed` نیاز
+    // دارد؛ صحت درخواست با امضای URL (غیرقابل جعل، مبتنی بر APP_KEY) +
+    // تطبیق id/hash داخل AuthController::verifyEmail() تضمین می‌شود، نه با
+    // Session/Token. رجوع به App\Notifications\ApiVerifyEmailNotification
+    // و REVIEW_FIXES_R3.md مورد ۵ برای تحلیل کامل امنیتی این تصمیم.
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('api.verification.verify');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/email/verification-notification', [AuthController::class, 'sendVerification'])->middleware('throttle:6,1');
+
+        Route::get('/me', [ProfileController::class, 'me']);
+        Route::patch('/me/profile', [ProfileController::class, 'updateProfile']);
+        Route::patch('/me/privacy', [ProfileController::class, 'updatePrivacy']);
+        Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar']);
+        Route::delete('/me/avatar', [ProfileController::class, 'deleteAvatar']);
+
+        // account.active اضافه شد: توکن معتبر کاربر suspended/banned برای
+        // Endpointهای Admin API پذیرفته نمی‌شود (رفع اشکال Revision 1).
+        //
+        // رفع اشکال Revision 4 مورد ۷: قبلاً Email Verification روی هیچ
+        // Route ای زیر /api/v1/admin اجباری نبود — یک کاربر Staff که هنوز
+        // ایمیلش را تأیید نکرده (اما نقش Admin/Moderator/... دارد) می‌توانست
+        // با Token معتبر خودش وارد پنل Admin API شود. اکنون `verified`
+        // (Alias پیش‌فرض Laravel برای EnsureEmailIsVerified) به این گروه
+        // اضافه شده؛ درخواست بدون ایمیل تأییدشده با abort(403) متوقف
+        // می‌شود که (چون `expectsJson()` صادق است) از همان مسیر Envelope
+        // یکنواخت خطای API عبور می‌کند (رجوع به bootstrap/app.php، Renderer
+        // عمومی HttpExceptionInterface که در Revision 3 مورد ۹ اضافه شد).
+        Route::prefix('admin')->middleware(['admin.staff', 'account.active', 'verified'])->group(function () {
+            Route::get('/users', [AdminUserController::class, 'index']);
+            Route::get('/settings', [SettingController::class, 'index']);
+            Route::patch('/settings/{key}', [SettingController::class, 'update']);
+            Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        });
+    });
+});

@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'brand_name' => 'Koolbar Vancouver',
+    'app_tagline' => 'A platform for cargo shipping, travelers, and travel companions for the Vancouver Persian-speaking community — Phase 1 (Authentication & Profile)',
+    'nav_dashboard' => 'Dashboard',
+    'nav_profile' => 'Profile',
+    'nav_admin_panel' => 'Admin Panel',
+    'logout' => 'Log out',
+    'welcome' => 'Welcome, :name',
+    'account_status_label' => 'Account status',
+    'email_verified_label' => 'Email verified',
+    'yes' => 'Yes',
+    'no' => 'No',
+    'dashboard_future_note' => 'Active listings, contact requests, verification status, and pending reviews will be added to this dashboard in later phases.',
+    'login_button' => 'Log in',
+    'register_button' => 'Register',
+    'phase1_scope_note' => 'Cargo, traveler, companion, and search sections will be enabled in later phases of this project.',
+    'offline_title' => 'No internet connection',
+    'offline_body' => 'Please check your connection and try again.',
+    'maintenance_title' => 'Site temporarily unavailable',
+    'maintenance_body' => 'The platform is currently under maintenance. Please try again shortly.',
+    'resource_not_found' => 'The requested resource was not found.',
+    'generic_error' => 'Something went wrong. Please try again.',
+];

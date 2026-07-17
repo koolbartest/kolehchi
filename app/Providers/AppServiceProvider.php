@@ -2,23 +2,87 @@
 
 namespace App\Providers;
 
+use App\Models\AdminAuditLog;
+use App\Models\Setting;
+use App\Models\User;
+use App\Policies\AuditLogPolicy;
+use App\Policies\SettingPolicy;
+use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Setting::class, SettingPolicy::class);
+        Gate::policy(AdminAuditLog::class, AuditLogPolicy::class);
+
+        // رفع اشکال Revision 3 مورد ۶: طبق ROLE_PERMISSION_MATRIX.md ستون
+        // Owner و Super Admin در همه ردیف‌ها «✓» (دسترسی کامل) است. قبلاً
+        // این دو نقش هیچ Permission واقعی Spatie نداشتند (RoleSeeder عمداً
+        // هیچ Permission را خودکار Assign نمی‌کند) و کد فقط با
+        // `hasAnyRole([...])` پراکنده در چند Policy این را شبیه‌سازی
+        // می‌کرد — یعنی هر Permission جدیدی که در فازهای بعد اضافه شود
+        // (مثل approve-traveler-verifications) به‌طور پیش‌فرض برای Owner
+        // هم مسدود می‌ماند مگر جداگانه اضافه شود. Gate::before این دو نقش
+        // را به‌صورت متمرکز و ایمن Bypass می‌کند؛ نقش‌های دیگر (admin,
+        // verification_admin, moderator) از این Gate عبور نمی‌کنند و باید
+        // طبق ماتریس Permission واقعی داشته باشند یا در Policy رد شوند.
+        // هشدار حیاتی: Gate::before برای *هر* Ability در کل اپلیکیشن اجرا
+        // می‌شود و اگر true برگرداند، متد واقعی Policy اصلاً فراخوانی
+        // نمی‌شود. اگر Ability های حساس به Self-action (ban/suspend/
+        // reactivate/assignRole — رجوع به رفع اشکال Revision 3 مورد ۳ در
+        // UserPolicy) از این قاعده مستثنا نشوند، این Gate::before به‌طور
+        // ناخواسته قید «هیچ‌کس حتی Owner نتواند خودش را Ban/Suspend کند»
+        // را از بین می‌برد (چون دیگر هرگز به کد واقعی Policy که آن قید را
+        // بررسی می‌کند نمی‌رسد). برای همین این Ability های خاص صراحتاً از
+        // Bypass عمومی مستثنا شده‌اند تا همیشه از مسیر واقعی UserPolicy
+        // (با قید Self-action) عبور کنند.
+        $selfActionSensitiveAbilities = ['ban', 'suspend', 'reactivate', 'assignRole'];
+
+        Gate::before(function (User $user, string $ability) use ($selfActionSensitiveAbilities) {
+            if (in_array($ability, $selfActionSensitiveAbilities, true)) {
+                return null;
+            }
+
+            return $user->hasAnyRole(['owner', 'super_admin']) ? true : null;
+        });
+
+        // رفع اشکال Revision 4 مورد ۲: نسخه Revision 3 اینجا به‌صورت دستی
+        // `Event::listen(Registered::class, SendEmailVerificationNotification::class)`
+        // ثبت می‌کرد، با این توضیح که «اسکلت خام Laravel 11+ این Mapping
+        // را دیگر خودکار ثبت نمی‌کند». این ادعا در بازبینی مستقل Revision 3
+        // نادرست تشخیص داده شد: Laravel به‌صورت داخلی (از طریق
+        // `Illuminate\Auth\AuthServiceProvider`، بخشی از خود Framework Core،
+        // نه اسکلت تولیدشده توسط `laravel new`) این Listener را برای هر
+        // مدلی که Contract `Illuminate\Contracts\Auth\MustVerifyEmail` را
+        // پیاده‌سازی کند (که مدل `User` این پروژه از Revision 3 به بعد واقعاً
+        // این کار را می‌کند — هم Contract و هم Trait واقعی) به‌طور خودکار
+        // ثبت می‌کند. ثبت دستی تکراری آن اینجا یا بی‌اثر بود (اگر Laravel
+        // خودش هم ثبت کند، Listener فقط یک‌بار اجرا می‌شود چون هر دو به یک
+        // Handler اشاره دارند) یا در بدترین حالت می‌توانست به ارسال دوبار
+        // Notification منجر شود اگر رفتار داخلی Laravel در نسخه‌ای متفاوت
+        // باشد. برای اجتناب کامل از این ابهام، ثبت دستی حذف شد و اکنون
+        // اتکا به‌طور کامل و مستند به رفتار پیش‌فرض مستندشده رسمی Laravel
+        // است (https://laravel.com/docs/verification). این رفتار با
+        // `tests/Feature/Auth/RegistrationTest.php::test_web_registration_sends_exactly_one_verification_notification`
+        // به‌صورت صریح (دقیقاً یک Notification، نه صفر و نه دو) سنجیده
+        // می‌شود. مسیر API همچنان مستقل است: `AuthController::register()`
+        // به‌جای Fire کردن `Registered`، مستقیماً
+        // `App\Notifications\ApiVerifyEmailNotification` را می‌فرستد —
+        // پس این دو Flow (وب/API) هرگز با هم تداخل نمی‌کنند.
+
+        // اجباری کردن HTTPS برای لینک‌های Generate شده در Production (Password Reset، Email Verify).
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
     }
 }

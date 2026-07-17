@@ -1,7 +1,82 @@
 <?php
 
+use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Livewire\Admin\AuditLogViewer;
+use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
+use App\Http\Livewire\Admin\SettingsManager;
+use App\Http\Livewire\Admin\UserManagement;
+use App\Http\Livewire\Auth\ForgotPassword;
+use App\Http\Livewire\Auth\Login;
+use App\Http\Livewire\Auth\Register;
+use App\Http\Livewire\Auth\ResetPassword;
+use App\Http\Livewire\Profile\ChangePassword;
+use App\Http\Livewire\Profile\EditProfile;
+use Illuminate\Support\Facades\Auth as AuthFacade;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+/*
+|--------------------------------------------------------------------------
+| Phase 1 Routes
+|--------------------------------------------------------------------------
+| فقط Authentication، Profile، Admin Foundation. هیچ Route مربوط به
+| Listings/Search/Verification/Payments/Contact/Reviews/Reports/Ads/Telegram
+| در این فایل تعریف نمی‌شود (طبق محدوده قطعی Phase 1).
+*/
+
+Route::view('/', 'welcome')->name('home');
+
+// --- Guest only ---
+Route::middleware('guest')->group(function () {
+    Route::get('/register', Register::class)->name('register');
+    Route::get('/login', Login::class)->name('login');
+    Route::get('/forgot-password', ForgotPassword::class)->name('password.request');
+    Route::get('/reset-password/{token}', ResetPassword::class)->name('password.reset');
 });
+
+Route::post('/logout', function () {
+    AuthFacade::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+
+    return redirect()->route('home');
+})->middleware('auth')->name('logout');
+
+// --- Email verification (وب) ---
+Route::middleware('auth')->group(function () {
+    Route::get('/verify-email', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+});
+
+// --- Re-authentication برای عملیات حساس (Password Confirmation استاندارد Laravel) ---
+Route::middleware('auth')->group(function () {
+    Route::get('/confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+    Route::post('/confirm-password', [ConfirmablePasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.confirm.store');
+});
+
+// --- Authenticated + verified + active account ---
+Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
+    Route::view('/dashboard', 'dashboard')->name('dashboard');
+    Route::get('/profile', EditProfile::class)->name('profile.edit');
+    Route::get('/profile/password', ChangePassword::class)->name('profile.password');
+});
+
+// --- Admin Panel (Phase 1: Users, Settings, Audit Log) ---
+// account.active اضافه شد: کاربر suspended/banned (حتی اگر نقش Staff داشته
+// باشد) نباید به پنل مدیریت دسترسی داشته باشد (رفع اشکال Revision 1).
+Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', AdminDashboard::class)->name('dashboard');
+    Route::get('/users', UserManagement::class)->name('users');
+    Route::get('/settings', SettingsManager::class)->name('settings');
+    Route::get('/audit-log', AuditLogViewer::class)->name('audit-log');
+});
+
+// --- PWA offline fallback ---
+Route::view('/offline', 'offline')->name('offline');

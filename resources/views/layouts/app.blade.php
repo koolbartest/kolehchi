@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ config('app.name') }}</title>
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <meta name="theme-color" content="#C8102E">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans min-h-screen">
+    <header class="bg-brand-red text-white">
+        <nav class="max-w-4xl mx-auto flex items-center justify-between p-4">
+            <a href="{{ route('dashboard') }}" class="font-bold">{{ __('common.brand_name') }}</a>
+            <div class="flex items-center gap-4 text-sm">
+                <a href="{{ route('dashboard') }}">{{ __('common.nav_dashboard') }}</a>
+                <a href="{{ route('profile.edit') }}">{{ __('common.nav_profile') }}</a>
+                @auth
+                    @if(auth()->user()->hasAnyRole(['owner','super_admin','admin','verification_admin','moderator']))
+                        <a href="{{ route('admin.dashboard') }}">{{ __('common.nav_admin_panel') }}</a>
+                    @endif
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit">{{ __('common.logout') }}</button>
+                    </form>
+                @endauth
+            </div>
+        </nav>
+    </header>
+    <main class="max-w-4xl mx-auto p-4">
+        {{ $slot }}
+    </main>
+    @livewireScripts
+</body>
+</html>

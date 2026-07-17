@@ -1,0 +1,56 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+/**
+ * نقش‌های ثابت طبق ROLE_PERMISSION_MATRIX.md.
+ * مجوزهای «با مجوز» ذکرشده در ماتریس (مثل ban-users برای Admin) به‌صورت
+ * Permission جداگانه تعریف می‌شوند تا هر Instance بتواند جدا فعال/غیرفعال شود.
+ */
+class RoleSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $roles = ['owner', 'super_admin', 'admin', 'verification_admin', 'moderator', 'user'];
+
+        foreach ($roles as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+
+        $permissions = [
+            'ban-users',
+            'manage-settings',
+            'manage-advertisements',
+            'confirm-manual-payments',
+            'approve-traveler-verifications',
+            // Revision 4 مورد ۶: طبق ROLE_PERMISSION_MATRIX.md نقش Moderator
+            // فقط «طبق Permission» می‌تواند Warning/Suspend موقت اعمال کند —
+            // خود نقش Moderator به‌تنهایی کافی نیست. warn-users در Phase 1
+            // به هیچ Gate واقعی متصل نیست چون ویژگی Warning هنوز ساخته
+            // نشده (خارج از Scope Phase 1)؛ فقط از هم‌اکنون Permission آن
+            // Seed می‌شود تا وقتی ویژگی Warning در فاز بعد اضافه شد، از
+            // همین Permission (بدون Migration جدید) استفاده کند.
+            'suspend-users',
+            'warn-users',
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+        }
+
+        // Owner و Super Admin به‌صورت پیش‌فرض همه Permissionهای فوق را دارند
+        // (از طریق hasAnyRole در Policyها بررسی می‌شود، نه صرفاً Permission
+        // مستقیم)؛ اما برای Admin که «با مجوز» عمل می‌کند، Permission را
+        // به‌صورت صریح در پنل Role Management (فاز بعد) قابل تخصیص می‌کنیم.
+        // در Phase 1 هیچ Permission به‌صورت خودکار به Admin یا Moderator داده
+        // نمی‌شود تا اصل کمترین دسترسی رعایت شود؛ Owner باید صریحاً از پنل
+        // Role Management (فاز بعد) یا مستقیماً در دیتابیس تخصیص دهد. رجوع
+        // به App\Policies\UserPolicy::suspend() برای اجرای واقعی این قاعده:
+        // Moderator بدون Permission «suspend-users» اجازه Suspend موقت
+        // ندارد، حتی اگر نقش او Moderator باشد.
+    }
+}

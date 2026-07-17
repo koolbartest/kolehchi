@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'پروفایل من',
+    'display_name' => 'نام نمایشی',
+    'avatar' => 'عکس پروفایل',
+    'bio' => 'درباره من',
+    'country' => 'کشور (کد دو حرفی)',
+    'city' => 'شهر',
+    'phone' => 'شماره تلفن',
+    'telegram_username' => 'نام کاربری تلگرام (اختیاری)',
+    'telegram_username_placeholder' => 'بدون @',
+    'telegram_user_id' => 'شناسه عددی تلگرام (اختیاری)',
+    'privacy_legend' => 'حریم خصوصی تماس',
+    'show_phone' => 'نمایش شماره تلفن به دیگران پس از پذیرش درخواست ارتباط',
+    'show_telegram' => 'نمایش نام کاربری تلگرام به دیگران پس از پذیرش درخواست ارتباط',
+    'contact_preference' => 'روش تماس ترجیحی',
+    'contact_preference_telegram' => 'فقط تلگرام',
+    'contact_preference_phone' => 'فقط تلفن',
+    'contact_preference_both' => 'هر دو',
+    'save' => 'ذخیره تغییرات',
+    'saved_message' => 'پروفایل ذخیره شد',
+    'uploading' => 'در حال آپلود...',
+    'phone_duplicate' => 'این شماره تلفن قبلاً توسط کاربر دیگری ثبت شده است.',
+    'phone_invalid' => 'شماره تلفن واردشده معتبر نیست.',
+
+    'change_password_title' => 'تغییر رمز عبور',
+    'current_password' => 'رمز عبور فعلی',
+    'new_password' => 'رمز عبور جدید',
+    'new_password_confirmation' => 'تکرار رمز عبور جدید',
+    'update_password' => 'به‌روزرسانی رمز عبور',
+];

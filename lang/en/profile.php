@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'My Profile',
+    'display_name' => 'Display Name',
+    'avatar' => 'Profile Photo',
+    'bio' => 'About Me',
+    'country' => 'Country (2-letter code)',
+    'city' => 'City',
+    'phone' => 'Phone Number',
+    'telegram_username' => 'Telegram Username (optional)',
+    'telegram_username_placeholder' => 'without @',
+    'telegram_user_id' => 'Telegram Numeric ID (optional)',
+    'privacy_legend' => 'Contact Privacy',
+    'show_phone' => 'Show phone number to others after accepting a contact request',
+    'show_telegram' => 'Show Telegram username to others after accepting a contact request',
+    'contact_preference' => 'Preferred Contact Method',
+    'contact_preference_telegram' => 'Telegram only',
+    'contact_preference_phone' => 'Phone only',
+    'contact_preference_both' => 'Both',
+    'save' => 'Save Changes',
+    'saved_message' => 'Profile saved',
+    'uploading' => 'Uploading...',
+    'phone_duplicate' => 'This phone number is already registered by another user.',
+    'phone_invalid' => 'The phone number entered is not valid.',
+
+    'change_password_title' => 'Change Password',
+    'current_password' => 'Current Password',
+    'new_password' => 'New Password',
+    'new_password_confirmation' => 'Confirm New Password',
+    'update_password' => 'Update Password',
+];

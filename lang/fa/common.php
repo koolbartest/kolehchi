@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'brand_name' => 'Koolbar Vancouver',
+    'app_tagline' => 'پلتفرم ارسال بار، مسافر و همسفر جامعه فارسی‌زبان ونکوور — Phase 1 (Authentication & Profile)',
+    'nav_dashboard' => 'داشبورد',
+    'nav_profile' => 'پروفایل',
+    'nav_admin_panel' => 'پنل مدیریت',
+    'logout' => 'خروج',
+    'welcome' => 'خوش آمدید، :name',
+    'account_status_label' => 'وضعیت حساب',
+    'email_verified_label' => 'ایمیل تأییدشده',
+    'yes' => 'بله',
+    'no' => 'خیر',
+    'dashboard_future_note' => 'آگهی‌های فعال، درخواست‌های ارتباط، وضعیت Verification و Reviewها در فازهای بعدی این داشبورد اضافه می‌شوند.',
+    'login_button' => 'ورود',
+    'register_button' => 'ثبت‌نام',
+    'phase1_scope_note' => 'بخش‌های ارسال بار، مسافر، همسفر و جست‌وجو در فازهای بعدی این پروژه فعال می‌شوند.',
+    'offline_title' => 'اتصال اینترنت برقرار نیست',
+    'offline_body' => 'لطفاً اتصال خود را بررسی و دوباره تلاش کنید.',
+    'maintenance_title' => 'سایت موقتاً در دسترس نیست',
+    'maintenance_body' => 'پلتفرم در حال تعمیر و نگهداری است. لطفاً کمی بعد دوباره تلاش کنید.',
+    'resource_not_found' => 'منبع درخواستی یافت نشد.',
+    'generic_error' => 'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
+];
