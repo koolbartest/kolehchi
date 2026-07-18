@@ -28,7 +28,7 @@
         <h1 class="text-xl font-bold mb-4">{{ __('common.welcome', ['name' => auth()->user()->name]) }}</h1>
         <div class="bg-white border rounded p-4">
             <p class="text-sm text-gray-600">
-                {{ __('common.account_status_label') }}: <strong>{{ auth()->user()->status }}</strong> —
+                {{ __('common.account_status_label') }}: <strong>{{ __('common.status_'.auth()->user()->status) }}</strong> —
                 {{ __('common.email_verified_label') }}: <strong>{{ auth()->user()->hasVerifiedEmail() ? __('common.yes') : __('common.no') }}</strong>
             </p>
             <p class="text-xs text-gray-400 mt-4">
