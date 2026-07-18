@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureIsAdminStaff;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\RequirePassword;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -30,6 +31,18 @@ return Application::configure(basePath: dirname(__DIR__))
             // برای Re-authentication عملیات حساس (رجوع به ROLE_PERMISSION_MATRIX.md).
             'password.confirm' => RequirePassword::class,
         ]);
+
+        // تضمین اجرای CheckMaintenanceMode قبل از Authenticate ('auth') در
+        // Pipeline نهایی: Laravel ترتیب Middlewareها را طبق فهرست داخلی
+        // $middlewarePriority بازچینی می‌کند، نه صرفاً طبق ترتیب ثبت. چون
+        // Authenticate در آن فهرست حضور دارد ولی CheckMaintenanceMode ندارد،
+        // بدون این خط Authenticate می‌تواند زودتر اجرا شود و برای یک Guest
+        // با ۳۰۲ (ریدایرکت به Login) پاسخ دهد، پیش از آن‌که Maintenance
+        // Middleware اصلاً فرصت اجرا پیدا کند.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: CheckMaintenanceMode::class,
+        );
 
         $middleware->web(append: [
             // Revision 3 مورد ۴: اعمال واقعی Setting «maintenance_mode» روی

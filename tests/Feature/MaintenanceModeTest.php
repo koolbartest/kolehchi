@@ -11,7 +11,6 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
@@ -158,18 +157,7 @@ class MaintenanceModeTest extends TestCase
 
         Setting::set('maintenance_mode', true);
 
-        $blocked = false;
-        $statusCode = null;
-
-        try {
-            $component->call('register');
-        } catch (HttpException $e) {
-            $blocked = true;
-            $statusCode = $e->getStatusCode();
-        }
-
-        $this->assertTrue($blocked, 'اکشن Register باید در زمان Maintenance متوقف شود.');
-        $this->assertSame(503, $statusCode);
+        $component->call('register')->assertStatus(503);
     }
 
     /**
@@ -191,18 +179,7 @@ class MaintenanceModeTest extends TestCase
 
         Setting::set('maintenance_mode', true);
 
-        $blocked = false;
-        $statusCode = null;
-
-        try {
-            $livewireComponent->call('update');
-        } catch (HttpException $e) {
-            $blocked = true;
-            $statusCode = $e->getStatusCode();
-        }
-
-        $this->assertTrue($blocked, 'اکشن ChangePassword باید در زمان Maintenance متوقف شود.');
-        $this->assertSame(503, $statusCode);
+        $livewireComponent->call('update')->assertStatus(503);
     }
 
     /**
