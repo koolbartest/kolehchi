@@ -7,7 +7,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use App\Notifications\VerifyEmailNotification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -47,7 +47,7 @@ class RegistrationTest extends TestCase
         $this->assertTrue($user->hasRole('user'));
         $this->assertNotNull($user->profile);
 
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
     }
 
     /**
@@ -74,7 +74,7 @@ class RegistrationTest extends TestCase
 
         $user = User::where('email', 'exactly-one@example.test')->firstOrFail();
 
-        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
         // جداسازی شفاف Flow: ثبت‌نام وب هرگز نباید Notification API-محور را بفرستد.
         Notification::assertNotSentTo($user, \App\Notifications\ApiVerifyEmailNotification::class);
     }

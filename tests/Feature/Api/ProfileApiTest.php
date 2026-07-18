@@ -65,6 +65,8 @@ class ProfileApiTest extends TestCase
      */
     public function test_update_profile_rolls_back_user_changes_when_transaction_fails(): void
     {
+        $this->withoutExceptionHandling();
+
         $user = User::factory()->create(['phone' => null]);
         $user->assignRole('user');
         Profile::factory()->create(['user_id' => $user->id, 'display_name' => 'نام قبلی']);
@@ -87,7 +89,10 @@ class ProfileApiTest extends TestCase
 
         $this->assertInstanceOf(\RuntimeException::class, $thrown);
         $this->assertNull($user->fresh()->phone, 'Phone نباید تغییر کرده باشد چون Transaction Rollback شد.');
-        $this->assertDatabaseHas('profiles', ['user_id' => $user->id, 'display_name' => 'نام قبلی']);
+        $this->assertSame(
+            'نام قبلی',
+            Profile::where('user_id', $user->id)->firstOrFail()->display_name
+        );
     }
 
     public function test_upload_avatar_deletes_old_avatar_after_successful_save(): void
@@ -139,6 +144,8 @@ class ProfileApiTest extends TestCase
      */
     public function test_upload_avatar_deletes_newly_uploaded_file_and_leaves_old_file_untouched_when_transaction_fails(): void
     {
+        $this->withoutExceptionHandling();
+
         Storage::fake('public');
 
         $user = User::factory()->create();
@@ -198,6 +205,8 @@ class ProfileApiTest extends TestCase
      */
     public function test_delete_avatar_keeps_file_on_disk_when_database_update_fails(): void
     {
+        $this->withoutExceptionHandling();
+
         Storage::fake('public');
 
         $user = User::factory()->create();

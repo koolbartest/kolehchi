@@ -90,7 +90,10 @@ class ProfileController extends Controller
             'contact_preference' => ['required', Rule::in(['telegram', 'phone', 'both'])],
         ]);
 
-        $user->profile()->updateOrCreate(['user_id' => $user->id], $validated);
+        $user->profile()->updateOrCreate(
+            ['user_id' => $user->id],
+            $validated + ['display_name' => $user->profile?->display_name ?? $user->name]
+        );
 
         return $this->success($user->fresh('profile')->profile);
     }
@@ -122,14 +125,18 @@ class ProfileController extends Controller
 
         $user = $request->user();
         $oldAvatarPath = $user->profile?->avatar_path;
+        $existingDisplayName = $user->profile?->display_name;
 
         $newAvatarPath = $request->file('avatar')->store('avatars', 'public');
 
         try {
-            DB::transaction(function () use ($user, $newAvatarPath) {
+            DB::transaction(function () use ($user, $newAvatarPath, $existingDisplayName) {
                 $user->profile()->updateOrCreate(
                     ['user_id' => $user->id],
-                    ['avatar_path' => $newAvatarPath]
+                    [
+                        'avatar_path' => $newAvatarPath,
+                        'display_name' => $existingDisplayName ?? $user->name,
+                    ]
                 );
             });
         } catch (\Throwable $e) {

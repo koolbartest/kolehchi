@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pwa;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -12,6 +13,8 @@ use Tests\TestCase;
  */
 class PwaTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_manifest_json_exists_and_references_existing_icon_files(): void
     {
         $manifestPath = public_path('manifest.json');
