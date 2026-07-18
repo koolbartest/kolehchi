@@ -13,7 +13,7 @@
     <header class="bg-brand-red text-white">
         <nav class="max-w-4xl mx-auto flex items-center justify-between p-4">
             <a href="{{ route('dashboard') }}" class="font-bold">{{ __('common.brand_name') }}</a>
-            <div class="flex items-center gap-4 text-sm">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <a href="{{ route('dashboard') }}">{{ __('common.nav_dashboard') }}</a>
                 <a href="{{ route('profile.edit') }}">{{ __('common.nav_profile') }}</a>
                 @auth

@@ -12,7 +12,7 @@
     <header class="bg-brand-red text-white">
         <nav class="max-w-4xl mx-auto flex items-center justify-between p-4">
             <span class="font-bold">{{ __('common.brand_name') }}</span>
-            <div class="flex items-center gap-4 text-sm">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <a href="{{ route('profile.edit') }}" wire:navigate>{{ __('common.nav_profile') }}</a>
                 @if(auth()->user()->hasAnyRole(['owner','super_admin','admin','verification_admin','moderator']))
                     <a href="{{ route('admin.dashboard') }}">{{ __('common.nav_admin_panel') }}</a>
