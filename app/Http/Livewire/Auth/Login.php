@@ -43,7 +43,7 @@ class Login extends Component
         }
 
         RateLimiter::clear($throttleKey);
-        request()->session()->regenerate();
+        session()->regenerate();
 
         $user = Auth::user();
         $user->forceFill(['last_login_at' => now()])->save();
