@@ -52,7 +52,7 @@ class PersianEmailNotificationsTest extends TestCase
 
         $mail = (new VerifyEmailNotification())->toMail($user);
 
-        $this->assertStringContainsString('/email/verify/', $mail->actionUrl);
+        $this->assertStringContainsString('/verify-email/', $mail->actionUrl);
         $this->assertStringNotContainsString('/api/', $mail->actionUrl);
     }
 
