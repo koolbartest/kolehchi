@@ -44,11 +44,29 @@ class Advertisement extends Model
 
     public const STATUS_EXPIRED = 'expired';
 
+    /**
+     * Phase 2 Slice 2 — گردش‌کار مدیریتی: یک آگهی published را که یک
+     * Moderator موقتاً از دسترس عموم خارج می‌کند (متمایز از «rejected»
+     * که فقط برای آگهی هنوز بازبینی‌نشده معنا دارد). جفت متقارن آن
+     * «restore» است.
+     */
+    public const STATUS_SUSPENDED = 'suspended';
+
+    /**
+     * Phase 2 Slice 2 — پایان چرخه حیات یک آگهی به تصمیم مالک/Staff
+     * (مثلاً «معامله انجام شد»/«سفر تمام شد»)، متمایز از Soft Delete
+     * واقعی (که برای این Slice ساخته نشده) و متمایز از «expired» (که
+     * خودکار و بر پایه زمان است).
+     */
+    public const STATUS_ARCHIVED = 'archived';
+
     public const STATUSES = [
         self::STATUS_PENDING_REVIEW,
         self::STATUS_PUBLISHED,
         self::STATUS_REJECTED,
         self::STATUS_EXPIRED,
+        self::STATUS_SUSPENDED,
+        self::STATUS_ARCHIVED,
     ];
 
     /**
@@ -176,6 +194,28 @@ class Advertisement extends Model
         return $this->status === self::STATUS_EXPIRED;
     }
 
+    public function isSuspended(): bool
+    {
+        return $this->status === self::STATUS_SUSPENDED;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->status === self::STATUS_ARCHIVED;
+    }
+
+    /**
+     * تشخیص محض (بدون هیچ نوشتن/Side effect) این‌که یک آگهی published
+     * باید منقضی تلقی شود اما هنوز status آن expired نشده — چون طبق
+     * الزام صریح Phase 2 Slice 2 هیچ Scheduled Command/Cron ای هنوز
+     * ساخته نشده که واقعاً این انتقال را انجام دهد. مصرف‌کننده این متد
+     * (یک Command در فاز بعد) مسئول واقعاً تغییردادن status است.
+     */
+    public function isDueForExpiration(): bool
+    {
+        return $this->isPublished() && $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
     public function scopeOfType(Builder $query, string $type): Builder
     {
         return $query->where('type', $type);
@@ -189,6 +229,24 @@ class Advertisement extends Model
     public function scopePendingReview(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PENDING_REVIEW);
+    }
+
+    public function scopeExpired(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_EXPIRED);
+    }
+
+    /**
+     * آگهی‌های published که expires_at آن‌ها گذشته اما هنوز status=expired
+     * نشده‌اند (هنوز هیچ Sweep/Self-heal ای برای این Slice ساخته نشده —
+     * طبق الزام صریح: «فقط تشخیص، بدون Cron/Scheduled Command»). یک
+     * Command در فاز بعد مصرف‌کننده این Scope خواهد بود.
+     */
+    public function scopeDueForExpiration(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_PUBLISHED)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now());
     }
 
     public function scopeOwnedBy(Builder $query, int $userId): Builder

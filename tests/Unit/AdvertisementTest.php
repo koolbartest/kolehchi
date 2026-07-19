@@ -177,4 +177,49 @@ class AdvertisementTest extends TestCase
 
         $this->assertSoftDeleted($advertisement);
     }
+
+    public function test_scope_expired_returns_only_expired_advertisements(): void
+    {
+        Advertisement::factory()->published()->create();
+        Advertisement::factory()->expired()->create();
+
+        $this->assertSame(1, Advertisement::expired()->count());
+    }
+
+    public function test_scope_due_for_expiration_returns_only_published_ads_past_their_expiry(): void
+    {
+        Advertisement::factory()->published()->create(['expires_at' => now()->addDays(5)]);
+        $due = Advertisement::factory()->published()->create(['expires_at' => now()->subDay()]);
+        Advertisement::factory()->create(['status' => Advertisement::STATUS_PENDING_REVIEW, 'expires_at' => now()->subDay()]);
+        Advertisement::factory()->expired()->create();
+
+        $result = Advertisement::dueForExpiration()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($due));
+    }
+
+    public function test_is_due_for_expiration_reflects_published_status_and_past_expiry(): void
+    {
+        $due = Advertisement::factory()->published()->create(['expires_at' => now()->subMinute()]);
+        $notDueYet = Advertisement::factory()->published()->create(['expires_at' => now()->addDay()]);
+        $noExpiry = Advertisement::factory()->published()->create(['expires_at' => null]);
+        $alreadyExpired = Advertisement::factory()->expired()->create();
+
+        $this->assertTrue($due->isDueForExpiration());
+        $this->assertFalse($notDueYet->isDueForExpiration());
+        $this->assertFalse($noExpiry->isDueForExpiration());
+        $this->assertFalse($alreadyExpired->isDueForExpiration());
+    }
+
+    public function test_is_suspended_and_is_archived_helpers(): void
+    {
+        $suspended = Advertisement::factory()->create(['status' => Advertisement::STATUS_SUSPENDED]);
+        $archived = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $this->assertTrue($suspended->isSuspended());
+        $this->assertFalse($suspended->isArchived());
+        $this->assertTrue($archived->isArchived());
+        $this->assertFalse($archived->isSuspended());
+    }
 }

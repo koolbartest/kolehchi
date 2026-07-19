@@ -1,0 +1,428 @@
+<?php
+
+namespace Tests\Feature\Advertisement;
+
+use App\Models\Advertisement;
+use App\Models\User;
+use App\Services\AdvertisementService;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Phase 2 Slice 2 — پوشش AdvertisementService: تک نقطه مرکزی گردش‌کار
+ * (ثبت/ویرایش/بازبینی مدیریتی) که وب، API آینده و تلگرام آینده همه باید
+ * از آن عبور کنند (رجوع به docblock خود کلاس).
+ */
+class AdvertisementServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
+    private function service(): AdvertisementService
+    {
+        return app(AdvertisementService::class);
+    }
+
+    private function baseData(string $type): array
+    {
+        return [
+            'type' => $type,
+            'origin_country' => 'CA',
+            'origin_city' => 'Vancouver',
+            'destination_country' => 'IR',
+            'destination_city' => 'Tehran',
+            'travel_date' => now()->addDays(10)->toDateString(),
+            'title' => 'Test ad',
+            'description' => 'Test description',
+            'price' => 50,
+            'currency' => 'CAD',
+            'meta_json' => [],
+        ];
+    }
+
+    private function makeUser(): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole('user');
+
+        return $user;
+    }
+
+    private function makeAdmin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        return $admin;
+    }
+
+    // -----------------------------------------------------------------
+    // ثبت آگهی: وضعیت اولیه بر اساس نوع
+    // -----------------------------------------------------------------
+
+    public function test_cargo_advertisement_publishes_immediately(): void
+    {
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
+        $this->assertNotNull($advertisement->published_at);
+    }
+
+    public function test_companion_advertisement_publishes_immediately(): void
+    {
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_COMPANION));
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
+        $this->assertNotNull($advertisement->published_at);
+    }
+
+    public function test_traveler_advertisement_starts_pending_review(): void
+    {
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $advertisement->status);
+        $this->assertNull($advertisement->published_at);
+    }
+
+    public function test_create_sets_owner_to_actor_and_ignores_submitted_user_id(): void
+    {
+        $user = $this->makeUser();
+        $other = User::factory()->create();
+
+        $data = $this->baseData(Advertisement::TYPE_CARGO);
+        $data['user_id'] = $other->id;
+
+        $advertisement = $this->service()->create($user, $data);
+
+        $this->assertSame($user->id, $advertisement->user_id);
+    }
+
+    // -----------------------------------------------------------------
+    // Suspended/Banned: نه ثبت، نه ویرایش
+    // -----------------------------------------------------------------
+
+    public function test_suspended_user_cannot_create(): void
+    {
+        $user = User::factory()->suspended()->create();
+        $user->assignRole('user');
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+    }
+
+    public function test_banned_user_cannot_create(): void
+    {
+        $user = User::factory()->banned()->create();
+        $user->assignRole('user');
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+    }
+
+    public function test_suspended_user_cannot_edit_own_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $user->forceFill(['status' => User::STATUS_SUSPENDED, 'suspended_until' => now()->addDays(3)])->save();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->update($user, $advertisement, ['title' => 'changed']);
+    }
+
+    public function test_banned_user_cannot_edit_own_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $user->forceFill(['status' => User::STATUS_BANNED])->save();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->update($user, $advertisement, ['title' => 'changed']);
+    }
+
+    /**
+     * رجوع به docblock AdvertisementService::guardActorIsActive(): بدون این
+     * بررسی مستقل، Gate::before سراسری (AppServiceProvider، Phase 1) این
+     * عملیات را برای super_admin بدون توجه به وضعیت Banned او Bypass
+     * می‌کرد، چون «create» در فهرست استثنای آن Gate::before نیست. تنها راه
+     * واقعی برای این‌که یک super_admin به وضعیت Banned برسد، Ban شدن توسط
+     * Owner است (طبق RoleHierarchy — رجوع به UserPolicy::ban()).
+     */
+    public function test_banned_super_admin_cannot_create_despite_global_gate_before_bypass(): void
+    {
+        $superAdmin = User::factory()->banned()->create();
+        $superAdmin->assignRole('super_admin');
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->create($superAdmin, $this->baseData(Advertisement::TYPE_CARGO));
+    }
+
+    // -----------------------------------------------------------------
+    // مالک در برابر غیر مالک
+    // -----------------------------------------------------------------
+
+    public function test_owner_can_edit_own_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $updated = $this->service()->update($user, $advertisement, ['title' => 'New title']);
+
+        $this->assertSame('New title', $updated->title);
+    }
+
+    public function test_non_owner_regular_user_cannot_edit(): void
+    {
+        $owner = $this->makeUser();
+        $other = $this->makeUser();
+        $advertisement = $this->service()->create($owner, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->update($other, $advertisement, ['title' => 'Hacked title']);
+    }
+
+    public function test_admin_can_edit_others_advertisement(): void
+    {
+        $owner = $this->makeUser();
+        $admin = $this->makeAdmin();
+        $advertisement = $this->service()->create($owner, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $updated = $this->service()->update($admin, $advertisement, ['title' => 'Admin edited']);
+
+        $this->assertSame('Admin edited', $updated->title);
+    }
+
+    public function test_update_ignores_non_material_fields_submitted_by_caller(): void
+    {
+        $owner = $this->makeUser();
+        $advertisement = $this->service()->create($owner, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $updated = $this->service()->update($owner, $advertisement, [
+            'title' => 'Legit change',
+            'status' => Advertisement::STATUS_ARCHIVED,
+            'approved_by' => $owner->id,
+        ]);
+
+        $this->assertSame('Legit change', $updated->title);
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $updated->status);
+        $this->assertNull($updated->approved_by);
+    }
+
+    // -----------------------------------------------------------------
+    // ویرایش مسافر منتشرشده → pending_review / بار و همسفر بدون تغییر
+    // -----------------------------------------------------------------
+
+    public function test_owner_editing_material_field_on_published_traveler_ad_returns_to_pending_review(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $this->service()->approve($this->makeAdmin(), $advertisement);
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->fresh()->status);
+
+        $updated = $this->service()->update($user, $advertisement, ['title' => 'Updated traveler title']);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $updated->status);
+    }
+
+    public function test_owner_editing_published_cargo_ad_stays_published(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $updated = $this->service()->update($user, $advertisement, ['title' => 'Updated cargo title']);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $updated->status);
+    }
+
+    public function test_owner_editing_published_companion_ad_stays_published(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_COMPANION));
+
+        $updated = $this->service()->update($user, $advertisement, ['description' => 'Updated companion description']);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $updated->status);
+    }
+
+    // -----------------------------------------------------------------
+    // اقدامات مدیریتی: approve / reject / suspend / restore / archive
+    // -----------------------------------------------------------------
+
+    public function test_admin_can_approve_pending_review_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        $approved = $this->service()->approve($admin, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approved->status);
+        $this->assertSame($admin->id, $approved->approved_by);
+        $this->assertNotNull($approved->approved_at);
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'advertisement.approved',
+            'subject_id' => $advertisement->id,
+        ]);
+    }
+
+    public function test_approve_fails_when_advertisement_is_not_pending_review(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->approve($admin, $advertisement);
+    }
+
+    public function test_admin_can_reject_pending_review_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        $rejected = $this->service()->reject($admin, $advertisement, 'Missing route details');
+
+        $this->assertSame(Advertisement::STATUS_REJECTED, $rejected->status);
+        $this->assertSame('Missing route details', $rejected->rejection_reason);
+    }
+
+    public function test_reject_fails_when_advertisement_is_not_pending_review(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->reject($admin, $advertisement);
+    }
+
+    public function test_admin_can_suspend_published_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $suspended = $this->service()->suspend($admin, $advertisement, 'Reported by another user');
+
+        $this->assertSame(Advertisement::STATUS_SUSPENDED, $suspended->status);
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'advertisement.suspended',
+            'subject_id' => $advertisement->id,
+        ]);
+    }
+
+    public function test_suspend_fails_when_advertisement_is_not_published(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->suspend($admin, $advertisement);
+    }
+
+    public function test_admin_can_restore_suspended_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $this->service()->suspend($admin, $advertisement);
+
+        $restored = $this->service()->restore($admin, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $restored->status);
+    }
+
+    public function test_restore_fails_when_advertisement_is_not_suspended(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->restore($admin, $advertisement);
+    }
+
+    public function test_admin_can_archive_published_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $archived = $this->service()->archive($admin, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_ARCHIVED, $archived->status);
+    }
+
+    public function test_archive_fails_for_pending_review_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->archive($admin, $advertisement);
+    }
+
+    public function test_archive_fails_when_already_archived(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $this->service()->archive($admin, $advertisement);
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->archive($admin, $advertisement);
+    }
+
+    public function test_moderator_without_permission_cannot_approve(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->approve($moderator, $advertisement);
+    }
+
+    public function test_moderator_with_manage_advertisements_permission_can_approve(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $moderator->givePermissionTo('manage-advertisements');
+
+        $approved = $this->service()->approve($moderator, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approved->status);
+    }
+
+    // -----------------------------------------------------------------
+    // اقدام مدیریتی (فیلد اداری) نباید با قید بازگشت به pending_review تداخل کند
+    // -----------------------------------------------------------------
+
+    public function test_suspending_a_published_traveler_ad_is_not_blocked_by_the_material_field_guard(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+        $this->service()->approve($admin, $advertisement);
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->fresh()->status);
+
+        $suspended = $this->service()->suspend($admin, $advertisement, 'policy violation');
+
+        $this->assertSame(Advertisement::STATUS_SUSPENDED, $suspended->status);
+    }
+}

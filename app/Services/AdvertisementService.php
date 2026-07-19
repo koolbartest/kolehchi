@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Advertisement;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use RuntimeException;
+
+/**
+ * تک نقطه مرکزی برای همه گردش‌کار آگهی (ثبت/ویرایش/بازبینی مدیریتی) —
+ * طبق الزام معماری Phase 2: وب، API آینده و تلگرام آینده همه باید از
+ * همین سرویس عبور کنند تا هیچ قانون کسب‌وکاری در جای دیگر تکرار نشود.
+ * App\Services\AuditLogService از Phase 1 صراحتاً «تغییر Advertisement»
+ * را جزو مسئولیت خودش اعلام کرده بود (رجوع به docblock آن کلاس) — این
+ * سرویس دقیقاً همان تعهد را عملی می‌کند.
+ *
+ * همه متدها یک $actor صریح می‌گیرند (نه Auth::user() ضمنی مثل الگوی
+ * UserManagement Livewire) دقیقاً به این دلیل که تلگرام هیچ Session وب
+ * ندارد. Authorization با Gate::forUser($actor)->authorize(...) انجام
+ * می‌شود، نه Gate::authorize() که به کاربر لاگین‌شده فعلی وابسته است.
+ *
+ * محافظت مستقل و تکراری‌بهنظر guardActorIsActive() (پایین): در بررسی
+ * این Slice کشف شد که Gate::before ثبت‌شده در AppServiceProvider برای
+ * owner/super_admin روی هر Ability ای که در آرایه
+ * $selfActionSensitiveAbilities آن فایل نباشد، بدون توجه به نوع Model
+ * هدف، به‌طور کامل Bypass ایجاد می‌کند (چون آن Bypass فقط بر اساس نام
+ * رشته‌ای Ability تصمیم می‌گیرد). از پنج Ability مدیریتی این سرویس، فقط
+ * «suspend» به‌طور تصادفی در آن فهرست استثنا هست؛ approve/reject/
+ * restore/archive/create/update نیستند. یعنی یک Owner/Super Admin که
+ * خودش Suspended/Banned است (تنها راه ممکن طبق RoleHierarchy: توسط
+ * Owner دیگر) می‌توانست از طریق همان Bypass سراسری آگهی بسازد/ویرایش/
+ * تأیید کند — درست برخلاف الزام صریح این Slice. چون تغییر آن Gate::before
+ * (فایل Phase 1) خارج از Scope این Slice است، این متد به‌جای آن، مستقل
+ * و قبل از هر Gate/Policy Call، این قید را مستقیماً و بدون قابلیت
+ * Bypass اجرا می‌کند. رجوع به گزارش پایانی این Slice برای جزئیات کامل و
+ * پیشنهاد رفع دائمی (که در این Slice اعمال نشده).
+ */
+class AdvertisementService
+{
+    public function __construct(private readonly AuditLogService $auditLog)
+    {
+    }
+
+    /**
+     * قانون محصول Phase 2: بار/همسفر بلافاصله published می‌شوند؛ مسافر
+     * همیشه با pending_review شروع می‌شود.
+     */
+    public function create(User $actor, array $data): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('create', Advertisement::class);
+
+        $type = $data['type'] ?? null;
+
+        if (! in_array($type, Advertisement::TYPES, true)) {
+            throw new RuntimeException('Invalid advertisement type.');
+        }
+
+        $status = $type === Advertisement::TYPE_TRAVELER
+            ? Advertisement::STATUS_PENDING_REVIEW
+            : Advertisement::STATUS_PUBLISHED;
+
+        return DB::transaction(function () use ($actor, $data, $status) {
+            $advertisement = new Advertisement($this->onlyMaterialFields($data));
+
+            $advertisement->forceFill([
+                'user_id' => $actor->id,
+                'status' => $status,
+                'published_at' => $status === Advertisement::STATUS_PUBLISHED ? now() : null,
+            ]);
+
+            $advertisement->save();
+
+            $this->auditLog->log(
+                $actor,
+                'advertisement.created',
+                Advertisement::class,
+                $advertisement->id,
+                null,
+                ['type' => $advertisement->type, 'status' => $advertisement->status],
+            );
+
+            return $advertisement;
+        });
+    }
+
+    /**
+     * ویرایش محتوایی توسط مالک یا Staff مجاز. فقط MATERIAL_FIELDS از
+     * $data ورودی اعمال می‌شود (نه هر کلید دلخواهی که Caller بفرستد) —
+     * این همان مرز واقعی است که مانع Self-approval/Self-publish یک
+     * Owner از طریق ارسال status/approved_by در بدنه درخواست می‌شود.
+     * بازگشت خودکار آگهی «مسافر» منتشرشده به pending_review در سطح
+     * Model (Advertisement::booted()) اجرا می‌شود؛ این متد فقط
+     * Authorization + محدودسازی فیلد + Audit را اضافه می‌کند، نه اینکه
+     * آن قید را دوباره پیاده‌سازی کند.
+     */
+    public function update(User $actor, Advertisement $advertisement, array $data): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('update', $advertisement);
+
+        $changes = $this->onlyMaterialFields($data);
+
+        return DB::transaction(function () use ($actor, $advertisement, $changes) {
+            $trackedKeys = array_merge(array_keys($changes), ['status']);
+            $before = $advertisement->only($trackedKeys);
+
+            $advertisement->fill($changes);
+            $advertisement->save();
+
+            $after = $advertisement->only($trackedKeys);
+
+            $this->auditLog->log($actor, 'advertisement.updated', Advertisement::class, $advertisement->id, $before, $after);
+
+            return $advertisement;
+        });
+    }
+
+    public function approve(User $actor, Advertisement $advertisement): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('approve', $advertisement);
+
+        if (! $advertisement->isPendingReview()) {
+            throw new RuntimeException('Only a pending_review advertisement can be approved.');
+        }
+
+        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.approved', [
+            'status' => Advertisement::STATUS_PUBLISHED,
+            'published_at' => $advertisement->published_at ?? now(),
+            'rejection_reason' => null,
+        ]);
+    }
+
+    public function reject(User $actor, Advertisement $advertisement, ?string $reason = null): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('reject', $advertisement);
+
+        if (! $advertisement->isPendingReview()) {
+            throw new RuntimeException('Only a pending_review advertisement can be rejected.');
+        }
+
+        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.rejected', [
+            'status' => Advertisement::STATUS_REJECTED,
+            'rejection_reason' => $reason,
+        ]);
+    }
+
+    /**
+     * توقف موقت یک آگهی published توسط Moderator — متمایز از reject
+     * (که فقط برای pending_review معنا دارد).
+     */
+    public function suspend(User $actor, Advertisement $advertisement, ?string $reason = null): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('suspend', $advertisement);
+
+        if (! $advertisement->isPublished()) {
+            throw new RuntimeException('Only a published advertisement can be suspended.');
+        }
+
+        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.suspended', [
+            'status' => Advertisement::STATUS_SUSPENDED,
+            'rejection_reason' => $reason,
+        ]);
+    }
+
+    /**
+     * بازگرداندن یک آگهی suspended به published — جفت متقارن suspend().
+     */
+    public function restore(User $actor, Advertisement $advertisement): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('restore', $advertisement);
+
+        if (! $advertisement->isSuspended()) {
+            throw new RuntimeException('Only a suspended advertisement can be restored.');
+        }
+
+        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.restored', [
+            'status' => Advertisement::STATUS_PUBLISHED,
+            'rejection_reason' => null,
+        ]);
+    }
+
+    /**
+     * پایان چرخه حیات یک آگهی. از هر وضعیتی به‌جز pending_review (که
+     * هنوز هیچ تصمیمی برایش گرفته نشده — باید approve/reject شود، نه
+     * archive) و به‌جز archived (از قبل Archive شده) مجاز است.
+     */
+    public function archive(User $actor, Advertisement $advertisement): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('archive', $advertisement);
+
+        if ($advertisement->isPendingReview()) {
+            throw new RuntimeException('A pending_review advertisement must be approved or rejected before it can be archived.');
+        }
+
+        if ($advertisement->isArchived()) {
+            throw new RuntimeException('Advertisement is already archived.');
+        }
+
+        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.archived', [
+            'status' => Advertisement::STATUS_ARCHIVED,
+        ]);
+    }
+
+    /**
+     * هسته مشترک همه اقدامات مدیریتی: forceFill + Audit در یک Transaction.
+     * approved_by/approved_at طبق تصمیم صریح («با استفاده از Schema
+     * موجود تا حد امکان») برای «آخرین اقدام مدیریتی» بازاستفاده می‌شوند
+     * (نه صرفاً «تأیید») — این پروژه ستون جدیدی مثل moderated_by اضافه
+     * نکرده؛ رجوع به گزارش پایانی این Slice برای این تصمیم و محدودیت
+     * شناخته‌شده آن (نام ستون‌ها همچنان «approved» باقی می‌ماند حتی برای
+     * reject/suspend/restore/archive).
+     */
+    private function transitionAsModerator(User $actor, Advertisement $advertisement, string $action, array $attributes): Advertisement
+    {
+        return DB::transaction(function () use ($actor, $advertisement, $action, $attributes) {
+            $trackedKeys = array_merge(array_keys($attributes), ['approved_by', 'approved_at']);
+            $before = $advertisement->only($trackedKeys);
+
+            $advertisement->forceFill($attributes + [
+                'approved_by' => $actor->id,
+                'approved_at' => now(),
+            ])->save();
+
+            $after = $advertisement->only($trackedKeys);
+
+            $this->auditLog->log($actor, $action, Advertisement::class, $advertisement->id, $before, $after);
+
+            return $advertisement;
+        });
+    }
+
+    private function onlyMaterialFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(Advertisement::MATERIAL_FIELDS));
+    }
+
+    private function guardActorIsActive(User $actor): void
+    {
+        if (! $actor->isActive()) {
+            throw new AuthorizationException('Suspended or banned users cannot manage advertisements.');
+        }
+    }
+}
