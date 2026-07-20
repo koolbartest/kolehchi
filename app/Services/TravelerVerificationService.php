@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Advertisement;
+use App\Models\TravelerVerification;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use RuntimeException;
+
+/**
+ * Phase 2 Slice 10A — single entry point for the Registered Traveler
+ * workflow (register/approve/reject/cancel), following the same
+ * architecture as AdvertisementService (see its docblock): every method
+ * takes an explicit $actor (never Auth::user()), authorizes via
+ * Gate::forUser($actor), and logs every mutation through the existing
+ * AuditLogService.
+ *
+ * guardActorIsActive() independently duplicates the isActive() check
+ * before every Gate call, for the same documented reason as
+ * AdvertisementService::guardActorIsActive(): AppServiceProvider's
+ * Gate::before bypasses every ability for owner/super_admin except a fixed
+ * list of self-action-sensitive ability names, and none of this service's
+ * ability names (create/approve/reject/cancel) are on that list. Without
+ * this independent guard, a banned/suspended owner or super_admin could
+ * still act here through that global bypass.
+ *
+ * No automatic approval: register() always starts a record as `pending`,
+ * regardless of any advertisement link — an explicit approved product
+ * decision for this slice.
+ */
+class TravelerVerificationService
+{
+    public function __construct(private readonly AuditLogService $auditLog)
+    {
+    }
+
+    public function register(User $actor, array $data): TravelerVerification
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('create', TravelerVerification::class);
+
+        $this->guardAdvertisementReference($data['advertisement_id'] ?? null);
+
+        return DB::transaction(function () use ($actor, $data) {
+            $verification = new TravelerVerification($this->onlyMaterialFields($data));
+
+            $verification->forceFill([
+                'user_id' => $actor->id,
+                'status' => TravelerVerification::STATUS_PENDING,
+            ]);
+
+            $verification->save();
+
+            $this->auditLog->log(
+                $actor,
+                'traveler_verification.registered',
+                TravelerVerification::class,
+                $verification->id,
+                null,
+                ['status' => $verification->status, 'advertisement_id' => $verification->advertisement_id],
+            );
+
+            return $verification;
+        });
+    }
+
+    public function approve(User $actor, TravelerVerification $verification): TravelerVerification
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('approve', $verification);
+
+        if (! $verification->isPending()) {
+            throw new RuntimeException('Only a pending traveler verification can be approved.');
+        }
+
+        return $this->transitionAsStaff($actor, $verification, 'traveler_verification.approved', [
+            'status' => TravelerVerification::STATUS_APPROVED,
+            'rejection_reason' => null,
+        ]);
+    }
+
+    public function reject(User $actor, TravelerVerification $verification, ?string $reason = null): TravelerVerification
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('reject', $verification);
+
+        if (! $verification->isPending()) {
+            throw new RuntimeException('Only a pending traveler verification can be rejected.');
+        }
+
+        return $this->transitionAsStaff($actor, $verification, 'traveler_verification.rejected', [
+            'status' => TravelerVerification::STATUS_REJECTED,
+            'rejection_reason' => $reason,
+        ]);
+    }
+
+    /**
+     * Owner or staff. Allowed from pending or approved — not from
+     * rejected/expired/cancelled, which are already terminal.
+     */
+    public function cancel(User $actor, TravelerVerification $verification): TravelerVerification
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('cancel', $verification);
+
+        if (! $verification->isPending() && ! $verification->isApproved()) {
+            throw new RuntimeException('Only a pending or approved traveler verification can be cancelled.');
+        }
+
+        $isStaffAction = $actor->id !== $verification->user_id;
+
+        return DB::transaction(function () use ($actor, $verification, $isStaffAction) {
+            $before = $verification->only(['status', 'reviewed_by', 'reviewed_at']);
+
+            $attributes = ['status' => TravelerVerification::STATUS_CANCELLED];
+
+            if ($isStaffAction) {
+                $attributes['reviewed_by'] = $actor->id;
+                $attributes['reviewed_at'] = now();
+            }
+
+            $verification->forceFill($attributes)->save();
+
+            $after = $verification->only(['status', 'reviewed_by', 'reviewed_at']);
+
+            $this->auditLog->log($actor, 'traveler_verification.cancelled', TravelerVerification::class, $verification->id, $before, $after);
+
+            return $verification;
+        });
+    }
+
+    /**
+     * Shared core of approve()/reject(): forceFill + audit in a
+     * transaction, mirroring AdvertisementService::transitionAsModerator().
+     */
+    private function transitionAsStaff(User $actor, TravelerVerification $verification, string $action, array $attributes): TravelerVerification
+    {
+        return DB::transaction(function () use ($actor, $verification, $action, $attributes) {
+            $trackedKeys = array_merge(array_keys($attributes), ['reviewed_by', 'reviewed_at']);
+            $before = $verification->only($trackedKeys);
+
+            $verification->forceFill($attributes + [
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => now(),
+            ])->save();
+
+            $after = $verification->only($trackedKeys);
+
+            $this->auditLog->log($actor, $action, TravelerVerification::class, $verification->id, $before, $after);
+
+            return $verification;
+        });
+    }
+
+    private function onlyMaterialFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(TravelerVerification::MATERIAL_FIELDS));
+    }
+
+    /**
+     * Read-only existence check against Advertisement — does not modify
+     * AdvertisementService/AdvertisementPolicy/AdvertisementQueryService/
+     * the Advertisement model in any way, just guards against an
+     * invalid/dangling FK before insert.
+     */
+    private function guardAdvertisementReference(mixed $advertisementId): void
+    {
+        if ($advertisementId === null) {
+            return;
+        }
+
+        if (! Advertisement::query()->whereKey($advertisementId)->exists()) {
+            throw new RuntimeException('Invalid advertisement reference.');
+        }
+    }
+
+    private function guardActorIsActive(User $actor): void
+    {
+        if (! $actor->isActive()) {
+            throw new AuthorizationException('Suspended or banned users cannot manage traveler verifications.');
+        }
+    }
+}
