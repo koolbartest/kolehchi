@@ -7,6 +7,7 @@ use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\UserManagement;
 use App\Http\Livewire\Advertisements\Browse as AdvertisementBrowse;
+use App\Http\Livewire\Advertisements\Create as AdvertisementCreate;
 use App\Http\Livewire\Advertisements\MyAdvertisements;
 use App\Http\Livewire\Advertisements\Show as AdvertisementShow;
 use App\Http\Livewire\Auth\ForgotPassword;
@@ -35,6 +36,17 @@ Route::view('/', 'welcome')->name('home');
 // AdvertisementQueryService/Advertisement::isPubliclyVisible() می‌آید
 // (رجوع به docblock هر دو Livewire Component).
 Route::get('/advertisements', AdvertisementBrowse::class)->name('advertisements.index');
+
+// Phase 2 Slice 7 — فرم ثبت آگهی. باید *قبل* از
+// /advertisements/{advertisement} پایین‌تر ثبت شود، وگرنه Laravel رشته
+// "create" را به‌عنوان مقدار پارامتر {advertisement} تفسیر می‌کند (هر دو
+// Route روی یک پیشوند مسیر مشترکند؛ ترتیب ثبت، نه Middleware، تعیین‌کننده
+// اولویت تطبیق است). مالکیت/Status کاملاً توسط AdvertisementService::create()
+// تصمیم‌گیری می‌شود (رجوع به docblock Livewire\Advertisements\Create).
+Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
+    Route::get('/advertisements/create', AdvertisementCreate::class)->name('advertisements.create');
+});
+
 Route::get('/advertisements/{advertisement}', AdvertisementShow::class)->name('advertisements.show');
 
 // --- Guest only ---

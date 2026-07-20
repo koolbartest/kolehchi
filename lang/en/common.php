@@ -6,6 +6,7 @@ return [
     'nav_dashboard' => 'Dashboard',
     'nav_profile' => 'Profile',
     'nav_advertisements' => 'Advertisements',
+    'nav_create_advertisement' => 'Post advertisement',
     'nav_my_advertisements' => 'My advertisements',
     'nav_admin_panel' => 'Admin Panel',
     'logout' => 'Log out',

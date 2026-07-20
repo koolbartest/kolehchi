@@ -18,6 +18,7 @@
                 <a href="{{ route('advertisements.index') }}">{{ __('common.nav_advertisements') }}</a>
                 <a href="{{ route('profile.edit') }}">{{ __('common.nav_profile') }}</a>
                 @auth
+                    <a href="{{ route('advertisements.create') }}">{{ __('common.nav_create_advertisement') }}</a>
                     <a href="{{ route('advertisements.mine') }}">{{ __('common.nav_my_advertisements') }}</a>
                     @if(auth()->user()->hasAnyRole(['owner','super_admin','admin','verification_admin','moderator']))
                         <a href="{{ route('admin.dashboard') }}">{{ __('common.nav_admin_panel') }}</a>

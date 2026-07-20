@@ -1,6 +1,12 @@
 <div>
     <h1 class="text-xl font-bold mb-4">{{ __('advertisements.my_ads_title') }}</h1>
 
+    @if(session('advertisement_created_status'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ __('advertisements.create_success', ['status' => __('advertisements.status_'.session('advertisement_created_status'))]) }}
+        </p>
+    @endif
+
     @if($advertisements->isEmpty())
         <p class="text-gray-500">{{ __('advertisements.my_ads_empty') }}</p>
     @else
