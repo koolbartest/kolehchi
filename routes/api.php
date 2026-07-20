@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Admin\AuditLogController;
 use App\Http\Controllers\Api\Admin\SettingController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\AdvertisementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,13 @@ Route::prefix('v1')->group(function () {
     Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
         ->middleware(['signed', 'throttle:6,1'])
         ->name('api.verification.verify');
+
+    // Phase 2 Slice 3 — پایه فقط‌خواندنی و عمومی (بدون auth:sanctum، طبق
+    // الزام صریح: وب/تلگرام/موبایل آینده بدون Login هم باید بتوانند آگهی‌های
+    // منتشرشده را ببینند). محدودسازی واقعی دید (فقط published/غیرمنقضی)
+    // در AdvertisementQueryService::publicQuery() اجرا می‌شود، نه اینجا.
+    Route::get('/advertisements', [AdvertisementController::class, 'index']);
+    Route::get('/advertisements/{advertisement}', [AdvertisementController::class, 'show']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);

@@ -89,6 +89,21 @@ class AdvertisementPolicy
     }
 
     /**
+     * Phase 2 Slice 3 — Ability جدید مصرف‌شده توسط AdvertisementQueryService:
+     * آیا actor مجاز است در یک Query داخلی/مدیریتی به آگهی‌هایی با هر
+     * Status ای (نه فقط published) و متعلق به هر Owner ای دسترسی داشته
+     * باشد؟ دقیقاً همان قید canModerate() («Authorized administrators can
+     * approve, reject, suspend, restore, and archive advertisements») —
+     * کسی که مجاز به تغییر وضعیت آگهی است، مجاز به دیدن همه وضعیت‌ها هم
+     * هست. یک actor غیر Staff هنوز از طریق AdvertisementQueryService::query()
+     * به آگهی‌های خودش (با هر Status) دسترسی دارد، اما نه آگهی دیگران.
+     */
+    public function viewAnyStatus(User $actor): bool
+    {
+        return $this->canModerate($actor);
+    }
+
+    /**
      * طبق RoleSeeder/ROLE_PERMISSION_MATRIX.md: owner/super_admin/admin
      * به‌طور پیش‌فرض دسترسی مدیریت آگهی دارند؛ Moderator فقط با Permission
      * صریح «manage-advertisements». actor باید Active هم باشد (نه

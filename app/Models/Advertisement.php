@@ -216,6 +216,18 @@ class Advertisement extends Model
         return $this->isPublished() && $this->expires_at !== null && $this->expires_at->isPast();
     }
 
+    /**
+     * جفت Instance-level برای scopePubliclyVisible() — مصرف‌کننده اصلی
+     * آن AdvertisementController::show() است (Phase 2 Slice 3): تشخیص
+     * ۴۰۴ برای آگهی‌هایی که وجود دارند اما برای عموم نیستند (رجوع به
+     * docblock scopePubliclyVisible برای این‌که چرا فقط isPublished()
+     * کافی نیست).
+     */
+    public function isPubliclyVisible(): bool
+    {
+        return $this->isPublished() && ! $this->isDueForExpiration();
+    }
+
     public function scopeOfType(Builder $query, string $type): Builder
     {
         return $query->where('type', $type);
@@ -252,6 +264,44 @@ class Advertisement extends Model
     public function scopeOwnedBy(Builder $query, int $userId): Builder
     {
         return $query->where('user_id', $userId);
+    }
+
+    /**
+     * Phase 2 Slice 3 — تعریف واحد «قابل‌مشاهده برای عموم» که توسط
+     * AdvertisementQueryService (و از طریق آن، وب/API/تلگرام) استفاده
+     * می‌شود. عمداً فقط status=published را کافی نمی‌داند: چون هنوز هیچ
+     * Scheduled Command ای وجود ندارد که آگهی published با expires_at
+     * گذشته را واقعاً به expired تبدیل کند (رجوع به docblock
+     * isDueForExpiration()/scopeDueForExpiration())، بدون این قید دوم یک
+     * آگهی منقضی‌شده اما هنوز status=published آن به‌اشتباه در نتایج
+     * عمومی می‌ماند. suspended/archived/rejected/pending_review همگی به
+     * دلیل مقدار متفاوت status به‌طور طبیعی حذف می‌شوند.
+     */
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_PUBLISHED)
+            ->where(function (Builder $q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            });
+    }
+
+    /**
+     * جفت متمم scopePubliclyVisible(): برای فیلتر داخلی/مدیریتی «آگهی‌های
+     * منقضی» — هم آگهی‌هایی که رسماً status=expired شده‌اند و هم
+     * published هایی که فقط هنوز منتظر Sweep/Self-heal آینده هستند
+     * (تا وقتی آن Command ساخته شود، این دو حالت برای مصرف‌کننده فیلتر
+     * باید یکسان «منقضی» به‌حساب بیایند).
+     */
+    public function scopeEffectivelyExpired(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where('status', self::STATUS_EXPIRED)
+                ->orWhere(function (Builder $q2) {
+                    $q2->where('status', self::STATUS_PUBLISHED)
+                        ->whereNotNull('expires_at')
+                        ->where('expires_at', '<=', now());
+                });
+        });
     }
 
     /**

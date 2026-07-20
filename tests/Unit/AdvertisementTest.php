@@ -222,4 +222,70 @@ class AdvertisementTest extends TestCase
         $this->assertTrue($archived->isArchived());
         $this->assertFalse($archived->isSuspended());
     }
+
+    // -----------------------------------------------------------------
+    // Phase 2 Slice 3 — قابل‌مشاهده برای عموم (scopePubliclyVisible /
+    // isPubliclyVisible) و effectivelyExpired
+    // -----------------------------------------------------------------
+
+    public function test_is_publicly_visible_true_for_published_ad_without_expiry(): void
+    {
+        $advertisement = Advertisement::factory()->published()->create(['expires_at' => null]);
+
+        $this->assertTrue($advertisement->isPubliclyVisible());
+    }
+
+    public function test_is_publicly_visible_true_for_published_ad_with_future_expiry(): void
+    {
+        $advertisement = Advertisement::factory()->published()->create(['expires_at' => now()->addDays(5)]);
+
+        $this->assertTrue($advertisement->isPubliclyVisible());
+    }
+
+    public function test_is_publicly_visible_false_for_published_ad_with_past_expiry(): void
+    {
+        $advertisement = Advertisement::factory()->published()->create(['expires_at' => now()->subDay()]);
+
+        $this->assertFalse($advertisement->isPubliclyVisible());
+    }
+
+    public function test_is_publicly_visible_false_for_pending_rejected_suspended_and_archived(): void
+    {
+        $pending = Advertisement::factory()->create(['status' => Advertisement::STATUS_PENDING_REVIEW]);
+        $rejected = Advertisement::factory()->create(['status' => Advertisement::STATUS_REJECTED]);
+        $suspended = Advertisement::factory()->create(['status' => Advertisement::STATUS_SUSPENDED]);
+        $archived = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $this->assertFalse($pending->isPubliclyVisible());
+        $this->assertFalse($rejected->isPubliclyVisible());
+        $this->assertFalse($suspended->isPubliclyVisible());
+        $this->assertFalse($archived->isPubliclyVisible());
+    }
+
+    public function test_scope_publicly_visible_excludes_stale_published_and_non_published(): void
+    {
+        $visible = Advertisement::factory()->published()->create(['expires_at' => null]);
+        Advertisement::factory()->published()->create(['expires_at' => now()->subDay()]);
+        Advertisement::factory()->create(['status' => Advertisement::STATUS_SUSPENDED]);
+        Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $result = Advertisement::publiclyVisible()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($visible));
+    }
+
+    public function test_scope_effectively_expired_matches_formally_expired_and_stale_published(): void
+    {
+        $formallyExpired = Advertisement::factory()->expired()->create();
+        $stalePublished = Advertisement::factory()->published()->create(['expires_at' => now()->subDay()]);
+        Advertisement::factory()->published()->create(['expires_at' => null]);
+        Advertisement::factory()->create(['status' => Advertisement::STATUS_PENDING_REVIEW]);
+
+        $result = Advertisement::effectivelyExpired()->get();
+
+        $this->assertCount(2, $result);
+        $this->assertTrue($result->contains(fn ($ad) => $ad->is($formallyExpired)));
+        $this->assertTrue($result->contains(fn ($ad) => $ad->is($stalePublished)));
+    }
 }
