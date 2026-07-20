@@ -8,6 +8,7 @@ use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\UserManagement;
 use App\Http\Livewire\Advertisements\Browse as AdvertisementBrowse;
 use App\Http\Livewire\Advertisements\Create as AdvertisementCreate;
+use App\Http\Livewire\Advertisements\Edit as AdvertisementEdit;
 use App\Http\Livewire\Advertisements\MyAdvertisements;
 use App\Http\Livewire\Advertisements\Show as AdvertisementShow;
 use App\Http\Livewire\Auth\ForgotPassword;
@@ -43,8 +44,16 @@ Route::get('/advertisements', AdvertisementBrowse::class)->name('advertisements.
 // Route روی یک پیشوند مسیر مشترکند؛ ترتیب ثبت، نه Middleware، تعیین‌کننده
 // اولویت تطبیق است). مالکیت/Status کاملاً توسط AdvertisementService::create()
 // تصمیم‌گیری می‌شود (رجوع به docblock Livewire\Advertisements\Create).
+// Phase 2 Slice 8 — فرم ویرایش آگهی. مالکیت/مجوزدهی کاملاً توسط
+// AdvertisementPolicy::update() (از طریق Gate::authorize در mount() و
+// دوباره مستقل داخل AdvertisementService::update()) تصمیم‌گیری می‌شود
+// (رجوع به docblock Livewire\Advertisements\Edit). هیچ خطر تداخل ترتیب
+// Route ای مثل create وجود ندارد چون تعداد Segment های مسیر
+// (/advertisements/{id}/edit) با /advertisements/{advertisement} و
+// /advertisements/create متفاوت است.
 Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::get('/advertisements/create', AdvertisementCreate::class)->name('advertisements.create');
+    Route::get('/advertisements/{advertisement}/edit', AdvertisementEdit::class)->name('advertisements.edit');
 });
 
 Route::get('/advertisements/{advertisement}', AdvertisementShow::class)->name('advertisements.show');

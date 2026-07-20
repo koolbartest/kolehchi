@@ -177,8 +177,12 @@ class MyAdvertisementsUiTest extends TestCase
         $response = $this->actingAs($user)->get('/my-advertisements');
 
         $response->assertOk();
-        $response->assertSee(route('advertisements.show', $visible), false);
-        $response->assertDontSee(route('advertisements.show', $pending), false);
+        // اشاره دقیق به href با گیومه بسته: از Slice 8 هر دو آگهی (حتی
+        // Pending) یک پیوند «ویرایش» با آدرس /advertisements/{id}/edit هم
+        // دارند که با /advertisements/{id} پیشوند مشترک دارد — بدون گیومه
+        // بسته، assertDontSee به‌اشتباه با همان پیوند ویرایش تداخل می‌کند.
+        $response->assertSee('href="'.route('advertisements.show', $visible).'"', false);
+        $response->assertDontSee('href="'.route('advertisements.show', $pending).'"', false);
     }
 
     // -----------------------------------------------------------------

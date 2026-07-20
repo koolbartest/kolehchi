@@ -7,6 +7,12 @@
         </p>
     @endif
 
+    @if(session('advertisement_updated_status'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ __('advertisements.update_success', ['status' => __('advertisements.status_'.session('advertisement_updated_status'))]) }}
+        </p>
+    @endif
+
     @if($advertisements->isEmpty())
         <p class="text-gray-500">{{ __('advertisements.my_ads_empty') }}</p>
     @else
@@ -75,9 +81,11 @@
                                 {{ __('advertisements.view_public_link') }}
                             </a>
                         @endif
-                        <span class="text-gray-400 cursor-not-allowed" title="{{ __('advertisements.edit_placeholder_note') }}">
-                            {{ __('advertisements.edit_placeholder_label') }}
-                        </span>
+                        @can('update', $advertisement)
+                            <a href="{{ route('advertisements.edit', $advertisement) }}" class="text-brand-red">
+                                {{ __('advertisements.edit_link_label') }}
+                            </a>
+                        @endcan
                     </div>
                 </div>
             @endforeach

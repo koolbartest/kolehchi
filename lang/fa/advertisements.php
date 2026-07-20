@@ -28,8 +28,7 @@ return [
     'rejection_reason_label' => 'دلیل رد',
     'suspension_reason_label' => 'دلیل تعلیق',
     'view_public_link' => 'مشاهده نمای عمومی',
-    'edit_placeholder_label' => 'ویرایش (به‌زودی)',
-    'edit_placeholder_note' => 'امکان ویرایش آگهی در فاز بعدی این پروژه فعال می‌شود.',
+    'edit_link_label' => 'ویرایش',
 
     'status_pending_review' => 'در انتظار بررسی',
     'status_published' => 'منتشرشده',
@@ -53,4 +52,9 @@ return [
     'create_submit' => 'ثبت آگهی',
     'create_cancel' => 'انصراف',
     'create_success' => 'آگهی شما با موفقیت ثبت شد. وضعیت فعلی: :status',
+
+    'edit_title' => 'ویرایش آگهی',
+    'edit_submit' => 'ذخیره تغییرات',
+    'edit_cancel' => 'انصراف',
+    'update_success' => 'آگهی شما با موفقیت به‌روزرسانی شد. وضعیت فعلی: :status',
 ];

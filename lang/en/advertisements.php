@@ -28,8 +28,7 @@ return [
     'rejection_reason_label' => 'Rejection reason',
     'suspension_reason_label' => 'Suspension reason',
     'view_public_link' => 'View public page',
-    'edit_placeholder_label' => 'Edit (coming soon)',
-    'edit_placeholder_note' => 'Editing advertisements will be enabled in a later phase of this project.',
+    'edit_link_label' => 'Edit',
 
     'status_pending_review' => 'Pending review',
     'status_published' => 'Published',
@@ -53,4 +52,9 @@ return [
     'create_submit' => 'Post advertisement',
     'create_cancel' => 'Cancel',
     'create_success' => 'Your advertisement was created successfully. Current status: :status',
+
+    'edit_title' => 'Edit advertisement',
+    'edit_submit' => 'Save changes',
+    'edit_cancel' => 'Cancel',
+    'update_success' => 'Your advertisement was updated successfully. Current status: :status',
 ];
