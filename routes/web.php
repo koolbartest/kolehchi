@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Livewire\Admin\AdvertisementModeration;
 use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\SettingsManager;
@@ -114,6 +115,13 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     Route::get('/users', UserManagement::class)->name('users');
     Route::get('/settings', SettingsManager::class)->name('settings');
     Route::get('/audit-log', AuditLogViewer::class)->name('audit-log');
+
+    // Phase 2 Slice 9 — پنل مدیریتی گردش‌کار آگهی. admin.staff فقط یک
+    // صافی درشت (هر Staff Role ای) است؛ محدودیت دقیق («فقط Moderator با
+    // Permission صریح manage-advertisements») توسط
+    // AdvertisementPolicy::viewAnyStatus() در mount() این Component اجرا
+    // می‌شود (رجوع به docblock AdvertisementModeration).
+    Route::get('/advertisements', AdvertisementModeration::class)->name('advertisements');
 });
 
 // --- PWA offline fallback ---
