@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AdvertisementController as AdminAdvertisementController;
 use App\Http\Controllers\Api\Admin\AuditLogController;
 use App\Http\Controllers\Api\Admin\SettingController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
@@ -53,6 +54,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar']);
         Route::delete('/me/avatar', [ProfileController::class, 'deleteAvatar']);
 
+        // Phase 2 Slice 4 — نوشتن آگهی توسط مالک. account.active اینجا هم
+        // اضافه شد (دفاع لایه‌ای مشابه گروه admin پایین‌تر): بدون آن، Token
+        // معتبر یک کاربر Suspended/Banned هرگز به AdvertisementService
+        // نمی‌رسید که guardActorIsActive() آن را رد کند، اما رد شدن زودتر
+        // (در Middleware) هزینه کمتری دارد. مجوزدهی واقعی (مالکیت،
+        // ایمیل‌تأییدشده) همچنان فقط در AdvertisementPolicy/Service اجرا
+        // می‌شود، نه اینجا.
+        Route::middleware('account.active')->group(function () {
+            Route::post('/advertisements', [AdvertisementController::class, 'store']);
+            Route::patch('/advertisements/{advertisement}', [AdvertisementController::class, 'update']);
+        });
+
         // account.active اضافه شد: توکن معتبر کاربر suspended/banned برای
         // Endpointهای Admin API پذیرفته نمی‌شود (رفع اشکال Revision 1).
         //
@@ -70,6 +83,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/settings', [SettingController::class, 'index']);
             Route::patch('/settings/{key}', [SettingController::class, 'update']);
             Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+            // Phase 2 Slice 4 — گردش‌کار مدیریتی آگهی. admin.staff فقط
+            // یک صافی درشت (هر Staff Role ای) است؛ محدودیت دقیق («فقط
+            // Moderator با Permission صریح manage-advertisements») توسط
+            // AdvertisementPolicy::canModerate() از طریق AdvertisementService
+            // اجرا می‌شود (رجوع به docblock Api\Admin\AdvertisementController).
+            Route::post('/advertisements/{advertisement}/approve', [AdminAdvertisementController::class, 'approve']);
+            Route::post('/advertisements/{advertisement}/reject', [AdminAdvertisementController::class, 'reject']);
+            Route::post('/advertisements/{advertisement}/suspend', [AdminAdvertisementController::class, 'suspend']);
+            Route::post('/advertisements/{advertisement}/restore', [AdminAdvertisementController::class, 'restore']);
+            Route::post('/advertisements/{advertisement}/archive', [AdminAdvertisementController::class, 'archive']);
         });
     });
 });
