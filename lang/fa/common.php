@@ -6,6 +6,7 @@ return [
     'nav_dashboard' => 'داشبورد',
     'nav_profile' => 'پروفایل',
     'nav_advertisements' => 'آگهی‌ها',
+    'nav_my_advertisements' => 'آگهی‌های من',
     'nav_admin_panel' => 'پنل مدیریت',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',

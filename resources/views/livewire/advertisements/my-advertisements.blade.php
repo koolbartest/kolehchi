@@ -1,0 +1,82 @@
+<div>
+    <h1 class="text-xl font-bold mb-4">{{ __('advertisements.my_ads_title') }}</h1>
+
+    @if($advertisements->isEmpty())
+        <p class="text-gray-500">{{ __('advertisements.my_ads_empty') }}</p>
+    @else
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            @foreach($advertisements as $advertisement)
+                <div class="border rounded-lg p-4 bg-white" wire:key="my-ad-{{ $advertisement->id }}">
+                    <div class="flex items-center justify-between mb-2 gap-2">
+                        <span class="text-xs text-brand-red font-bold">{{ __('advertisements.type_'.$advertisement->type) }}</span>
+                        <span class="text-xs font-semibold px-2 py-1 rounded bg-gray-100">
+                            {{ __('advertisements.status_'.$advertisement->status) }}
+                        </span>
+                    </div>
+
+                    <h2 class="font-bold mb-2">{{ $advertisement->title }}</h2>
+
+                    <p class="text-sm text-gray-700">
+                        <span class="font-semibold">{{ __('advertisements.origin_label') }}:</span>
+                        {{ $advertisement->origin_country ?? '—' }} / {{ $advertisement->origin_city ?? '—' }}
+                    </p>
+                    <p class="text-sm text-gray-700 mb-1">
+                        <span class="font-semibold">{{ __('advertisements.destination_label') }}:</span>
+                        {{ $advertisement->destination_country ?? '—' }} / {{ $advertisement->destination_city ?? '—' }}
+                    </p>
+
+                    @if($advertisement->travel_date)
+                        <p class="text-xs text-gray-500 mb-1">
+                            {{ __('advertisements.travel_date_label') }}: {{ $advertisement->travel_date->format('Y-m-d') }}
+                        </p>
+                    @endif
+
+                    <p class="text-xs text-gray-500 mb-1">
+                        {{ __('advertisements.created_at_label') }}: {{ $advertisement->created_at->format('Y-m-d') }}
+                    </p>
+
+                    @if($advertisement->published_at)
+                        <p class="text-xs text-gray-500 mb-1">
+                            {{ __('advertisements.published_at_label') }}: {{ $advertisement->published_at->format('Y-m-d') }}
+                        </p>
+                    @endif
+
+                    @if($advertisement->isDueForExpiration())
+                        <p class="text-xs text-amber-600 font-semibold mb-1">
+                            {{ __('advertisements.expiration_notice_due') }}
+                        </p>
+                    @elseif($advertisement->status === 'published' && $advertisement->expires_at)
+                        <p class="text-xs text-gray-500 mb-1">
+                            {{ __('advertisements.expires_at_label') }}: {{ $advertisement->expires_at->format('Y-m-d') }}
+                        </p>
+                    @endif
+
+                    @if($advertisement->status === 'rejected' && $advertisement->rejection_reason)
+                        <p class="text-xs text-red-600 mt-2">
+                            <span class="font-semibold">{{ __('advertisements.rejection_reason_label') }}:</span>
+                            {{ $advertisement->rejection_reason }}
+                        </p>
+                    @elseif($advertisement->status === 'suspended' && $advertisement->rejection_reason)
+                        <p class="text-xs text-red-600 mt-2">
+                            <span class="font-semibold">{{ __('advertisements.suspension_reason_label') }}:</span>
+                            {{ $advertisement->rejection_reason }}
+                        </p>
+                    @endif
+
+                    <div class="mt-3 flex items-center gap-3 text-sm">
+                        @if($advertisement->isPubliclyVisible())
+                            <a href="{{ route('advertisements.show', $advertisement) }}" class="text-brand-red">
+                                {{ __('advertisements.view_public_link') }}
+                            </a>
+                        @endif
+                        <span class="text-gray-400 cursor-not-allowed" title="{{ __('advertisements.edit_placeholder_note') }}">
+                            {{ __('advertisements.edit_placeholder_label') }}
+                        </span>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+        <div class="mt-4">{{ $advertisements->links() }}</div>
+    @endif
+</div>

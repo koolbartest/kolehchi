@@ -7,6 +7,7 @@ use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\UserManagement;
 use App\Http\Livewire\Advertisements\Browse as AdvertisementBrowse;
+use App\Http\Livewire\Advertisements\MyAdvertisements;
 use App\Http\Livewire\Advertisements\Show as AdvertisementShow;
 use App\Http\Livewire\Auth\ForgotPassword;
 use App\Http\Livewire\Auth\Login;
@@ -76,6 +77,12 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::view('/dashboard', 'dashboard')->name('dashboard');
     Route::get('/profile', EditProfile::class)->name('profile.edit');
     Route::get('/profile/password', ChangePassword::class)->name('profile.password');
+
+    // Phase 2 Slice 6 — «آگهی‌های من». مالکیت کاملاً توسط
+    // AdvertisementQueryService::query() تضمین می‌شود (رجوع به docblock
+    // MyAdvertisements) — همین گروه Middleware دقیقاً همان محافظت
+    // /dashboard و /profile را اعمال می‌کند (بدون هیچ محافظت تازه‌ای).
+    Route::get('/my-advertisements', MyAdvertisements::class)->name('advertisements.mine');
 });
 
 // --- Admin Panel (Phase 1: Users, Settings, Audit Log) ---
