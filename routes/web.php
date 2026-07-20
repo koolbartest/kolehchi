@@ -6,6 +6,8 @@ use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\UserManagement;
+use App\Http\Livewire\Advertisements\Browse as AdvertisementBrowse;
+use App\Http\Livewire\Advertisements\Show as AdvertisementShow;
 use App\Http\Livewire\Auth\ForgotPassword;
 use App\Http\Livewire\Auth\Login;
 use App\Http\Livewire\Auth\Register;
@@ -25,6 +27,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::view('/', 'welcome')->name('home');
+
+// --- Phase 2 Slice 5 — فهرست/جزئیات عمومی آگهی (بدون auth، طبق همان قید
+// AdvertisementPolicy::viewAny()/view() که API عمومی Slice 3 هم استفاده
+// می‌کند). هیچ فیلتر/منطق دیدپذیری اینجا نیست — همه از
+// AdvertisementQueryService/Advertisement::isPubliclyVisible() می‌آید
+// (رجوع به docblock هر دو Livewire Component).
+Route::get('/advertisements', AdvertisementBrowse::class)->name('advertisements.index');
+Route::get('/advertisements/{advertisement}', AdvertisementShow::class)->name('advertisements.show');
 
 // --- Guest only ---
 Route::middleware('guest')->group(function () {

@@ -5,6 +5,7 @@ return [
     'app_tagline' => 'پلتفرم ارسال بار، مسافر و همسفر جامعه فارسی‌زبان ونکوور — Phase 1 (Authentication & Profile)',
     'nav_dashboard' => 'داشبورد',
     'nav_profile' => 'پروفایل',
+    'nav_advertisements' => 'آگهی‌ها',
     'nav_admin_panel' => 'پنل مدیریت',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',

@@ -15,6 +15,7 @@
             <a href="{{ route('dashboard') }}" class="font-bold">{{ __('common.brand_name') }}</a>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <a href="{{ route('dashboard') }}">{{ __('common.nav_dashboard') }}</a>
+                <a href="{{ route('advertisements.index') }}">{{ __('common.nav_advertisements') }}</a>
                 <a href="{{ route('profile.edit') }}">{{ __('common.nav_profile') }}</a>
                 @auth
                     @if(auth()->user()->hasAnyRole(['owner','super_admin','admin','verification_admin','moderator']))

@@ -5,6 +5,7 @@ return [
     'app_tagline' => 'A platform for cargo shipping, travelers, and travel companions for the Vancouver Persian-speaking community — Phase 1 (Authentication & Profile)',
     'nav_dashboard' => 'Dashboard',
     'nav_profile' => 'Profile',
+    'nav_advertisements' => 'Advertisements',
     'nav_admin_panel' => 'Admin Panel',
     'logout' => 'Log out',
     'welcome' => 'Welcome, :name',
