@@ -1,0 +1,29 @@
+<?php
+
+return [
+    'status_pending' => 'در انتظار بررسی',
+    'status_approved' => 'تأییدشده',
+    'status_rejected' => 'ردشده',
+    'status_expired' => 'منقضی‌شده',
+    'status_cancelled' => 'لغوشده',
+
+    'unknown_owner' => 'کاربر حذف‌شده',
+    'no_results' => 'هیچ درخواستی با این فیلترها یافت نشد.',
+
+    'field_origin_country' => 'کد کشور مبدأ',
+    'field_origin_city' => 'شهر مبدأ',
+    'field_destination_country' => 'کد کشور مقصد',
+    'field_destination_city' => 'شهر مقصد',
+    'field_flight_date' => 'تاریخ پرواز',
+    'field_contact_phone' => 'شماره تماس (محرمانه — فقط بازبین)',
+    'field_notes' => 'یادداشت',
+    'field_no_advertisement' => 'بدون آگهی مرتبط',
+    'field_advertisement' => 'آگهی مرتبط',
+    'field_created_at' => 'ثبت‌شده در',
+    'field_reviewed_at' => 'زمان تصمیم',
+    'field_reviewer' => 'بازبین',
+    'field_no_reviewer' => '—',
+    'field_rejection_reason' => 'دلیل رد',
+    'field_due_for_expiration_from' => 'قابل‌انقضا از',
+    'field_no_expiration' => '—',
+];

@@ -47,6 +47,9 @@
             @can('viewAnyStatus', \App\Models\Advertisement::class)
                 <a class="block py-1" href="{{ route('admin.advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_advertisements') }}</a>
             @endcan
+            @can('viewAnyStatus', \App\Models\TravelerVerification::class)
+                <a class="block py-1" href="{{ route('admin.traveler-verifications') }}" @click="sidebarOpen = false">{{ __('admin.nav_traveler_verifications') }}</a>
+            @endcan
             <a class="block py-1" href="{{ route('admin.settings') }}" @click="sidebarOpen = false">{{ __('admin.nav_settings') }}</a>
             <a class="block py-1" href="{{ route('admin.audit-log') }}" @click="sidebarOpen = false">{{ __('admin.nav_audit_log') }}</a>
             <a class="block py-1" href="{{ route('dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_back_to_site') }}</a>

@@ -6,6 +6,8 @@ use App\Http\Livewire\Admin\AdvertisementModeration;
 use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\SettingsManager;
+use App\Http\Livewire\Admin\TravelerVerificationModeration;
+use App\Http\Livewire\Admin\TravelerVerificationReview;
 use App\Http\Livewire\Admin\UserManagement;
 use App\Http\Livewire\Advertisements\Browse as AdvertisementBrowse;
 use App\Http\Livewire\Advertisements\Create as AdvertisementCreate;
@@ -122,6 +124,17 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     // AdvertisementPolicy::viewAnyStatus() در mount() این Component اجرا
     // می‌شود (رجوع به docblock AdvertisementModeration).
     Route::get('/advertisements', AdvertisementModeration::class)->name('advertisements');
+
+    // Phase 2 Slice 10B-2 — Registered Traveler admin review UI. Same
+    // pattern as the advertisements group above: admin.staff is only a
+    // coarse role filter; the real restriction (owner/super_admin, or a
+    // moderator with the explicit approve-traveler-verifications
+    // permission) is enforced by TravelerVerificationPolicy::viewAnyStatus()
+    // in each Component's mount() (see their docblocks). The show route
+    // must come after the list route so "/traveler-verifications" itself
+    // is never captured as an {travelerVerification} parameter.
+    Route::get('/traveler-verifications', TravelerVerificationModeration::class)->name('traveler-verifications');
+    Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationReview::class)->name('traveler-verifications.show');
 });
 
 // --- PWA offline fallback ---

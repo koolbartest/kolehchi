@@ -1,0 +1,29 @@
+<?php
+
+return [
+    'status_pending' => 'Pending review',
+    'status_approved' => 'Approved',
+    'status_rejected' => 'Rejected',
+    'status_expired' => 'Expired',
+    'status_cancelled' => 'Cancelled',
+
+    'unknown_owner' => 'Deleted user',
+    'no_results' => 'No requests match these filters.',
+
+    'field_origin_country' => 'Origin country code',
+    'field_origin_city' => 'Origin city',
+    'field_destination_country' => 'Destination country code',
+    'field_destination_city' => 'Destination city',
+    'field_flight_date' => 'Flight date',
+    'field_contact_phone' => 'Contact phone (private — reviewer only)',
+    'field_notes' => 'Notes',
+    'field_no_advertisement' => 'No linked advertisement',
+    'field_advertisement' => 'Linked advertisement',
+    'field_created_at' => 'Submitted at',
+    'field_reviewed_at' => 'Decision time',
+    'field_reviewer' => 'Reviewer',
+    'field_no_reviewer' => '—',
+    'field_rejection_reason' => 'Rejection reason',
+    'field_due_for_expiration_from' => 'Due for expiration from',
+    'field_no_expiration' => '—',
+];
