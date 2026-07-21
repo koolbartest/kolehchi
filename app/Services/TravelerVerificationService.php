@@ -101,6 +101,27 @@ class TravelerVerificationService
     }
 
     /**
+     * Slice 10B-1 — reviewer-only manual expiration. Only from `approved`:
+     * this does not enforce isDueForExpiration()/scopeDueForExpiration()
+     * (no sweep Command exists yet in this slice), so a reviewer may expire
+     * an approved registration ahead of the automatic due date if needed.
+     */
+    public function expire(User $actor, TravelerVerification $verification): TravelerVerification
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('expire', $verification);
+
+        if (! $verification->isApproved()) {
+            throw new RuntimeException('Only an approved traveler verification can be expired.');
+        }
+
+        return $this->transitionAsStaff($actor, $verification, 'traveler_verification.expired', [
+            'status' => TravelerVerification::STATUS_EXPIRED,
+        ]);
+    }
+
+    /**
      * Owner or staff. Allowed from pending or approved — not from
      * rejected/expired/cancelled, which are already terminal.
      */

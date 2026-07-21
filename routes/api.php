@@ -3,10 +3,12 @@
 use App\Http\Controllers\Api\Admin\AdvertisementController as AdminAdvertisementController;
 use App\Http\Controllers\Api\Admin\AuditLogController;
 use App\Http\Controllers\Api\Admin\SettingController;
+use App\Http\Controllers\Api\Admin\TravelerVerificationController as AdminTravelerVerificationController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\AdvertisementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\TravelerVerificationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -64,6 +66,18 @@ Route::prefix('v1')->group(function () {
         Route::middleware('account.active')->group(function () {
             Route::post('/advertisements', [AdvertisementController::class, 'store']);
             Route::patch('/advertisements/{advertisement}', [AdvertisementController::class, 'update']);
+
+            // Phase 2 Slice 10B-1 — Registered Traveler owner-facing API.
+            // Shared between owner and reviewer: index()/show()/cancel()
+            // already branch on the actor internally via
+            // TravelerVerificationQueryService/TravelerVerificationPolicy,
+            // so no separate reviewer-only route is needed for read/cancel —
+            // only approve/reject/expire are reviewer-only (see the admin
+            // group below).
+            Route::post('/traveler-verifications', [TravelerVerificationController::class, 'store']);
+            Route::get('/traveler-verifications', [TravelerVerificationController::class, 'index']);
+            Route::get('/traveler-verifications/{travelerVerification}', [TravelerVerificationController::class, 'show']);
+            Route::post('/traveler-verifications/{travelerVerification}/cancel', [TravelerVerificationController::class, 'cancel']);
         });
 
         // account.active اضافه شد: توکن معتبر کاربر suspended/banned برای
@@ -94,6 +108,16 @@ Route::prefix('v1')->group(function () {
             Route::post('/advertisements/{advertisement}/suspend', [AdminAdvertisementController::class, 'suspend']);
             Route::post('/advertisements/{advertisement}/restore', [AdminAdvertisementController::class, 'restore']);
             Route::post('/advertisements/{advertisement}/archive', [AdminAdvertisementController::class, 'archive']);
+
+            // Phase 2 Slice 10B-1 — reviewer-only Registered Traveler
+            // actions. admin.staff is only a coarse filter; the real
+            // restriction ("only a moderator with the explicit
+            // approve-traveler-verifications permission, or owner/super_admin")
+            // is enforced by TravelerVerificationPolicy::canModerate() via
+            // TravelerVerificationService, not here.
+            Route::post('/traveler-verifications/{travelerVerification}/approve', [AdminTravelerVerificationController::class, 'approve']);
+            Route::post('/traveler-verifications/{travelerVerification}/reject', [AdminTravelerVerificationController::class, 'reject']);
+            Route::post('/traveler-verifications/{travelerVerification}/expire', [AdminTravelerVerificationController::class, 'expire']);
         });
     });
 });

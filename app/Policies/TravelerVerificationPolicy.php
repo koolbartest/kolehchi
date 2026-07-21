@@ -60,6 +60,11 @@ class TravelerVerificationPolicy
         return $this->canModerate($actor);
     }
 
+    public function expire(User $actor, TravelerVerification $verification): bool
+    {
+        return $this->canModerate($actor);
+    }
+
     /**
      * Consumed by TravelerVerificationQueryService — same role as
      * AdvertisementPolicy::viewAnyStatus().
