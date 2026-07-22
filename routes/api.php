@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\AdvertisementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\Telegram\TelegramWebhookController;
 use App\Http\Controllers\Api\TravelerVerificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -120,4 +121,22 @@ Route::prefix('v1')->group(function () {
             Route::post('/traveler-verifications/{travelerVerification}/expire', [AdminTravelerVerificationController::class, 'expire']);
         });
     });
+});
+
+/*
+|--------------------------------------------------------------------------
+| /api/telegram/v1 — Phase 2 Slice 11A
+|--------------------------------------------------------------------------
+| این Namespace مصرف‌کننده‌اش کاربر نیست، سرور Telegram است؛ به همین دلیل
+| عمداً بیرون از گروه auth:sanctum بالا تعریف شده و به‌جای Bearer Token از
+| Header اختصاصی Telegram (X-Telegram-Bot-Api-Secret-Token، رجوع به
+| VerifyTelegramWebhookSecret) احراز هویت می‌شود. هیچ منطق کسب‌وکاری
+| Advertisement/TravelerVerification اینجا نیست و نخواهد بود — این مسیر
+| فقط دروازه ورودی (Verify + Idempotency + Enqueue) است؛ رجوع به docblock
+| TelegramWebhookController.
+*/
+Route::prefix('telegram/v1')->group(function () {
+    Route::post('/webhook', TelegramWebhookController::class)
+        ->middleware(['throttle:30,1', 'telegram.webhook'])
+        ->name('api.telegram.webhook');
 });

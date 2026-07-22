@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureIsAdminStaff;
+use App\Http\Middleware\VerifyTelegramWebhookSecret;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -30,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // ثبت صریح (حتی اگر پیش‌فرض Laravel از قبل این alias را دارد) —
             // برای Re-authentication عملیات حساس (رجوع به ROLE_PERMISSION_MATRIX.md).
             'password.confirm' => RequirePassword::class,
+            // Phase 2 Slice 11A — تنها لایه Authentication مسیر Webhook تلگرام
+            // (رجوع به docblock VerifyTelegramWebhookSecret).
+            'telegram.webhook' => VerifyTelegramWebhookSecret::class,
         ]);
 
         // تضمین اجرای CheckMaintenanceMode قبل از Authenticate ('auth') در

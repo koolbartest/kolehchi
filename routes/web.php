@@ -20,6 +20,7 @@ use App\Http\Livewire\Auth\Register;
 use App\Http\Livewire\Auth\ResetPassword;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
+use App\Http\Livewire\Profile\LinkTelegram;
 use App\Http\Livewire\TravelerVerifications\Create as TravelerVerificationCreate;
 use App\Http\Livewire\TravelerVerifications\Directory as TravelerVerificationDirectory;
 use App\Http\Livewire\TravelerVerifications\MyVerifications as TravelerVerificationMyVerifications;
@@ -117,6 +118,12 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::view('/dashboard', 'dashboard')->name('dashboard');
     Route::get('/profile', EditProfile::class)->name('profile.edit');
     Route::get('/profile/password', ChangePassword::class)->name('profile.password');
+
+    // Phase 2 Slice 11A — تولید لینک اتصال Telegram توسط کاربر احرازشده.
+    // رجوع به docblock App\Http\Livewire\Profile\LinkTelegram برای این‌که
+    // چرا این مسیر مستقل از فرم دستی telegram_username/telegram_user_id
+    // موجود در EditProfile است.
+    Route::get('/profile/telegram', LinkTelegram::class)->name('profile.telegram');
 
     // Phase 2 Slice 6 — «آگهی‌های من». مالکیت کاملاً توسط
     // AdvertisementQueryService::query() تضمین می‌شود (رجوع به docblock
