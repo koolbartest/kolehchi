@@ -26,4 +26,7 @@ return [
     'field_rejection_reason' => 'Rejection reason',
     'field_due_for_expiration_from' => 'Due for expiration from',
     'field_no_expiration' => '—',
+
+    'my_requests_title' => 'My verification requests',
+    'my_requests_empty' => 'You have not submitted any verification requests yet.',
 ];

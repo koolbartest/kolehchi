@@ -8,6 +8,7 @@ return [
     'nav_advertisements' => 'Advertisements',
     'nav_create_advertisement' => 'Post advertisement',
     'nav_my_advertisements' => 'My advertisements',
+    'nav_my_traveler_verifications' => 'My verification requests',
     'nav_admin_panel' => 'Admin Panel',
     'logout' => 'Log out',
     'welcome' => 'Welcome, :name',

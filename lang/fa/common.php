@@ -8,6 +8,7 @@ return [
     'nav_advertisements' => 'آگهی‌ها',
     'nav_create_advertisement' => 'ثبت آگهی',
     'nav_my_advertisements' => 'آگهی‌های من',
+    'nav_my_traveler_verifications' => 'درخواست‌های احرازهویت من',
     'nav_admin_panel' => 'پنل مدیریت',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',

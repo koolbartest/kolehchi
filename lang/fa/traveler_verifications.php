@@ -26,4 +26,7 @@ return [
     'field_rejection_reason' => 'دلیل رد',
     'field_due_for_expiration_from' => 'قابل‌انقضا از',
     'field_no_expiration' => '—',
+
+    'my_requests_title' => 'درخواست‌های احرازهویت من',
+    'my_requests_empty' => 'شما هنوز هیچ درخواست احرازهویتی ثبت نکرده‌اید.',
 ];
