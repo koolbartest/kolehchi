@@ -16,3 +16,14 @@ Artisan::command('inspire', function () {
 | Requires the server cron to execute `php artisan schedule:run`.
 */
 Schedule::command('koolbar:expire-suspensions')->hourly();
+
+/*
+|--------------------------------------------------------------------------
+| Registered Traveler expiration sweep
+|--------------------------------------------------------------------------
+| Runs daily to expire approved TravelerVerification records whose active
+| window (flight_date + 1 grace day) has passed. See
+| App\Console\Commands\ExpireTravelerVerificationsCommand.
+| Requires the server cron to execute `php artisan schedule:run`.
+*/
+Schedule::command('koolbar:expire-traveler-verifications')->daily();
