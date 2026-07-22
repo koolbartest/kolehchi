@@ -29,4 +29,11 @@ return [
 
     'my_requests_title' => 'My verification requests',
     'my_requests_empty' => 'You have not submitted any verification requests yet.',
+    'create_link_label' => 'New verification request',
+
+    'create_title' => 'Submit a verification request',
+    'create_field_contact_phone' => 'Contact phone (private)',
+    'create_submit' => 'Submit request',
+    'create_cancel' => 'Cancel',
+    'create_success' => 'Your verification request was submitted and is pending review.',
 ];

@@ -29,4 +29,11 @@ return [
 
     'my_requests_title' => 'درخواست‌های احرازهویت من',
     'my_requests_empty' => 'شما هنوز هیچ درخواست احرازهویتی ثبت نکرده‌اید.',
+    'create_link_label' => 'درخواست احرازهویت جدید',
+
+    'create_title' => 'ثبت درخواست احرازهویت',
+    'create_field_contact_phone' => 'شماره تماس (محرمانه)',
+    'create_submit' => 'ثبت درخواست',
+    'create_cancel' => 'انصراف',
+    'create_success' => 'درخواست احرازهویت شما ثبت شد و در انتظار بررسی است.',
 ];

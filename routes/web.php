@@ -20,6 +20,7 @@ use App\Http\Livewire\Auth\Register;
 use App\Http\Livewire\Auth\ResetPassword;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
+use App\Http\Livewire\TravelerVerifications\Create as TravelerVerificationCreate;
 use App\Http\Livewire\TravelerVerifications\MyVerifications as TravelerVerificationMyVerifications;
 use Illuminate\Support\Facades\Auth as AuthFacade;
 use Illuminate\Support\Facades\Route;
@@ -114,6 +115,13 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // به docblock MyVerifications) — همین گروه Middleware دقیقاً همان
     // محافظت /my-advertisements را اعمال می‌کند (بدون هیچ محافظت تازه‌ای).
     Route::get('/my-traveler-verifications', TravelerVerificationMyVerifications::class)->name('traveler-verifications.mine');
+
+    // Phase 2 Slice 10C-B — فرم ثبت درخواست احرازهویت مسافر. باید *قبل*
+    // از یک Route جزئیات آینده مثل /traveler-verifications/{id} ثبت شود
+    // (همان دلیل ترتیب‌بندی مستندشده برای /advertisements/create بالاتر).
+    // مالکیت/Status کاملاً توسط TravelerVerificationService::register()
+    // تصمیم‌گیری می‌شود (رجوع به docblock Livewire\TravelerVerifications\Create).
+    Route::get('/traveler-verifications/create', TravelerVerificationCreate::class)->name('traveler-verifications.create');
 });
 
 // --- Admin Panel (Phase 1: Users, Settings, Audit Log) ---

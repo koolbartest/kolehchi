@@ -1,5 +1,16 @@
 <div>
-    <h1 class="text-xl font-bold mb-4">{{ __('traveler_verifications.my_requests_title') }}</h1>
+    <div class="flex items-center justify-between mb-4 gap-2">
+        <h1 class="text-xl font-bold">{{ __('traveler_verifications.my_requests_title') }}</h1>
+        <a href="{{ route('traveler-verifications.create') }}" class="text-sm bg-brand-red text-white rounded px-3 py-2">
+            {{ __('traveler_verifications.create_link_label') }}
+        </a>
+    </div>
+
+    @if(session('traveler_verification_created'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ __('traveler_verifications.create_success') }}
+        </p>
+    @endif
 
     @if($verifications->isEmpty())
         <p class="text-gray-500">{{ __('traveler_verifications.my_requests_empty') }}</p>
