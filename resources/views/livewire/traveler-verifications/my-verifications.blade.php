@@ -55,6 +55,12 @@
                             {{ $verification->rejection_reason }}
                         </p>
                     @endif
+
+                    <div class="mt-3 flex items-center gap-3 text-sm">
+                        <a href="{{ route('traveler-verifications.show', $verification) }}" class="text-brand-red">
+                            {{ __('traveler_verifications.view_detail_link') }}
+                        </a>
+                    </div>
                 </div>
             @endforeach
         </div>

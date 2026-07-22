@@ -36,4 +36,8 @@ return [
     'create_submit' => 'Submit request',
     'create_cancel' => 'Cancel',
     'create_success' => 'Your verification request was submitted and is pending review.',
+
+    'view_detail_link' => 'View details',
+    'back_to_list' => '← Back to my requests',
+    'detail_title' => 'Verification request details',
 ];

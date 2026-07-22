@@ -22,6 +22,7 @@ use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\TravelerVerifications\Create as TravelerVerificationCreate;
 use App\Http\Livewire\TravelerVerifications\MyVerifications as TravelerVerificationMyVerifications;
+use App\Http\Livewire\TravelerVerifications\Show as TravelerVerificationShow;
 use Illuminate\Support\Facades\Auth as AuthFacade;
 use Illuminate\Support\Facades\Route;
 
@@ -122,6 +123,15 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // مالکیت/Status کاملاً توسط TravelerVerificationService::register()
     // تصمیم‌گیری می‌شود (رجوع به docblock Livewire\TravelerVerifications\Create).
     Route::get('/traveler-verifications/create', TravelerVerificationCreate::class)->name('traveler-verifications.create');
+
+    // Phase 2 Slice 10C-C/10C-D — جزئیات/لغو یک درخواست برای مالک آن.
+    // باید *بعد* از /traveler-verifications/create ثبت شود، وگرنه Laravel
+    // رشته "create" را به‌عنوان مقدار پارامتر {travelerVerification}
+    // تفسیر می‌کند (همان دلیل ترتیب‌بندی مستندشده برای
+    // /advertisements/{advertisement}/edit بالاتر). owner-only بودن
+    // (برخلاف صفحه Admin\TravelerVerificationReview) کاملاً در mount()
+    // این Component اجرا می‌شود (رجوع به docblock Livewire\TravelerVerifications\Show).
+    Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationShow::class)->name('traveler-verifications.show');
 });
 
 // --- Admin Panel (Phase 1: Users, Settings, Audit Log) ---
