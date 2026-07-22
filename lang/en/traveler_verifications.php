@@ -40,4 +40,8 @@ return [
     'view_detail_link' => 'View details',
     'back_to_list' => '← Back to my requests',
     'detail_title' => 'Verification request details',
+
+    'confirm_cancel' => 'Are you sure you want to cancel this verification request?',
+    'cancel_button' => 'Cancel request',
+    'cancel_success' => 'Your verification request was cancelled.',
 ];

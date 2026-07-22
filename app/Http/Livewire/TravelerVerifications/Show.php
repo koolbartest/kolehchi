@@ -2,7 +2,9 @@
 
 namespace App\Http\Livewire\TravelerVerifications;
 
+use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
 use App\Models\TravelerVerification;
+use App\Services\TravelerVerificationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -20,9 +22,21 @@ use Livewire\Component;
  * همان قرارداد افشای فیلد TravelerVerificationResource (رجوع به docblock
  * آن کلاس): rejection_reason و notes به مالک نشان داده می‌شوند (داده خودِ
  * او)، اما contact_phone و نام/هویت reviewed_by هرگز.
+ *
+ * Phase 2 Slice 10C-D — cancel(). دقیقاً همان الگوی
+ * TravelerVerificationReview::cancel() را دنبال می‌کند: تصمیم اعتبار
+ * انتقال کاملاً به TravelerVerificationService سپرده می‌شود، این
+ * Component چیزی درباره مجاز بودن آن تصمیم نمی‌گیرد (نه Status جدید، نه
+ * قانون انتقال، اینجا نوشته نمی‌شود). دکمه لغو در View فقط برای
+ * isPending() نشان داده می‌شود (محدوده صریح این Slice — «Cancel pending
+ * request») — approved هم توسط Service/Policy قابل‌لغو است، اما آن مسیر
+ * عمداً خارج از محدوده این Slice می‌ماند تا تغییری فراتر از آنچه خواسته
+ * شده اضافه نشود.
  */
 class Show extends Component
 {
+    use BlocksDuringMaintenance;
+
     public TravelerVerification $verification;
 
     public function mount(TravelerVerification $travelerVerification): void
@@ -31,6 +45,15 @@ class Show extends Component
         abort_unless(Auth::id() === $travelerVerification->user_id, 403);
 
         $this->verification = $travelerVerification->load('advertisement');
+    }
+
+    public function cancel(TravelerVerificationService $travelerVerificationService): void
+    {
+        $travelerVerificationService->cancel(Auth::user(), $this->verification);
+
+        $this->verification = $this->verification->fresh('advertisement');
+
+        session()->flash('traveler_verification_cancelled', true);
     }
 
     public function render()

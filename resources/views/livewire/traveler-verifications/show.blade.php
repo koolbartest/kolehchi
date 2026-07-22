@@ -5,6 +5,12 @@
 
     <h1 class="text-xl font-bold mt-2 mb-4">{{ __('traveler_verifications.detail_title') }}</h1>
 
+    @if(session('traveler_verification_cancelled'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ __('traveler_verifications.cancel_success') }}
+        </p>
+    @endif
+
     <div class="bg-white border rounded p-4 space-y-4">
         <div class="flex justify-between items-start gap-2">
             <span class="text-xs font-semibold px-2 py-1 rounded bg-gray-100 whitespace-nowrap">
@@ -68,6 +74,22 @@
             <div>
                 <p class="text-gray-500 text-xs">{{ __('traveler_verifications.field_rejection_reason') }}</p>
                 <p class="text-sm text-red-600">{{ $verification->rejection_reason }}</p>
+            </div>
+        @endif
+
+        @if($verification->isPending())
+            <div class="pt-3 border-t">
+                <button
+                    type="button"
+                    wire:click="cancel"
+                    wire:loading.attr="disabled"
+                    wire:target="cancel"
+                    onclick="return confirm('{{ __('traveler_verifications.confirm_cancel') }}')"
+                    class="text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <span wire:loading.remove wire:target="cancel">{{ __('traveler_verifications.cancel_button') }}</span>
+                    <span wire:loading wire:target="cancel">...</span>
+                </button>
             </div>
         @endif
     </div>
