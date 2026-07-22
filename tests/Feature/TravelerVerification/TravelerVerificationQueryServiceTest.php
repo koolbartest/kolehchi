@@ -12,9 +12,12 @@ use Tests\TestCase;
 
 /**
  * Phase 2 Slice 10A — coverage for TravelerVerificationQueryService: the
- * single entry point for reading traveler verification records. There is no
- * public/guest path here (unlike AdvertisementQueryService::publicQuery()) —
- * see the query service's own docblock.
+ * single entry point for reading traveler verification records.
+ *
+ * Phase 2 Slice 10D — publicQuery() coverage added below: the guest-facing
+ * Registered Traveler directory's only data source (see the query
+ * service's own docblock for why it's a separate method/filter allow-list
+ * from query()/applyFilters()).
  */
 class TravelerVerificationQueryServiceTest extends TestCase
 {
@@ -46,6 +49,133 @@ class TravelerVerificationQueryServiceTest extends TestCase
         $moderator->givePermissionTo('approve-traveler-verifications');
 
         return $moderator;
+    }
+
+    // -----------------------------------------------------------------
+    // publicQuery(): only publicly active (approved, not due for expiration)
+    // -----------------------------------------------------------------
+
+    public function test_public_query_only_returns_publicly_active_verifications(): void
+    {
+        $active = TravelerVerification::factory()->approved()->create(['flight_date' => now()->addDays(3)->toDateString()]);
+        TravelerVerification::factory()->create(); // pending
+        TravelerVerification::factory()->rejected()->create();
+        TravelerVerification::factory()->cancelled()->create();
+        TravelerVerification::factory()->expired()->create();
+        TravelerVerification::factory()->approved()->create(['flight_date' => now()->subDays(5)->toDateString()]); // approved but due for expiration
+
+        $result = $this->service()->publicQuery()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($active));
+    }
+
+    public function test_public_query_includes_approved_verification_on_its_flight_date(): void
+    {
+        $active = TravelerVerification::factory()->approved()->create(['flight_date' => today()->toDateString()]);
+
+        $result = $this->service()->publicQuery()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($active));
+    }
+
+    public function test_public_query_includes_approved_verification_exactly_one_day_after_flight_date(): void
+    {
+        $active = TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDay()->toDateString()]);
+
+        $result = $this->service()->publicQuery()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($active));
+    }
+
+    public function test_public_query_excludes_approved_verification_two_days_after_flight_date(): void
+    {
+        TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDays(2)->toDateString()]);
+
+        $result = $this->service()->publicQuery()->get();
+
+        $this->assertCount(0, $result);
+    }
+
+    public function test_public_query_ignores_status_filter_attempt(): void
+    {
+        TravelerVerification::factory()->create(); // pending, would otherwise be excluded
+
+        $result = $this->service()->publicQuery(['status' => TravelerVerification::STATUS_APPROVED])->get();
+
+        $this->assertCount(0, $result);
+    }
+
+    public function test_public_query_ignores_user_id_filter_attempt(): void
+    {
+        $owner = $this->makeUser();
+        $active = TravelerVerification::factory()->approved()->create(['flight_date' => now()->addDays(3)->toDateString()]);
+        TravelerVerification::factory()->for($owner)->create(); // pending, must not leak in via user_id
+
+        $result = $this->service()->publicQuery(['user_id' => $owner->id])->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($active));
+    }
+
+    public function test_public_query_ignores_owner_search_filter_attempt(): void
+    {
+        $owner = $this->makeUser();
+        TravelerVerification::factory()->for($owner)->create(); // pending
+
+        $result = $this->service()->publicQuery(['owner_search' => $owner->email])->get();
+
+        $this->assertCount(0, $result);
+    }
+
+    public function test_public_query_ignores_advertisement_id_filter_attempt(): void
+    {
+        $advertisement = Advertisement::factory()->create();
+        TravelerVerification::factory()->forAdvertisement($advertisement)->create(); // pending
+
+        $result = $this->service()->publicQuery(['advertisement_id' => $advertisement->id])->get();
+
+        $this->assertCount(0, $result);
+    }
+
+    public function test_public_query_filters_by_origin_and_destination(): void
+    {
+        $match = TravelerVerification::factory()->approved()->create([
+            'flight_date' => now()->addDays(3)->toDateString(),
+            'origin_country' => 'CA', 'origin_city' => 'Vancouver',
+            'destination_country' => 'IR', 'destination_city' => 'Tehran',
+        ]);
+        TravelerVerification::factory()->approved()->create([
+            'flight_date' => now()->addDays(3)->toDateString(),
+            'origin_country' => 'CA', 'origin_city' => 'Toronto',
+            'destination_country' => 'IR', 'destination_city' => 'Tehran',
+        ]);
+
+        $result = $this->service()->publicQuery([
+            'origin_country' => 'CA',
+            'origin_city' => 'Vancouver',
+            'destination_country' => 'IR',
+            'destination_city' => 'Tehran',
+        ])->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($match));
+    }
+
+    public function test_public_query_filters_by_flight_date_range(): void
+    {
+        $inRange = TravelerVerification::factory()->approved()->create(['flight_date' => now()->addDays(5)->toDateString()]);
+        TravelerVerification::factory()->approved()->create(['flight_date' => now()->addDays(60)->toDateString()]);
+
+        $result = $this->service()->publicQuery([
+            'flight_date_from' => now()->toDateString(),
+            'flight_date_to' => now()->addDays(10)->toDateString(),
+        ])->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($inRange));
     }
 
     // -----------------------------------------------------------------

@@ -147,6 +147,23 @@ class TravelerVerification extends Model
         return today()->greaterThan($this->flight_date->copy()->addDay());
     }
 
+    /**
+     * Phase 2 Slice 10D — the one and only definition of "safe to show on
+     * the public Registered Traveler directory": approved AND not yet due
+     * for expiration (mirrors Advertisement::isPubliclyVisible()'s exact
+     * shape — a status check plus the negation of the model's own "due"
+     * check, so the two can never silently drift apart). pending/rejected/
+     * cancelled/expired are excluded purely by not being STATUS_APPROVED;
+     * an approved record past its flight_date+1 grace day is excluded by
+     * the isDueForExpiration() check even though no sweep Command has
+     * flipped its status column yet (same documented reason as
+     * isDueForExpiration() itself).
+     */
+    public function isPubliclyActive(): bool
+    {
+        return $this->isApproved() && ! $this->isDueForExpiration();
+    }
+
     public function scopeOwnedBy(Builder $query, int $userId): Builder
     {
         return $query->where('user_id', $userId);
@@ -167,5 +184,19 @@ class TravelerVerification extends Model
         return $query
             ->where('status', self::STATUS_APPROVED)
             ->whereDate('flight_date', '<', today()->subDay());
+    }
+
+    /**
+     * Query-level mirror of isPubliclyActive() — the sole scope consumed
+     * by TravelerVerificationQueryService::publicQuery() (Slice 10D). Note
+     * this is the exact negation of scopeDueForExpiration()'s boundary
+     * (`flight_date < today - 1 day`), i.e. `flight_date >= today - 1 day`,
+     * so the two scopes can never both match (or both miss) the same row.
+     */
+    public function scopePubliclyActive(Builder $query): Builder
+    {
+        return $query
+            ->where('status', self::STATUS_APPROVED)
+            ->whereDate('flight_date', '>=', today()->subDay());
     }
 }

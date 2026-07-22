@@ -161,4 +161,63 @@ class TravelerVerificationTest extends TestCase
         $this->assertTrue($result->first()->is($due));
         $this->assertFalse($notYetDue->isDueForExpiration());
     }
+
+    // -----------------------------------------------------------------
+    // Phase 2 Slice 10D — public directory visibility rule: the exact
+    // negation of isDueForExpiration()/scopeDueForExpiration()
+    // -----------------------------------------------------------------
+
+    public function test_is_publicly_active_true_on_flight_date_itself(): void
+    {
+        $verification = TravelerVerification::factory()->approved()->create(['flight_date' => today()->toDateString()]);
+
+        $this->assertTrue($verification->isPubliclyActive());
+    }
+
+    public function test_is_publicly_active_true_exactly_one_day_after_flight_date(): void
+    {
+        $verification = TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDay()->toDateString()]);
+
+        $this->assertTrue($verification->isPubliclyActive());
+    }
+
+    public function test_is_publicly_active_false_two_days_after_flight_date(): void
+    {
+        $verification = TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDays(2)->toDateString()]);
+
+        $this->assertFalse($verification->isPubliclyActive());
+    }
+
+    public function test_is_publicly_active_false_for_non_approved_status_even_if_flight_date_is_in_the_future(): void
+    {
+        foreach ([
+            TravelerVerification::STATUS_PENDING,
+            TravelerVerification::STATUS_REJECTED,
+            TravelerVerification::STATUS_EXPIRED,
+            TravelerVerification::STATUS_CANCELLED,
+        ] as $status) {
+            $verification = TravelerVerification::factory()->create([
+                'status' => $status,
+                'flight_date' => today()->addDays(5)->toDateString(),
+            ]);
+
+            $this->assertFalse($verification->isPubliclyActive(), "Expected status={$status} to not be publicly active");
+        }
+    }
+
+    public function test_scope_publicly_active_matches_is_publicly_active(): void
+    {
+        $active = TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDay()->toDateString()]);
+        $due = TravelerVerification::factory()->approved()->create(['flight_date' => today()->subDays(2)->toDateString()]);
+        TravelerVerification::factory()->create([
+            'status' => TravelerVerification::STATUS_PENDING,
+            'flight_date' => today()->addDays(5)->toDateString(),
+        ]);
+
+        $result = TravelerVerification::publiclyActive()->get();
+
+        $this->assertCount(1, $result);
+        $this->assertTrue($result->first()->is($active));
+        $this->assertFalse($due->isPubliclyActive());
+    }
 }
