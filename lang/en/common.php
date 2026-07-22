@@ -6,6 +6,7 @@ return [
     'nav_dashboard' => 'Dashboard',
     'nav_profile' => 'Profile',
     'nav_advertisements' => 'Advertisements',
+    'nav_traveler_verifications_directory' => 'Registered travelers',
     'nav_create_advertisement' => 'Post advertisement',
     'nav_my_advertisements' => 'My advertisements',
     'nav_my_traveler_verifications' => 'My verification requests',

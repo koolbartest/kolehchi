@@ -6,6 +6,7 @@ return [
     'nav_dashboard' => 'داشبورد',
     'nav_profile' => 'پروفایل',
     'nav_advertisements' => 'آگهی‌ها',
+    'nav_traveler_verifications_directory' => 'مسافران احرازهویت‌شده',
     'nav_create_advertisement' => 'ثبت آگهی',
     'nav_my_advertisements' => 'آگهی‌های من',
     'nav_my_traveler_verifications' => 'درخواست‌های احرازهویت من',

@@ -21,6 +21,7 @@ use App\Http\Livewire\Auth\ResetPassword;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\TravelerVerifications\Create as TravelerVerificationCreate;
+use App\Http\Livewire\TravelerVerifications\Directory as TravelerVerificationDirectory;
 use App\Http\Livewire\TravelerVerifications\MyVerifications as TravelerVerificationMyVerifications;
 use App\Http\Livewire\TravelerVerifications\Show as TravelerVerificationShow;
 use Illuminate\Support\Facades\Auth as AuthFacade;
@@ -63,6 +64,18 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 });
 
 Route::get('/advertisements/{advertisement}', AdvertisementShow::class)->name('advertisements.show');
+
+// --- Phase 2 Slice 10D — فهرست عمومی «مسافران احرازهویت‌شده» فعال
+// (بدون auth). این مسیر یک Segment ثابت و بدون Wildcard است
+// (/traveler-verifications) — با /traveler-verifications/create و
+// /traveler-verifications/{travelerVerification} (هر دو داخل گروه auth
+// پایین‌تر، هر دو دو-Segmentی) هیچ ابهام تطبیقی ندارد، پس ترتیب ثبت اینجا
+// اهمیتی ندارد. هیچ فیلتر/منطق دیدپذیری اینجا نیست — همه از
+// TravelerVerificationQueryService::publicQuery()/
+// TravelerVerification::isPubliclyActive() می‌آید (رجوع به docblock
+// Livewire\TravelerVerifications\Directory). TravelerVerificationPolicy
+// عمداً اینجا مصرف نمی‌شود، دقیقاً مثل مسیر عمومی /advertisements بالاتر.
+Route::get('/traveler-verifications', TravelerVerificationDirectory::class)->name('traveler-verifications.index');
 
 // --- Guest only ---
 Route::middleware('guest')->group(function () {

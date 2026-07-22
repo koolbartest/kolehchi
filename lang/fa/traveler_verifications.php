@@ -44,4 +44,10 @@ return [
     'confirm_cancel' => 'آیا از لغو این درخواست احرازهویت مطمئن هستید؟',
     'cancel_button' => 'لغو درخواست',
     'cancel_success' => 'درخواست احرازهویت شما لغو شد.',
+
+    'directory_title' => 'مسافران احرازهویت‌شده',
+    'directory_no_results' => 'هیچ مسافر احرازهویت‌شده‌ای با این فیلترها یافت نشد.',
+    'filter_flight_date_from' => 'تاریخ پرواز از',
+    'filter_flight_date_to' => 'تاریخ پرواز تا',
+    'active_until_label' => 'فعال تا',
 ];

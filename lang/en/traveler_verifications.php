@@ -44,4 +44,10 @@ return [
     'confirm_cancel' => 'Are you sure you want to cancel this verification request?',
     'cancel_button' => 'Cancel request',
     'cancel_success' => 'Your verification request was cancelled.',
+
+    'directory_title' => 'Registered travelers',
+    'directory_no_results' => 'No registered travelers match these filters.',
+    'filter_flight_date_from' => 'Flight date from',
+    'filter_flight_date_to' => 'Flight date to',
+    'active_until_label' => 'Active until',
 ];

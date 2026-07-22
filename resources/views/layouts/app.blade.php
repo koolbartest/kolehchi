@@ -16,6 +16,7 @@
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <a href="{{ route('dashboard') }}">{{ __('common.nav_dashboard') }}</a>
                 <a href="{{ route('advertisements.index') }}">{{ __('common.nav_advertisements') }}</a>
+                <a href="{{ route('traveler-verifications.index') }}">{{ __('common.nav_traveler_verifications_directory') }}</a>
                 <a href="{{ route('profile.edit') }}">{{ __('common.nav_profile') }}</a>
                 @auth
                     <a href="{{ route('advertisements.create') }}">{{ __('common.nav_create_advertisement') }}</a>
