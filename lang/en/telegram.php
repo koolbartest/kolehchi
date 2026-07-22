@@ -7,6 +7,15 @@ return [
     'already_linked' => 'This Telegram account is already linked to a different user.',
     'link_success' => 'Your Telegram account has been linked successfully.',
 
+    // /browse
+    'browse_empty' => 'No advertisements are available right now.',
+    'browse_item' => "#:id (:type) :title\n:origin → :destination",
+
+    // /mystatus
+    'not_linked' => 'Your Telegram account is not linked yet. Open your account settings page on the website and use the generated link to connect it.',
+    'mystatus_empty' => 'You have no traveler verification requests.',
+    'mystatus_item' => "#:id [:status]\n:origin → :destination (:date)",
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',

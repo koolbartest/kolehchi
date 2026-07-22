@@ -2,6 +2,8 @@
 
 namespace App\Services\Telegram;
 
+use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
+use App\Services\Telegram\Commands\MyStatusCommandHandler;
 use App\Services\Telegram\Commands\StartCommandHandler;
 use Illuminate\Support\Str;
 
@@ -11,13 +13,17 @@ use Illuminate\Support\Str;
  * 11B-11F add more `Str::startsWith()` branches here (and their own
  * handler classes under App\Services\Telegram\Commands) without touching
  * the webhook controller, the idempotency ledger, or ProcessTelegramUpdateJob.
- * Only `/start` is wired in this slice; every other command/text is
- * silently ignored.
+ *
+ * Phase 2 Slice 11B — added `/browse` and `/mystatus`, both read-only.
+ * Every other command/text is still silently ignored.
  */
 class TelegramCommandRouter
 {
-    public function __construct(private readonly StartCommandHandler $startHandler)
-    {
+    public function __construct(
+        private readonly StartCommandHandler $startHandler,
+        private readonly BrowseAdvertisementsCommandHandler $browseHandler,
+        private readonly MyStatusCommandHandler $myStatusHandler,
+    ) {
     }
 
     public function handle(array $update): void
@@ -45,6 +51,20 @@ class TelegramCommandRouter
                 $telegramUsername,
                 trim(Str::after($text, '/start')),
             );
+
+            return;
+        }
+
+        if (Str::startsWith($text, '/browse')) {
+            $this->browseHandler->handle((int) $chatId);
+
+            return;
+        }
+
+        if (Str::startsWith($text, '/mystatus')) {
+            $this->myStatusHandler->handle((int) $chatId, (int) $telegramUserId);
+
+            return;
         }
     }
 }
