@@ -23,6 +23,14 @@ final class SettingsRegistry
         'support_telegram_username' => ['owner', 'super_admin', 'admin'],
         // حساس: طبق ماتریس نقش‌ها فقط Owner/Super Admin به تنظیمات کلان دسترسی دارند.
         'maintenance_mode' => ['owner', 'super_admin'],
+        // Phase 2 Slice 11C-A — سه قید مستقل و پیش‌فرض خاموش
+        // App\Services\AdvertisementEligibilityService؛ رجوع به docblock
+        // آن کلاس. هر سه فقط Owner/Super Admin (هم‌ردیف maintenance_mode)
+        // چون تغییرشان مستقیماً رفتار ساخت آگهی در هر سه کانال (وب/API/
+        // تلگرام) را تحت تأثیر قرار می‌دهد.
+        'advertisement_channel_membership_required' => ['owner', 'super_admin'],
+        'advertisement_monthly_limit_enabled' => ['owner', 'super_admin'],
+        'advertisement_registered_traveler_required' => ['owner', 'super_admin'],
     ];
 
     /**
@@ -75,6 +83,9 @@ final class SettingsRegistry
                 'regex:/^[A-Za-z][A-Za-z0-9_]{4,31}$/',
             ],
             'maintenance_mode' => ['required', 'boolean'],
+            'advertisement_channel_membership_required' => ['required', 'boolean'],
+            'advertisement_monthly_limit_enabled' => ['required', 'boolean'],
+            'advertisement_registered_traveler_required' => ['required', 'boolean'],
             default => ['required'],
         };
     }

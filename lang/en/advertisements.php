@@ -57,4 +57,9 @@ return [
     'edit_submit' => 'Save changes',
     'edit_cancel' => 'Cancel',
     'update_success' => 'Your advertisement was updated successfully. Current status: :status',
+
+    // Slice 11C-A — AdvertisementEligibilityException reasons (shared by Website, API, and Telegram)
+    'channel_membership_required' => 'You must join our Telegram channel before posting an advertisement.',
+    'monthly_limit_reached' => 'You have reached your free advertisement quota for this month.',
+    'registered_traveler_required' => 'You must have an approved Registered Traveler verification to post a traveler advertisement.',
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Http\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AdvertisementResource;
@@ -72,7 +73,11 @@ class AdvertisementController extends Controller
     {
         $data = $request->validate($this->materialFieldRules(requireCoreFields: true));
 
-        $advertisement = $this->advertisementService->create($request->user(), $data);
+        try {
+            $advertisement = $this->advertisementService->create($request->user(), $data);
+        } catch (AdvertisementEligibilityException $e) {
+            return $this->fail('ADVERTISEMENT_NOT_ELIGIBLE', __('advertisements.'.$e->reason), [], 422);
+        }
 
         return $this->success(new AdvertisementResource($advertisement->load('user')), [], 201);
     }

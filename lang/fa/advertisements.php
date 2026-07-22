@@ -57,4 +57,9 @@ return [
     'edit_submit' => 'ذخیره تغییرات',
     'edit_cancel' => 'انصراف',
     'update_success' => 'آگهی شما با موفقیت به‌روزرسانی شد. وضعیت فعلی: :status',
+
+    // Slice 11C-A — دلایل AdvertisementEligibilityException (مشترک بین وب، API و تلگرام)
+    'channel_membership_required' => 'برای ثبت آگهی باید ابتدا عضو کانال تلگرام ما شوید.',
+    'monthly_limit_reached' => 'سهمیه آگهی رایگان شما برای این ماه پر شده است.',
+    'registered_traveler_required' => 'برای ثبت آگهی مسافر باید یک احرازهویت مسافر تأییدشده داشته باشید.',
 ];

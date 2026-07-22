@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Advertisement;
 
+use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Models\Advertisement;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\AdvertisementService;
 use Database\Seeders\RoleSeeder;
@@ -424,5 +426,50 @@ class AdvertisementServiceTest extends TestCase
         $suspended = $this->service()->suspend($admin, $advertisement, 'policy violation');
 
         $this->assertSame(Advertisement::STATUS_SUSPENDED, $suspended->status);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 2 Slice 11C-A — AdvertisementEligibilityService wiring.
+    // Full rule-by-rule coverage lives in
+    // tests/Feature/Advertisement/AdvertisementEligibilityServiceTest.php;
+    // these confirm create() actually consults it end-to-end.
+    // -----------------------------------------------------------------
+
+    public function test_create_is_unaffected_by_eligibility_rules_when_all_settings_are_at_their_seeded_defaults(): void
+    {
+        $this->seed(\Database\Seeders\SettingsSeeder::class);
+
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
+    }
+
+    public function test_create_throws_eligibility_exception_when_monthly_limit_enabled_and_exceeded(): void
+    {
+        Setting::set('advertisement_monthly_limit_enabled', true);
+        Setting::set('free_active_listings_per_month', 1);
+
+        $user = $this->makeUser();
+        $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->expectException(AdvertisementEligibilityException::class);
+        $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+    }
+
+    public function test_create_throws_eligibility_exception_for_traveler_type_without_registered_traveler_when_required(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $this->expectException(AdvertisementEligibilityException::class);
+        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_TRAVELER));
+    }
+
+    public function test_create_ignores_registered_traveler_rule_for_non_traveler_types_even_when_required(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
     }
 }

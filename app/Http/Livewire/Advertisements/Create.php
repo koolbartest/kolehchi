@@ -2,6 +2,7 @@
 
 namespace App\Http\Livewire\Advertisements;
 
+use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
 use App\Models\Advertisement;
 use App\Services\AdvertisementService;
@@ -70,7 +71,13 @@ class Create extends Component
     {
         $data = $this->validate();
 
-        $advertisement = $advertisementService->create(Auth::user(), $data);
+        try {
+            $advertisement = $advertisementService->create(Auth::user(), $data);
+        } catch (AdvertisementEligibilityException $e) {
+            $this->addError('eligibility', __('advertisements.'.$e->reason));
+
+            return;
+        }
 
         session()->flash('advertisement_created_status', $advertisement->status);
 

@@ -41,9 +41,35 @@ class TelegramClient
         return $this->call('deleteWebhook');
     }
 
+    /**
+     * Phase 2 Slice 11C-A — used by App\Services\Telegram\
+     * ChannelMembershipChecker. A `ok:false` response (e.g. the user has
+     * never interacted with the chat) is a normal, successful Telegram
+     * answer, not a failure — the caller is responsible for interpreting
+     * the payload, not this thin wrapper.
+     */
+    public function getChatMember(string $chatId, int $userId): array
+    {
+        return $this->call('getChatMember', [
+            'chat_id' => $chatId,
+            'user_id' => $userId,
+        ]);
+    }
+
+    /**
+     * A 5 second timeout keeps any Telegram outage from stalling the
+     * synchronous Website/API request cycle that
+     * AdvertisementEligibilityService::ensureChannelMembership() now runs
+     * in (Slice 11C-A) — a real connection-level failure (timeout, DNS,
+     * TLS) throws here, which ChannelMembershipChecker relies on to
+     * distinguish "Telegram is unreachable" from "Telegram answered
+     * ok:false", the latter never throwing.
+     */
     private function call(string $method, array $params = []): array
     {
-        $response = Http::asForm()->post("https://api.telegram.org/bot{$this->botToken}/{$method}", $params);
+        $response = Http::asForm()
+            ->timeout(5)
+            ->post("https://api.telegram.org/bot{$this->botToken}/{$method}", $params);
 
         return $response->json() ?? [];
     }

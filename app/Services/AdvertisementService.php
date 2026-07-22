@@ -40,13 +40,23 @@ use RuntimeException;
  */
 class AdvertisementService
 {
-    public function __construct(private readonly AuditLogService $auditLog)
-    {
+    public function __construct(
+        private readonly AuditLogService $auditLog,
+        private readonly AdvertisementEligibilityService $eligibility,
+    ) {
     }
 
     /**
      * قانون محصول Phase 2: بار/همسفر بلافاصله published می‌شوند؛ مسافر
      * همیشه با pending_review شروع می‌شود.
+     *
+     * Phase 2 Slice 11C-A: بعد از Authorization پایه (مالکیت/نقش/حساب
+     * Active) اما قبل از هر نوشتن واقعی، AdvertisementEligibilityService
+     * سه قید مرکزی مستقل (عضویت کانال، سهمیه ماهانه، الزام Registered
+     * Traveler برای نوع مسافر) را بررسی می‌کند — هر سه پشت Setting
+     * پیش‌فرض خاموش، پس در حالت پیش‌فرض این متد هیچ رفتاری نسبت به قبل
+     * از این Slice تغییر نمی‌کند. رجوع به docblock آن کلاس برای این‌که
+     * چرا این‌جا (نه AdvertisementPolicy) و چرا Exception به‌جای Boolean.
      */
     public function create(User $actor, array $data): Advertisement
     {
@@ -59,6 +69,8 @@ class AdvertisementService
         if (! in_array($type, Advertisement::TYPES, true)) {
             throw new RuntimeException('Invalid advertisement type.');
         }
+
+        $this->eligibility->ensureEligible($actor, $type);
 
         $status = $type === Advertisement::TYPE_TRAVELER
             ? Advertisement::STATUS_PENDING_REVIEW

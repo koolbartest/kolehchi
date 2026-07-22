@@ -1,6 +1,8 @@
 <div class="bg-white border rounded-lg p-6 max-w-xl">
     <h1 class="text-lg font-bold mb-4">{{ __('advertisements.create_title') }}</h1>
 
+    @error('eligibility') <p class="text-brand-red text-sm mb-4">{{ $message }}</p> @enderror
+
     <form wire:submit="save" class="space-y-4">
         <div>
             <label for="ad-create-type" class="block text-sm mb-1">{{ __('advertisements.field_type') }}</label>

@@ -22,6 +22,11 @@ class SettingsSeeder extends Seeder
             'support_telegram_username' => ['value' => 'koolbarvancouver_support', 'group' => 'general', 'public' => true],
             'telegram_publish_enabled' => ['value' => false, 'group' => 'telegram', 'public' => false],
             'maintenance_mode' => ['value' => false, 'group' => 'general', 'public' => true],
+            // Phase 2 Slice 11C-A — پیش‌فرض خاموش طبق تصمیم Rollout؛ رجوع
+            // به App\Services\AdvertisementEligibilityService.
+            'advertisement_channel_membership_required' => ['value' => false, 'group' => 'listings', 'public' => false],
+            'advertisement_monthly_limit_enabled' => ['value' => false, 'group' => 'listings', 'public' => false],
+            'advertisement_registered_traveler_required' => ['value' => false, 'group' => 'listings', 'public' => false],
         ];
 
         foreach ($defaults as $key => $meta) {
