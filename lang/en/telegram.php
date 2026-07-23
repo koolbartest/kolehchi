@@ -16,6 +16,38 @@ return [
     'mystatus_empty' => 'You have no traveler verification requests.',
     'mystatus_item' => "#:id [:status]\n:origin → :destination (:date)",
 
+    // /post (Slice 11C-B-1) — conversation prompts
+    'post_draft_already_active' => 'You already have an unfinished advertisement draft. Reply /cancel to discard it, or keep answering to finish it.',
+    'post_no_active_draft' => 'You have no advertisement draft in progress.',
+    'post_cancelled' => 'Your advertisement draft has been discarded.',
+    'post_invalid_value' => 'That value is not valid: :error Please try again.',
+    'post_required_field' => 'This field is required and cannot be skipped. Please provide a value.',
+    'post_prompt_type' => 'What type of advertisement is this? Reply with: cargo, traveler, or companion.',
+    'post_prompt_title' => 'What is the advertisement title?',
+    'post_prompt_origin_country' => 'Origin country code (2 letters), or - to skip.',
+    'post_prompt_origin_city' => 'Origin city, or - to skip.',
+    'post_prompt_destination_country' => 'Destination country code (2 letters), or - to skip.',
+    'post_prompt_destination_city' => 'Destination city, or - to skip.',
+    'post_prompt_travel_date' => 'Travel date (YYYY-MM-DD), or - to skip.',
+    'post_prompt_description' => 'Description, or - to skip.',
+    'post_prompt_price' => 'Price, or - to skip.',
+    'post_prompt_currency' => 'Currency code (e.g. CAD), or - to skip.',
+
+    // /post — summary shown at the final step
+    'post_summary_title' => 'Please review your advertisement:',
+    'post_summary_line' => ':field: :value',
+    'post_summary_footer' => 'Reply /confirm to submit this advertisement, or /cancel to discard it.',
+    'post_field_type' => 'Type',
+    'post_field_title' => 'Title',
+    'post_field_origin_country' => 'Origin country',
+    'post_field_origin_city' => 'Origin city',
+    'post_field_destination_country' => 'Destination country',
+    'post_field_destination_city' => 'Destination city',
+    'post_field_travel_date' => 'Travel date',
+    'post_field_description' => 'Description',
+    'post_field_price' => 'Price',
+    'post_field_currency' => 'Currency',
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',

@@ -4,6 +4,7 @@ namespace App\Services\Telegram;
 
 use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
 use App\Services\Telegram\Commands\MyStatusCommandHandler;
+use App\Services\Telegram\Commands\PostAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\StartCommandHandler;
 use Illuminate\Support\Str;
 
@@ -15,7 +16,13 @@ use Illuminate\Support\Str;
  * the webhook controller, the idempotency ledger, or ProcessTelegramUpdateJob.
  *
  * Phase 2 Slice 11B — added `/browse` and `/mystatus`, both read-only.
- * Every other command/text is still silently ignored.
+ *
+ * Phase 2 Slice 11C-B-1 — added `/post` and `/cancel`, plus a fallback:
+ * any plain-text message (not starting with `/`) that doesn't match a
+ * known command is routed to PostAdvertisementCommandHandler::
+ * handleStepInput(), which itself no-ops when the sender has no active
+ * draft. This is dispatch/routing only — the handler decides everything
+ * else.
  */
 class TelegramCommandRouter
 {
@@ -23,6 +30,7 @@ class TelegramCommandRouter
         private readonly StartCommandHandler $startHandler,
         private readonly BrowseAdvertisementsCommandHandler $browseHandler,
         private readonly MyStatusCommandHandler $myStatusHandler,
+        private readonly PostAdvertisementCommandHandler $postAdvertisementHandler,
     ) {
     }
 
@@ -65,6 +73,22 @@ class TelegramCommandRouter
             $this->myStatusHandler->handle((int) $chatId, (int) $telegramUserId);
 
             return;
+        }
+
+        if (Str::startsWith($text, '/post')) {
+            $this->postAdvertisementHandler->start((int) $chatId, (int) $telegramUserId);
+
+            return;
+        }
+
+        if (Str::startsWith($text, '/cancel')) {
+            $this->postAdvertisementHandler->cancel((int) $chatId, (int) $telegramUserId);
+
+            return;
+        }
+
+        if (! Str::startsWith($text, '/')) {
+            $this->postAdvertisementHandler->handleStepInput((int) $chatId, (int) $telegramUserId, $text);
         }
     }
 }

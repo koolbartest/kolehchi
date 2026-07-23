@@ -16,6 +16,38 @@ return [
     'mystatus_empty' => 'شما هیچ درخواست احرازهویت مسافر ندارید.',
     'mystatus_item' => "#:id [:status]\n:origin ← :destination (:date)",
 
+    // /post (Slice 11C-B-1) — پرسش‌های مکالمه
+    'post_draft_already_active' => 'شما یک Draft آگهی ناتمام دارید. برای لغو آن /cancel بزنید، یا به پاسخ‌دادن ادامه دهید تا تکمیل شود.',
+    'post_no_active_draft' => 'هیچ Draft آگهی در حال انجامی ندارید.',
+    'post_cancelled' => 'Draft آگهی شما لغو شد.',
+    'post_invalid_value' => 'این مقدار معتبر نیست: :error لطفاً دوباره تلاش کنید.',
+    'post_required_field' => 'این فیلد الزامی است و نمی‌توان آن را رد کرد. لطفاً یک مقدار وارد کنید.',
+    'post_prompt_type' => 'نوع آگهی چیست؟ یکی از این‌ها را بفرستید: cargo، traveler، یا companion.',
+    'post_prompt_title' => 'عنوان آگهی چیست؟',
+    'post_prompt_origin_country' => 'کد کشور مبدأ (۲ حرف)، یا برای رد شدن - بفرستید.',
+    'post_prompt_origin_city' => 'شهر مبدأ، یا برای رد شدن - بفرستید.',
+    'post_prompt_destination_country' => 'کد کشور مقصد (۲ حرف)، یا برای رد شدن - بفرستید.',
+    'post_prompt_destination_city' => 'شهر مقصد، یا برای رد شدن - بفرستید.',
+    'post_prompt_travel_date' => 'تاریخ سفر (YYYY-MM-DD)، یا برای رد شدن - بفرستید.',
+    'post_prompt_description' => 'توضیحات، یا برای رد شدن - بفرستید.',
+    'post_prompt_price' => 'قیمت، یا برای رد شدن - بفرستید.',
+    'post_prompt_currency' => 'واحد پول (مثلاً CAD)، یا برای رد شدن - بفرستید.',
+
+    // /post — خلاصه در مرحله پایانی
+    'post_summary_title' => 'لطفاً آگهی خود را بررسی کنید:',
+    'post_summary_line' => ':field: :value',
+    'post_summary_footer' => 'برای ثبت این آگهی /confirm بزنید، یا برای لغو /cancel بزنید.',
+    'post_field_type' => 'نوع',
+    'post_field_title' => 'عنوان',
+    'post_field_origin_country' => 'کشور مبدأ',
+    'post_field_origin_city' => 'شهر مبدأ',
+    'post_field_destination_country' => 'کشور مقصد',
+    'post_field_destination_city' => 'شهر مقصد',
+    'post_field_travel_date' => 'تاریخ سفر',
+    'post_field_description' => 'توضیحات',
+    'post_field_price' => 'قیمت',
+    'post_field_currency' => 'واحد پول',
+
     // صفحه اتصال (وب)
     'link_page_title' => 'اتصال حساب تلگرام',
     'link_instructions' => 'یک لینک یک‌بارمصرف بسازید و آن را باز کنید تا حساب تلگرام شما متصل شود.',
