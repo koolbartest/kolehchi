@@ -23,6 +23,10 @@ use Illuminate\Support\Str;
  * handleStepInput(), which itself no-ops when the sender has no active
  * draft. This is dispatch/routing only — the handler decides everything
  * else.
+ *
+ * Phase 2 Slice 11C-B-2 — added `/confirm`, routed to
+ * PostAdvertisementCommandHandler::confirm() — the only path that ever
+ * calls AdvertisementService::create() from Telegram.
  */
 class TelegramCommandRouter
 {
@@ -83,6 +87,12 @@ class TelegramCommandRouter
 
         if (Str::startsWith($text, '/cancel')) {
             $this->postAdvertisementHandler->cancel((int) $chatId, (int) $telegramUserId);
+
+            return;
+        }
+
+        if (Str::startsWith($text, '/confirm')) {
+            $this->postAdvertisementHandler->confirm((int) $chatId, (int) $telegramUserId);
 
             return;
         }

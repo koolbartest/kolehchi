@@ -2,12 +2,17 @@
 
 namespace App\Services\Telegram\Commands;
 
+use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Models\Advertisement;
+use App\Services\AdvertisementService;
 use App\Services\Telegram\AdvertisementDraftStore;
 use App\Services\Telegram\TelegramActorResolver;
 use App\Services\Telegram\TelegramClient;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 /**
  * Phase 2 Slice 11C-B-1 — text-only conversation skeleton for creating an
@@ -23,17 +28,28 @@ use Illuminate\Validation\Rule;
  * This handler decides nothing business-related: not eligibility (channel
  * membership/monthly quota/Registered Traveler — Slice 11C-A), not
  * authorization (active account/email verified), not the advertisement's
- * initial status. All of that is Slice 11C-B-2's responsibility, entirely
- * inside AdvertisementService::create() at the moment `/confirm` is
- * actually wired to it. In this slice, reaching the final `confirm` step
- * only shows a summary of the shape-valid data collected so far — sending
- * `/confirm` right now does nothing (Slice 11C-B-2 wires it), which is the
- * deliberate boundary between the two slices.
+ * initial status. All of that is AdvertisementService::create()'s
+ * responsibility alone — this class only maps the three exceptions it can
+ * throw to a safe chat message (Slice 11C-B-2).
  *
- * The actor is re-resolved via TelegramActorResolver on every single step
- * (not cached in the draft) — if the Telegram account is unlinked
- * mid-conversation, the very next message aborts the draft safely instead
- * of silently continuing on stale identity.
+ * The actor is re-resolved via TelegramActorResolver on every single step,
+ * including `/confirm` itself (not cached in the draft) — if the Telegram
+ * account is unlinked mid-conversation, the very next interaction aborts
+ * the draft safely instead of silently continuing on stale identity.
+ *
+ * Phase 2 Slice 11C-B-2 — `/confirm` is now wired to
+ * AdvertisementService::create(). Product decision on draft retention
+ * (explicit, not inferred):
+ * - A validation/authorization/eligibility rejection keeps the draft —
+ *   the same actor is still validly linked and can fix the issue (join
+ *   the channel, wait out the monthly quota, get unsuspended) and retry
+ *   `/confirm` without re-typing everything.
+ * - The Telegram account becoming unlinked is different and always
+ *   clears the draft immediately: it is keyed only by telegram_user_id,
+ *   so if that Telegram account later links to a *different* platform
+ *   User, a retained draft would silently get submitted under the wrong
+ *   owner. There is no "fix and retry" for this case — the user must
+ *   re-link and restart with `/post`.
  */
 class PostAdvertisementCommandHandler
 {
@@ -58,10 +74,13 @@ class PostAdvertisementCommandHandler
 
     private const REQUIRED_STEPS = ['type', 'title'];
 
+    private const LOCK_TTL_SECONDS = 15;
+
     public function __construct(
         private readonly AdvertisementDraftStore $drafts,
         private readonly TelegramActorResolver $actorResolver,
         private readonly TelegramClient $telegram,
+        private readonly AdvertisementService $advertisementService,
     ) {
     }
 
@@ -100,6 +119,75 @@ class PostAdvertisementCommandHandler
     }
 
     /**
+     * Phase 2 Slice 11C-B-2 — the only place AdvertisementService::create()
+     * is ever called from Telegram. Cache::lock() serializes concurrent/
+     * duplicate `/confirm` attempts for the same telegram_user_id: if the
+     * first attempt succeeds, it clears the draft before releasing the
+     * lock, so a second attempt (a genuine double-tap, or a retried
+     * Telegram update with a different update_id — the same-update_id case
+     * is already deduped upstream in Slice 11A) finds no draft and safely
+     * no-ops instead of creating a second Advertisement. A non-blocking
+     * lock attempt is used (not ->block()) so a queue worker is never tied
+     * up waiting; a caller that loses the race is simply told to retry
+     * shortly.
+     */
+    public function confirm(int $chatId, int $telegramUserId): void
+    {
+        $lock = Cache::lock("telegram_ad_confirm:{$telegramUserId}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId) {
+            $this->processConfirmation($chatId, $telegramUserId);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.post_confirm_in_progress'));
+        }
+    }
+
+    private function processConfirmation(int $chatId, int $telegramUserId): void
+    {
+        $draft = $this->drafts->get($telegramUserId);
+
+        if ($draft === null || $draft['step'] !== 'confirm') {
+            $this->telegram->sendMessage($chatId, __('telegram.post_no_active_draft'));
+
+            return;
+        }
+
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            // Unlinked mid-flow: always clear, never retained — see the
+            // class docblock for why this differs from every other
+            // rejection branch below.
+            $this->drafts->forget($telegramUserId);
+            $this->telegram->sendMessage($chatId, __('telegram.post_confirm_unlinked'));
+
+            return;
+        }
+
+        try {
+            $advertisement = $this->advertisementService->create($actor, $draft['data']);
+        } catch (AdvertisementEligibilityException $e) {
+            $this->telegram->sendMessage($chatId, __('advertisements.'.$e->reason));
+
+            return;
+        } catch (AuthorizationException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.post_not_authorized'));
+
+            return;
+        } catch (RuntimeException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.post_invalid_draft'));
+
+            return;
+        }
+
+        $this->drafts->forget($telegramUserId);
+
+        $this->telegram->sendMessage($chatId, __('advertisements.create_success', ['status' => $advertisement->status]));
+    }
+
+    /**
      * Routed here by TelegramCommandRouter for any plain-text (non-`/…`)
      * message — a no-op if this telegram_user_id has no active draft.
      */
@@ -123,9 +211,9 @@ class PostAdvertisementCommandHandler
         $step = $draft['step'];
 
         if ($step === 'confirm') {
-            // /confirm itself is not wired to AdvertisementService::create()
-            // until Slice 11C-B-2 — any plain-text reply here just re-shows
-            // the summary/instructions.
+            // Actual submission only ever happens via the dedicated
+            // `/confirm` command (see confirm()/processConfirmation()) —
+            // any plain-text reply at this step just re-shows the summary.
             $this->telegram->sendMessage($chatId, $this->summaryMessage($draft['data']));
 
             return;

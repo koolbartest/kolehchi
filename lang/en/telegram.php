@@ -48,6 +48,12 @@ return [
     'post_field_price' => 'Price',
     'post_field_currency' => 'Currency',
 
+    // /confirm (Slice 11C-B-2)
+    'post_confirm_in_progress' => 'Your previous request is still being processed. Please wait a moment and try /confirm again.',
+    'post_confirm_unlinked' => 'Your Telegram account is no longer linked to a website account. Please link it again from your account settings, then start over with /post.',
+    'post_not_authorized' => 'Your account is not currently allowed to post advertisements. Please check your account status and try again.',
+    'post_invalid_draft' => 'Something is wrong with this draft. Please /cancel it and start over with /post.',
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',
