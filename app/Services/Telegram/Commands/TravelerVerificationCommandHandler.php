@@ -2,11 +2,16 @@
 
 namespace App\Services\Telegram\Commands;
 
+use App\Http\Resources\TravelerVerificationResource;
+use App\Models\TravelerVerification;
+use App\Models\User;
 use App\Services\Telegram\TelegramActorResolver;
 use App\Services\Telegram\TelegramClient;
 use App\Services\Telegram\TravelerVerificationDraftStore;
+use App\Services\TravelerVerificationQueryService;
 use App\Services\TravelerVerificationService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -61,9 +66,32 @@ use RuntimeException;
  * never survive to be submitted under a different platform User after a
  * relink.
  *
- * `/cancelverification` here only discards an in-progress draft (mirrors
- * `/cancel`); cancelling an already-submitted pending/approved request is
- * out of this slice's scope (Slice 11D-4).
+ * Phase 2 Slice 11D-4 — `/cancelverification` now does one of two things,
+ * never both: if a draft is active, it is discarded (unchanged from Slice
+ * 11D-2 — an active draft always wins over any $argument, since discarding
+ * an unfinished conversation is the more specific, more recent intent).
+ * Only when no draft is active does it fall through to cancelling an
+ * already-submitted pending/approved TravelerVerification, via
+ * TravelerVerificationService::cancel() — the only status-transition path,
+ * exactly like register(). Ownership is enforced the same explicit way
+ * MyStatusCommandHandler enforces it for reads: every lookup goes through
+ * TravelerVerificationQueryService::query($actor, ['user_id' => $actor->id]),
+ * so a staff Telegram account can never see or cancel anyone else's
+ * record here, regardless of what TravelerVerificationPolicy::
+ * viewAnyStatus() would otherwise allow. A record that doesn't exist and a
+ * record that exists but belongs to someone else produce the exact same
+ * "not found" message — never distinguished — so `/cancelverification 42`
+ * cannot be used to enumerate other users' request ids.
+ *
+ * Cache::lock() (same telegram_verify_cancel: prefix pattern as
+ * telegram_verify_confirm:) serializes concurrent/duplicate
+ * `/cancelverification` attempts. Cancellation is naturally idempotent on
+ * top of that: TravelerVerificationService::cancel() only ever succeeds
+ * from pending/approved, so a record already cancelled (by an earlier
+ * successful call, or already rejected/expired for unrelated reasons)
+ * simply throws RuntimeException on a repeat attempt, mapped here to a
+ * safe "cannot be cancelled" message — no double transition, no duplicate
+ * audit trail beyond what the lock already prevents.
  *
  * This class knows nothing about Advertisement/AdvertisementDraftStore and
  * never will — the "only one draft of either kind per telegram_user_id"
@@ -99,6 +127,7 @@ class TravelerVerificationCommandHandler
         private readonly TelegramActorResolver $actorResolver,
         private readonly TelegramClient $telegram,
         private readonly TravelerVerificationService $travelerVerificationService,
+        private readonly TravelerVerificationQueryService $travelerVerifications,
     ) {
     }
 
@@ -124,21 +153,140 @@ class TravelerVerificationCommandHandler
     }
 
     /**
-     * Discards an in-progress draft only. Cancelling an already-submitted
-     * pending/approved TravelerVerification record is not part of this
-     * slice (see class docblock) — that behavior is added in Slice 11D-4.
+     * See the class docblock (Slice 11D-4) for the full draft-vs-database
+     * decision and the ownership/idempotency guarantees below.
      */
-    public function cancel(int $chatId, int $telegramUserId): void
+    public function cancel(int $chatId, int $telegramUserId, string $argument = ''): void
     {
-        if ($this->drafts->get($telegramUserId) === null) {
-            $this->telegram->sendMessage($chatId, __('telegram.verify_no_active_draft'));
+        if ($this->drafts->get($telegramUserId) !== null) {
+            $this->drafts->forget($telegramUserId);
+            $this->telegram->sendMessage($chatId, __('telegram.verify_cancelled'));
 
             return;
         }
 
-        $this->drafts->forget($telegramUserId);
+        $lock = Cache::lock("telegram_verify_cancel:{$telegramUserId}", self::LOCK_TTL_SECONDS);
 
-        $this->telegram->sendMessage($chatId, __('telegram.verify_cancelled'));
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId, $argument) {
+            $this->processDatabaseCancel($chatId, $telegramUserId, $argument);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_cancel_in_progress'));
+        }
+    }
+
+    private function processDatabaseCancel(int $chatId, int $telegramUserId, string $argument): void
+    {
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            $this->telegram->sendMessage($chatId, __('telegram.not_linked'));
+
+            return;
+        }
+
+        if ($argument !== '') {
+            $this->cancelSpecificRequest($chatId, $actor, $argument);
+
+            return;
+        }
+
+        $candidates = $this->travelerVerifications
+            ->query($actor, ['user_id' => $actor->id])
+            ->get()
+            ->filter(fn (TravelerVerification $verification) => $verification->isPending() || $verification->isApproved());
+
+        if ($candidates->isEmpty()) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_nothing_to_cancel'));
+
+            return;
+        }
+
+        if ($candidates->count() > 1) {
+            $this->telegram->sendMessage($chatId, $this->multipleCandidatesMessage($candidates));
+
+            return;
+        }
+
+        $this->finalizeCancellation($chatId, $actor, $candidates->first());
+    }
+
+    /**
+     * $argument must be a plain non-negative integer id. A non-numeric
+     * argument, an id that doesn't exist, and an id that exists but
+     * belongs to a different user all produce the exact same "not found"
+     * message (see class docblock — never distinguished, to avoid
+     * confirming another user's request id exists).
+     */
+    private function cancelSpecificRequest(int $chatId, User $actor, string $argument): void
+    {
+        if (! ctype_digit($argument)) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_cancel_not_found'));
+
+            return;
+        }
+
+        $verification = $this->travelerVerifications
+            ->query($actor, ['user_id' => $actor->id])
+            ->find((int) $argument);
+
+        if (! $verification) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_cancel_not_found'));
+
+            return;
+        }
+
+        $this->finalizeCancellation($chatId, $actor, $verification);
+    }
+
+    /**
+     * The only place TravelerVerificationService::cancel() is ever called
+     * from Telegram — the only status transition this class ever triggers.
+     */
+    private function finalizeCancellation(int $chatId, User $actor, TravelerVerification $verification): void
+    {
+        try {
+            $this->travelerVerificationService->cancel($actor, $verification);
+        } catch (AuthorizationException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_not_authorized'));
+
+            return;
+        } catch (RuntimeException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_cancel_not_cancelable'));
+
+            return;
+        }
+
+        $this->telegram->sendMessage($chatId, __('telegram.verify_cancel_success', ['id' => $verification->id]));
+    }
+
+    /**
+     * Rendered through TravelerVerificationResource — the same whitelist
+     * MyStatusCommandHandler already relies on — so contact_phone can
+     * never appear here either.
+     *
+     * @param  Collection<int, TravelerVerification>  $candidates
+     */
+    private function multipleCandidatesMessage(Collection $candidates): string
+    {
+        $lines = [__('telegram.verify_cancel_multiple')];
+
+        foreach ($candidates as $verification) {
+            $resolved = (new TravelerVerificationResource($verification))->resolve();
+
+            $lines[] = __('telegram.verify_cancel_candidate_line', [
+                'id' => $resolved['id'],
+                'status' => $resolved['status'],
+                'origin' => $resolved['origin']['city'] ?? '-',
+                'destination' => $resolved['destination']['city'] ?? '-',
+                'date' => $resolved['flight_date'] ?? '-',
+            ]);
+        }
+
+        $lines[] = __('telegram.verify_cancel_multiple_footer');
+
+        return implode("\n", $lines);
     }
 
     /**

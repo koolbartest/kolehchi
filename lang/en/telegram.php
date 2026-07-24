@@ -89,6 +89,16 @@ return [
     'verify_invalid_draft' => 'Something is wrong with this draft. Please /cancelverification it and start over with /verify.',
     'verify_confirm_success' => 'Your Registered Traveler request #:id has been submitted. Current status: :status',
 
+    // /cancelverification — cancelling an already-submitted request (Slice 11D-4)
+    'verify_cancel_in_progress' => 'Your previous request is still being processed. Please wait a moment and try /cancelverification again.',
+    'verify_nothing_to_cancel' => 'You have no Registered Traveler request that can be cancelled right now.',
+    'verify_cancel_multiple' => 'You have more than one request that can be cancelled. Reply with the id you want to cancel, e.g. /cancelverification 42:',
+    'verify_cancel_multiple_footer' => 'Reply /cancelverification <id> to cancel one of the requests above.',
+    'verify_cancel_candidate_line' => "#:id [:status]\n:origin → :destination (:date)",
+    'verify_cancel_not_found' => 'No cancellable Registered Traveler request was found with that id.',
+    'verify_cancel_not_cancelable' => 'This request can no longer be cancelled.',
+    'verify_cancel_success' => 'Your Registered Traveler request #:id has been cancelled.',
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',

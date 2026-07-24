@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Telegram;
 
+use App\Models\Advertisement;
 use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\Telegram\Commands\TravelerVerificationCommandHandler;
@@ -107,13 +108,23 @@ class TravelerVerificationCommandHandlerTest extends TestCase
     // /cancelverification (draft-only in this slice)
     // -----------------------------------------------------------------
 
-    public function test_cancelverification_with_no_active_draft_sends_a_safe_message(): void
+    public function test_cancelverification_by_unlinked_account_with_no_active_draft_sends_link_instructions(): void
     {
         Http::fake();
 
         $this->handler()->cancel(12345, 555);
 
-        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_cancelverification_with_no_active_draft_and_nothing_cancelable_sends_a_safe_message(): void
+    {
+        Http::fake();
+        $this->linkedUser(555);
+
+        $this->handler()->cancel(12345, 555);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_nothing_to_cancel'));
     }
 
     public function test_cancelverification_clears_an_active_draft(): void
@@ -128,14 +139,23 @@ class TravelerVerificationCommandHandlerTest extends TestCase
         $this->assertNull($this->drafts()->get(555));
     }
 
-    public function test_cancelverification_never_touches_an_existing_pending_database_record(): void
+    /**
+     * Slice 11D-4: an active draft always takes priority over an existing
+     * database record — cancel() only ever discards the draft here, even
+     * though the user also has a real pending request sitting in the
+     * database. Cancelling that database record (without an active draft)
+     * is covered in the "/cancelverification — Slice 11D-4" section below.
+     */
+    public function test_cancelverification_with_an_active_draft_never_touches_an_existing_pending_database_record(): void
     {
         Http::fake();
         $user = $this->linkedUser(555);
         $existing = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+        $this->handler()->start(12345, 555);
 
         $this->handler()->cancel(12345, 555);
 
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancelled'));
         $this->assertSame(TravelerVerification::STATUS_PENDING, $existing->fresh()->status);
     }
 
@@ -450,5 +470,242 @@ class TravelerVerificationCommandHandlerTest extends TestCase
         $this->handler()->confirm(12345, 555);
 
         $this->assertSame(2, TravelerVerification::query()->where('user_id', $user->id)->count());
+    }
+
+    // -----------------------------------------------------------------
+    // /cancelverification — cancelling an already-submitted request
+    // (Slice 11D-4). No active draft in any test below, unless noted.
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_cancels_the_users_only_pending_request(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->handler()->cancel(12345, 555);
+
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_success', ['id' => $verification->id]));
+    }
+
+    public function test_cancelverification_cancels_the_users_only_approved_request(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->approved()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555);
+
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $verification->fresh()->status);
+    }
+
+    public function test_cancelverification_with_multiple_cancelable_requests_lists_them_and_cancels_none(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $first = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+        $second = TravelerVerification::factory()->approved()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555);
+
+        Http::assertSent(fn ($request) => str_contains($request['text'], "#{$first->id}")
+            && str_contains($request['text'], "#{$second->id}"));
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $first->fresh()->status);
+        $this->assertSame(TravelerVerification::STATUS_APPROVED, $second->fresh()->status);
+    }
+
+    public function test_cancelverification_with_an_explicit_id_cancels_only_that_request(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $first = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+        $second = TravelerVerification::factory()->approved()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555, (string) $second->id);
+
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $second->fresh()->status);
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $first->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_success', ['id' => $second->id]));
+    }
+
+    // -----------------------------------------------------------------
+    // Ownership — another user's request is never visible or cancelable
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_with_an_id_belonging_to_another_user_is_rejected_without_disclosing_it_exists(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+        $otherUser = User::factory()->create();
+        $otherVerification = TravelerVerification::factory()->for($otherUser)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->handler()->cancel(12345, 555, (string) $otherVerification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_found'));
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $otherVerification->fresh()->status);
+    }
+
+    public function test_cancelverification_with_a_nonexistent_id_sends_the_same_not_found_message(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+
+        $this->handler()->cancel(12345, 555, '999999');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_found'));
+    }
+
+    public function test_cancelverification_with_a_non_numeric_argument_sends_the_not_found_message(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+
+        $this->handler()->cancel(12345, 555, 'abc');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_found'));
+    }
+
+    // -----------------------------------------------------------------
+    // Unlinked account
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_by_unlinked_account_makes_no_database_change(): void
+    {
+        Http::fake();
+        $user = User::factory()->create();
+        $verification = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->handler()->cancel(12345, 999999, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+    }
+
+    // -----------------------------------------------------------------
+    // Already terminal — cannot be cancelled again
+    // -----------------------------------------------------------------
+
+    public function test_cancelling_an_already_cancelled_request_again_is_idempotent(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->cancelled()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_cancelable'));
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $verification->fresh()->status);
+    }
+
+    public function test_cancelverification_twice_in_a_row_only_cancels_once(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->handler()->cancel(12345, 555);
+        $this->handler()->cancel(12345, 555);
+
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_nothing_to_cancel'));
+    }
+
+    public function test_rejected_request_cannot_be_cancelled(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->rejected()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_cancelable'));
+        $this->assertSame(TravelerVerification::STATUS_REJECTED, $verification->fresh()->status);
+    }
+
+    public function test_expired_request_cannot_be_cancelled(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->expired()->for($user)->create();
+
+        $this->handler()->cancel(12345, 555, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_not_cancelable'));
+        $this->assertSame(TravelerVerification::STATUS_EXPIRED, $verification->fresh()->status);
+    }
+
+    // -----------------------------------------------------------------
+    // Race / duplicate command
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_while_lock_is_already_held_sends_a_retry_message_and_changes_nothing(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $verification = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $lock = Cache::lock('telegram_verify_cancel:555', 15);
+        $lock->get();
+
+        try {
+            $this->handler()->cancel(12345, 555);
+
+            Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_in_progress'));
+            $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // No sensitive information disclosure
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_success_message_never_contains_the_contact_phone(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        TravelerVerification::factory()->for($user)->create([
+            'status' => TravelerVerification::STATUS_PENDING,
+            'contact_phone' => '+16045550188',
+        ]);
+
+        $this->handler()->cancel(12345, 555);
+
+        Http::assertSent(fn ($request) => ! str_contains($request['text'], '+16045550188'));
+    }
+
+    public function test_cancelverification_multiple_candidates_message_never_contains_the_contact_phone(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        TravelerVerification::factory()->for($user)->create([
+            'status' => TravelerVerification::STATUS_PENDING,
+            'contact_phone' => '+16045550188',
+        ]);
+        TravelerVerification::factory()->approved()->for($user)->create([
+            'contact_phone' => '+16045550199',
+        ]);
+
+        $this->handler()->cancel(12345, 555);
+
+        Http::assertSent(fn ($request) => ! str_contains($request['text'], '+16045550188')
+            && ! str_contains($request['text'], '+16045550199'));
+    }
+
+    // -----------------------------------------------------------------
+    // Advertisement is never touched by this command
+    // -----------------------------------------------------------------
+
+    public function test_cancelverification_never_creates_or_modifies_an_advertisement(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->handler()->cancel(12345, 555);
+
+        $this->assertSame(0, Advertisement::query()->count());
     }
 }

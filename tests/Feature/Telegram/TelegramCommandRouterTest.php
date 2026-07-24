@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Telegram;
 
+use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementDraftStore;
 use App\Services\Telegram\TelegramCommandRouter;
@@ -25,6 +26,11 @@ use Tests\TestCase;
  * (startAdvertisementDraft()/startVerificationDraft()/routeStepInput() in
  * the router — see its class docblock for why that logic lives here and
  * not inside either command handler).
+ *
+ * Phase 2 Slice 11D-4 — `/cancelverification` now also cancels an
+ * already-submitted request when no draft is active (previously it only
+ * ever discarded a draft); the router's own responsibility is unchanged —
+ * it still just passes $argument through, verified below.
  */
 class TelegramCommandRouterTest extends TestCase
 {
@@ -263,8 +269,21 @@ class TelegramCommandRouterTest extends TestCase
 
         $this->router()->handle($this->update(1, $telegramUserId, '/cancelverification'));
 
-        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_nothing_to_cancel'));
         $this->assertNotNull($this->drafts()->get($telegramUserId));
+    }
+
+    public function test_cancelverification_argument_is_passed_through_to_cancel_a_specific_request(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $user = $this->linkedUser($telegramUserId);
+        $verification = TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, "/cancelverification {$verification->id}"));
+
+        $this->assertSame(TravelerVerification::STATUS_CANCELLED, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancel_success', ['id' => $verification->id]));
     }
 
     public function test_cancelverification_clears_a_verification_draft(): void

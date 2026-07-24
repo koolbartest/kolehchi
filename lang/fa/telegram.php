@@ -89,6 +89,16 @@ return [
     'verify_invalid_draft' => 'مشکلی در این Draft وجود دارد. لطفاً آن را با /cancelverification لغو کنید و با /verify دوباره شروع کنید.',
     'verify_confirm_success' => 'درخواست Registered Traveler شما #:id ثبت شد. وضعیت فعلی: :status',
 
+    // /cancelverification — لغو درخواست از قبل ثبت‌شده (Slice 11D-4)
+    'verify_cancel_in_progress' => 'درخواست قبلی شما هنوز در حال پردازش است. لطفاً کمی صبر کنید و دوباره /cancelverification بزنید.',
+    'verify_nothing_to_cancel' => 'در حال حاضر هیچ درخواست Registered Traveler قابل‌لغوی ندارید.',
+    'verify_cancel_multiple' => 'شما بیش از یک درخواست قابل‌لغو دارید. با شماره‌ی همان درخواست پاسخ دهید، مثلاً /cancelverification 42:',
+    'verify_cancel_multiple_footer' => 'برای لغو یکی از درخواست‌های بالا /cancelverification <id> بزنید.',
+    'verify_cancel_candidate_line' => "#:id [:status]\n:origin ← :destination (:date)",
+    'verify_cancel_not_found' => 'هیچ درخواست Registered Traveler قابل‌لغویی با این شماره پیدا نشد.',
+    'verify_cancel_not_cancelable' => 'این درخواست دیگر قابل‌لغو نیست.',
+    'verify_cancel_success' => 'درخواست Registered Traveler شما #:id لغو شد.',
+
     // صفحه اتصال (وب)
     'link_page_title' => 'اتصال حساب تلگرام',
     'link_instructions' => 'یک لینک یک‌بارمصرف بسازید و آن را باز کنید تا حساب تلگرام شما متصل شود.',

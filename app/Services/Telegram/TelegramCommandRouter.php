@@ -72,6 +72,13 @@ use Illuminate\Support\Str;
  * Phase 2 Slice 11D-3 — added `/confirmverification`, routed to
  * TravelerVerificationCommandHandler::confirm() — the only path that ever
  * calls TravelerVerificationService::register() from Telegram.
+ *
+ * Phase 2 Slice 11D-4 — `/cancelverification` now also receives $argument
+ * (previously discarded): an optional numeric id, e.g.
+ * `/cancelverification 42`, letting TravelerVerificationCommandHandler::
+ * cancel() target one specific already-submitted request when the caller
+ * has more than one cancelable. Still pure routing — the router does not
+ * interpret $argument itself.
  */
 class TelegramCommandRouter
 {
@@ -118,7 +125,7 @@ class TelegramCommandRouter
             '/cancel' => $this->postAdvertisementHandler->cancel($chatId, $telegramUserId),
             '/confirm' => $this->postAdvertisementHandler->confirm($chatId, $telegramUserId),
             '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
-            '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId),
+            '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId, $argument),
             '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
