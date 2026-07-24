@@ -280,6 +280,16 @@ class TelegramCommandRouterTest extends TestCase
         $this->assertNull($this->verificationDrafts()->get($telegramUserId));
     }
 
+    public function test_confirmverification_dispatches_to_traveler_verification_handler_confirm(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/confirmverification'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+    }
+
     public function test_verificationstatus_is_an_exact_alias_of_mystatus(): void
     {
         Http::fake();

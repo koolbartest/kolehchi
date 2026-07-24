@@ -7,18 +7,23 @@ use App\Models\User;
 use App\Services\Telegram\Commands\TravelerVerificationCommandHandler;
 use App\Services\Telegram\TravelerVerificationDraftStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Phase 2 Slice 11D-2 — conversation-skeleton coverage only, mirroring
- * PostAdvertisementCommandHandlerTest's shape. `/confirmverification` is
- * intentionally not wired to TravelerVerificationService::register() yet
- * (Slice 11D-3's responsibility), so no test here expects a
- * TravelerVerification row to ever be created. Cross-draft mutual
- * exclusion (Advertisement vs Registered Traveler) is covered separately
- * in TelegramCommandRouterTest, since that invariant is enforced by the
- * router, not this handler (see this handler's class docblock).
+ * Phase 2 Slice 11D-2 — conversation-skeleton coverage (start/cancel/
+ * step-input), mirroring PostAdvertisementCommandHandlerTest's shape.
+ * Cross-draft mutual exclusion (Advertisement vs Registered Traveler) is
+ * covered separately in TelegramCommandRouterTest, since that invariant is
+ * enforced by the router, not this handler (see this handler's class
+ * docblock).
+ *
+ * Phase 2 Slice 11D-3 — `/confirmverification` coverage: the only path
+ * that ever calls TravelerVerificationService::register() from Telegram.
+ * Draft retention per rejection type is a deliberate product decision (see
+ * TravelerVerificationCommandHandler's class docblock) and is asserted
+ * explicitly below, not just the resulting chat message.
  */
 class TravelerVerificationCommandHandlerTest extends TestCase
 {
@@ -41,6 +46,21 @@ class TravelerVerificationCommandHandlerTest extends TestCase
         $user->save();
 
         return $user;
+    }
+
+    private function seedConfirmReadyDraft(int $telegramUserId, array $overrides = []): void
+    {
+        $data = array_merge([
+            'origin_country' => null,
+            'origin_city' => null,
+            'destination_country' => null,
+            'destination_city' => null,
+            'flight_date' => '2026-09-01',
+            'contact_phone' => null,
+            'notes' => null,
+        ], $overrides);
+
+        $this->drafts()->put($telegramUserId, ['step' => 'confirm', 'data' => $data]);
     }
 
     // -----------------------------------------------------------------
@@ -260,5 +280,175 @@ class TravelerVerificationCommandHandlerTest extends TestCase
 
         Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
         $this->assertNull($this->drafts()->get(555));
+    }
+
+    // -----------------------------------------------------------------
+    // /confirmverification — Slice 11D-3
+    // -----------------------------------------------------------------
+
+    public function test_confirmverification_creates_a_pending_traveler_verification_and_clears_the_draft(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        $this->seedConfirmReadyDraft(555, [
+            'origin_city' => 'Vancouver',
+            'destination_city' => 'Tehran',
+            'flight_date' => '2026-09-01',
+        ]);
+
+        $this->handler()->confirm(12345, 555);
+
+        $this->assertDatabaseHas('traveler_verifications', [
+            'user_id' => $user->id,
+            'status' => TravelerVerification::STATUS_PENDING,
+            'advertisement_id' => null,
+            'origin_city' => 'Vancouver',
+            'destination_city' => 'Tehran',
+        ]);
+        $this->assertNull($this->drafts()->get(555));
+        Http::assertSent(fn ($request) => str_contains($request['text'], TravelerVerification::STATUS_PENDING));
+    }
+
+    public function test_confirmverification_success_message_never_contains_the_contact_phone(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+        $this->seedConfirmReadyDraft(555, ['contact_phone' => '+16045550199']);
+
+        $this->handler()->confirm(12345, 555);
+
+        Http::assertSent(fn ($request) => ! str_contains($request['text'], '+16045550199'));
+    }
+
+    // -----------------------------------------------------------------
+    // No draft / wrong step
+    // -----------------------------------------------------------------
+
+    public function test_confirmverification_with_no_active_draft_sends_a_safe_message_and_creates_nothing(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+
+        $this->handler()->confirm(12345, 555);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+        $this->assertSame(0, TravelerVerification::query()->count());
+    }
+
+    public function test_confirmverification_while_still_mid_conversation_sends_a_safe_message_and_creates_nothing(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+        $this->drafts()->put(555, ['step' => 'flight_date', 'data' => []]);
+
+        $this->handler()->confirm(12345, 555);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+        $this->assertSame(0, TravelerVerification::query()->count());
+    }
+
+    // -----------------------------------------------------------------
+    // Unlinked at confirm time — draft always cleared
+    // -----------------------------------------------------------------
+
+    public function test_confirmverification_with_unlinked_account_clears_the_draft_and_creates_nothing(): void
+    {
+        Http::fake();
+        $this->seedConfirmReadyDraft(999999);
+
+        $this->handler()->confirm(12345, 999999);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_confirm_unlinked'));
+        $this->assertNull($this->drafts()->get(999999));
+        $this->assertSame(0, TravelerVerification::query()->count());
+    }
+
+    // -----------------------------------------------------------------
+    // Authorization rejection — draft retained
+    // -----------------------------------------------------------------
+
+    public function test_suspended_user_is_rejected_with_a_safe_message_and_the_draft_is_kept(): void
+    {
+        Http::fake();
+        $user = User::factory()->suspended()->create();
+        $user->telegram_user_id = 555;
+        $user->save();
+
+        $this->seedConfirmReadyDraft(555);
+
+        $this->handler()->confirm(12345, 555);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_not_authorized'));
+        $this->assertNotNull($this->drafts()->get(555));
+        $this->assertSame(0, TravelerVerification::query()->count());
+    }
+
+    public function test_unverified_email_user_is_rejected_with_a_safe_message_and_the_draft_is_kept(): void
+    {
+        Http::fake();
+        $user = User::factory()->unverified()->create();
+        $user->telegram_user_id = 555;
+        $user->save();
+
+        $this->seedConfirmReadyDraft(555);
+
+        $this->handler()->confirm(12345, 555);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_not_authorized'));
+        $this->assertNotNull($this->drafts()->get(555));
+        $this->assertSame(0, TravelerVerification::query()->count());
+    }
+
+    // -----------------------------------------------------------------
+    // Idempotency
+    // -----------------------------------------------------------------
+
+    public function test_confirming_twice_in_a_row_only_creates_one_traveler_verification(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+        $this->seedConfirmReadyDraft(555);
+
+        $this->handler()->confirm(12345, 555);
+        $this->handler()->confirm(12345, 555);
+
+        $this->assertSame(1, TravelerVerification::query()->count());
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+    }
+
+    public function test_confirm_while_lock_is_already_held_sends_a_retry_message_and_creates_nothing(): void
+    {
+        Http::fake();
+        $this->linkedUser();
+        $this->seedConfirmReadyDraft(555);
+
+        $lock = Cache::lock('telegram_verify_confirm:555', 15);
+        $lock->get();
+
+        try {
+            $this->handler()->confirm(12345, 555);
+
+            Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_confirm_in_progress'));
+            $this->assertSame(0, TravelerVerification::query()->count());
+            $this->assertNotNull($this->drafts()->get(555));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Existing pending/approved request — unchanged Service behavior
+    // -----------------------------------------------------------------
+
+    public function test_confirmverification_still_succeeds_when_the_user_already_has_a_pending_request(): void
+    {
+        Http::fake();
+        $user = $this->linkedUser();
+        TravelerVerification::factory()->for($user)->create(['status' => TravelerVerification::STATUS_PENDING]);
+        $this->seedConfirmReadyDraft(555);
+
+        $this->handler()->confirm(12345, 555);
+
+        $this->assertSame(2, TravelerVerification::query()->where('user_id', $user->id)->count());
     }
 }

@@ -5,7 +5,11 @@ namespace App\Services\Telegram\Commands;
 use App\Services\Telegram\TelegramActorResolver;
 use App\Services\Telegram\TelegramClient;
 use App\Services\Telegram\TravelerVerificationDraftStore;
+use App\Services\TravelerVerificationService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 /**
  * Phase 2 Slice 11D-2 — text-only conversation skeleton for creating a
@@ -26,12 +30,40 @@ use Illuminate\Support\Facades\Validator;
  * `contact_phone` is the one field a caller types directly into the chat,
  * same as they would type it into the website form.
  *
- * `/confirmverification` (Slice 11D-3) is the only place
- * TravelerVerificationService::register() will ever be called from
- * Telegram — this class does not call it. `/cancelverification` here only
- * discards an in-progress draft (mirrors `/cancel`); cancelling an
- * already-submitted pending/approved request is out of this slice's scope
- * (Slice 11D-4).
+ * Phase 2 Slice 11D-3 — `/confirmverification` is now wired to
+ * TravelerVerificationService::register() — the only place this class ever
+ * calls it, mirroring PostAdvertisementCommandHandler::confirm()'s exact
+ * shape (Cache::lock() to serialize concurrent/duplicate attempts, actor
+ * re-resolved fresh at confirm time, not cached in the draft). No status,
+ * ownership, or eligibility decision is made here: register() alone
+ * decides status (always `pending`, forceFill'd inside the service — never
+ * settable through $draft['data']) and alone throws AuthorizationException
+ * when the actor isn't allowed to create one. This class only maps that
+ * exception (and the theoretical RuntimeException from
+ * guardAdvertisementReference(), which this flow can never actually
+ * trigger since `advertisement_id` is never present in $draft['data'] —
+ * see the class docblock above) to a safe chat message.
+ *
+ * Product decision (explicit, approved, not inferred): if the actor
+ * already has a pending or approved TravelerVerification, register() is
+ * still called and still succeeds, creating a second, independent record —
+ * TravelerVerificationService::register() has never enforced "one pending
+ * request at a time" for any caller (Website, API, or now Telegram), and
+ * this slice deliberately does not add that rule here or anywhere else, to
+ * keep all three entry points identical.
+ *
+ * Draft retention on rejection mirrors PostAdvertisementCommandHandler
+ * exactly: AuthorizationException and RuntimeException both keep the
+ * draft (the actor can fix the issue and retry `/confirmverification`
+ * without re-typing everything); the Telegram account becoming unlinked is
+ * the one case that always clears the draft immediately, for the same
+ * reason documented there — a draft keyed only by telegram_user_id must
+ * never survive to be submitted under a different platform User after a
+ * relink.
+ *
+ * `/cancelverification` here only discards an in-progress draft (mirrors
+ * `/cancel`); cancelling an already-submitted pending/approved request is
+ * out of this slice's scope (Slice 11D-4).
  *
  * This class knows nothing about Advertisement/AdvertisementDraftStore and
  * never will — the "only one draft of either kind per telegram_user_id"
@@ -60,10 +92,13 @@ class TravelerVerificationCommandHandler
 
     private const REQUIRED_STEPS = ['flight_date'];
 
+    private const LOCK_TTL_SECONDS = 15;
+
     public function __construct(
         private readonly TravelerVerificationDraftStore $drafts,
         private readonly TelegramActorResolver $actorResolver,
         private readonly TelegramClient $telegram,
+        private readonly TravelerVerificationService $travelerVerificationService,
     ) {
     }
 
@@ -104,6 +139,74 @@ class TravelerVerificationCommandHandler
         $this->drafts->forget($telegramUserId);
 
         $this->telegram->sendMessage($chatId, __('telegram.verify_cancelled'));
+    }
+
+    /**
+     * Phase 2 Slice 11D-3 — the only place
+     * TravelerVerificationService::register() is ever called from
+     * Telegram. Cache::lock() serializes concurrent/duplicate
+     * `/confirmverification` attempts for the same telegram_user_id: the
+     * first attempt clears the draft before releasing the lock, so a
+     * second attempt (a genuine double-tap, or a retried Telegram update
+     * with a different update_id — the same-update_id case is already
+     * deduped upstream at the webhook layer) finds no draft and safely
+     * no-ops instead of creating a second record. A non-blocking lock
+     * attempt is used so a queue worker is never tied up waiting; a caller
+     * that loses the race is simply told to retry shortly.
+     */
+    public function confirm(int $chatId, int $telegramUserId): void
+    {
+        $lock = Cache::lock("telegram_verify_confirm:{$telegramUserId}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId) {
+            $this->processConfirmation($chatId, $telegramUserId);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_confirm_in_progress'));
+        }
+    }
+
+    private function processConfirmation(int $chatId, int $telegramUserId): void
+    {
+        $draft = $this->drafts->get($telegramUserId);
+
+        if ($draft === null || $draft['step'] !== 'confirm') {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_no_active_draft'));
+
+            return;
+        }
+
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            // Unlinked mid-flow: always clear, never retained — see the
+            // class docblock for why this differs from every rejection
+            // branch below.
+            $this->drafts->forget($telegramUserId);
+            $this->telegram->sendMessage($chatId, __('telegram.verify_confirm_unlinked'));
+
+            return;
+        }
+
+        try {
+            $verification = $this->travelerVerificationService->register($actor, $draft['data']);
+        } catch (AuthorizationException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_not_authorized'));
+
+            return;
+        } catch (RuntimeException $e) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_invalid_draft'));
+
+            return;
+        }
+
+        $this->drafts->forget($telegramUserId);
+
+        $this->telegram->sendMessage($chatId, __('telegram.verify_confirm_success', [
+            'id' => $verification->id,
+            'status' => $verification->status,
+        ]));
     }
 
     /**

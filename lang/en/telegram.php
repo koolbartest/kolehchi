@@ -82,6 +82,13 @@ return [
     'verify_field_contact_phone' => 'Contact phone',
     'verify_field_notes' => 'Notes',
 
+    // /confirmverification (Slice 11D-3)
+    'verify_confirm_in_progress' => 'Your previous request is still being processed. Please wait a moment and try /confirmverification again.',
+    'verify_confirm_unlinked' => 'Your Telegram account is no longer linked to a website account. Please link it again from your account settings, then start over with /verify.',
+    'verify_not_authorized' => 'Your account is not currently allowed to submit a Registered Traveler request. Please check your account status and try again.',
+    'verify_invalid_draft' => 'Something is wrong with this draft. Please /cancelverification it and start over with /verify.',
+    'verify_confirm_success' => 'Your Registered Traveler request #:id has been submitted. Current status: :status',
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',

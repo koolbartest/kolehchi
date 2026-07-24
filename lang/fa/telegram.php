@@ -82,6 +82,13 @@ return [
     'verify_field_contact_phone' => 'شماره تماس',
     'verify_field_notes' => 'توضیحات',
 
+    // /confirmverification (Slice 11D-3)
+    'verify_confirm_in_progress' => 'درخواست قبلی شما هنوز در حال پردازش است. لطفاً کمی صبر کنید و دوباره /confirmverification بزنید.',
+    'verify_confirm_unlinked' => 'حساب تلگرام شما دیگر به هیچ حساب سایتی متصل نیست. لطفاً دوباره از تنظیمات حساب خود آن را لینک کنید، سپس با /verify دوباره شروع کنید.',
+    'verify_not_authorized' => 'حساب شما در حال حاضر اجازه ثبت درخواست Registered Traveler ندارد. لطفاً وضعیت حساب خود را بررسی کنید و دوباره تلاش کنید.',
+    'verify_invalid_draft' => 'مشکلی در این Draft وجود دارد. لطفاً آن را با /cancelverification لغو کنید و با /verify دوباره شروع کنید.',
+    'verify_confirm_success' => 'درخواست Registered Traveler شما #:id ثبت شد. وضعیت فعلی: :status',
+
     // صفحه اتصال (وب)
     'link_page_title' => 'اتصال حساب تلگرام',
     'link_instructions' => 'یک لینک یک‌بارمصرف بسازید و آن را باز کنید تا حساب تلگرام شما متصل شود.',

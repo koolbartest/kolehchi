@@ -68,6 +68,10 @@ use Illuminate\Support\Str;
  * rule, and not a duplication of anything either handler already does
  * internally (each still independently resolves the actor and checks only
  * its own store, exactly as before).
+ *
+ * Phase 2 Slice 11D-3 — added `/confirmverification`, routed to
+ * TravelerVerificationCommandHandler::confirm() — the only path that ever
+ * calls TravelerVerificationService::register() from Telegram.
  */
 class TelegramCommandRouter
 {
@@ -115,6 +119,7 @@ class TelegramCommandRouter
             '/confirm' => $this->postAdvertisementHandler->confirm($chatId, $telegramUserId),
             '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
             '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId),
+            '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
     }
