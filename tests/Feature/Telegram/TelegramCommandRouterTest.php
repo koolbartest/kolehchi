@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Telegram\AdvertisementDraftStore;
 use App\Services\Telegram\TelegramCommandRouter;
 use App\Services\Telegram\TelegramLinkService;
+use App\Services\Telegram\TravelerVerificationDraftStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -18,6 +19,12 @@ use Tests\TestCase;
  * (same style as the rest of this suite — Http::fake() + assertions on the
  * outgoing chat message / DB / cache state), not mocks, so a regression in
  * wiring is caught the same way a regression in a handler would be.
+ *
+ * Phase 2 Slice 11D-2 — added `/verify`, `/cancelverification`,
+ * `/verificationstatus`, and the cross-draft mutual-exclusion invariant
+ * (startAdvertisementDraft()/startVerificationDraft()/routeStepInput() in
+ * the router — see its class docblock for why that logic lives here and
+ * not inside either command handler).
  */
 class TelegramCommandRouterTest extends TestCase
 {
@@ -31,6 +38,11 @@ class TelegramCommandRouterTest extends TestCase
     private function drafts(): AdvertisementDraftStore
     {
         return app(AdvertisementDraftStore::class);
+    }
+
+    private function verificationDrafts(): TravelerVerificationDraftStore
+    {
+        return app(TravelerVerificationDraftStore::class);
     }
 
     private function update(int $chatId, int $telegramUserId, string $text, ?string $username = 'tester'): array
@@ -113,11 +125,14 @@ class TelegramCommandRouterTest extends TestCase
 
     /**
      * Before Slice 11D-1, Str::startsWith($text, '/cancel') meant any
-     * command sharing that prefix (e.g. a future `/cancelverification`)
-     * would have wrongly triggered PostAdvertisementCommandHandler::cancel()
-     * and silently discarded an unrelated draft. This proves the router no
-     * longer does that for any unrecognized command sharing a known
-     * prefix — the active advertisement draft below is untouched.
+     * command sharing that prefix would have wrongly triggered
+     * PostAdvertisementCommandHandler::cancel() and silently discarded an
+     * unrelated draft. `/cancelverification` is now a real, distinct
+     * command (Slice 11D-2) routed to TravelerVerificationCommandHandler,
+     * so it is covered by test_cancelverification_dispatches_to_the_
+     * traveler_verification_handler_not_the_advertisement_one() below.
+     * This test keeps proving the general collision-safety guarantee with
+     * a command word that is still genuinely unrecognized.
      */
     public function test_unrecognized_command_sharing_a_known_prefix_does_not_match_that_command(): void
     {
@@ -126,7 +141,7 @@ class TelegramCommandRouterTest extends TestCase
         $this->linkedUser($telegramUserId);
         $this->drafts()->put($telegramUserId, ['step' => 'title', 'data' => ['type' => 'cargo']]);
 
-        $this->router()->handle($this->update(1, $telegramUserId, '/cancelverification'));
+        $this->router()->handle($this->update(1, $telegramUserId, '/cancelx'));
 
         Http::assertNothingSent();
         $this->assertNotNull($this->drafts()->get($telegramUserId));
@@ -222,5 +237,99 @@ class TelegramCommandRouterTest extends TestCase
         $this->router()->handle($this->update(1, 100, 'hello'));
 
         Http::assertNothingSent();
+    }
+
+    // -----------------------------------------------------------------
+    // Slice 11D-2 — Registered Traveler commands
+    // -----------------------------------------------------------------
+
+    public function test_verify_dispatches_to_traveler_verification_handler_start(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/verify'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_prompt_origin_country'));
+        $this->assertNotNull($this->verificationDrafts()->get(100));
+    }
+
+    public function test_cancelverification_dispatches_to_the_traveler_verification_handler_not_the_advertisement_one(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $this->linkedUser($telegramUserId);
+        $this->drafts()->put($telegramUserId, ['step' => 'title', 'data' => ['type' => 'cargo']]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, '/cancelverification'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_no_active_draft'));
+        $this->assertNotNull($this->drafts()->get($telegramUserId));
+    }
+
+    public function test_cancelverification_clears_a_verification_draft(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $this->linkedUser($telegramUserId);
+        $this->verificationDrafts()->put($telegramUserId, ['step' => 'origin_country', 'data' => []]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, '/cancelverification'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_cancelled'));
+        $this->assertNull($this->verificationDrafts()->get($telegramUserId));
+    }
+
+    public function test_verificationstatus_is_an_exact_alias_of_mystatus(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/verificationstatus'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
+    }
+
+    // -----------------------------------------------------------------
+    // Only one draft — of either kind — active per telegram_user_id
+    // -----------------------------------------------------------------
+
+    public function test_verify_is_blocked_while_an_advertisement_draft_is_active(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $this->linkedUser($telegramUserId);
+        $this->drafts()->put($telegramUserId, ['step' => 'title', 'data' => ['type' => 'cargo']]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, '/verify'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.verify_blocked_by_ad_draft'));
+        $this->assertNull($this->verificationDrafts()->get($telegramUserId));
+    }
+
+    public function test_post_is_blocked_while_a_verification_draft_is_active(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $this->linkedUser($telegramUserId);
+        $this->verificationDrafts()->put($telegramUserId, ['step' => 'origin_country', 'data' => []]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, '/post'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.post_blocked_by_verify_draft'));
+        $this->assertNull($this->drafts()->get($telegramUserId));
+    }
+
+    public function test_plain_text_with_an_active_verification_draft_is_routed_as_verification_step_input(): void
+    {
+        Http::fake();
+        $telegramUserId = 100;
+        $this->linkedUser($telegramUserId);
+        $this->verificationDrafts()->put($telegramUserId, ['step' => 'origin_city', 'data' => ['origin_country' => null]]);
+
+        $this->router()->handle($this->update(1, $telegramUserId, 'Vancouver'));
+
+        $draft = $this->verificationDrafts()->get($telegramUserId);
+        $this->assertSame('Vancouver', $draft['data']['origin_city']);
     }
 }

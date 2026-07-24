@@ -54,6 +54,34 @@ return [
     'post_not_authorized' => 'حساب شما در حال حاضر اجازه ثبت آگهی ندارد. لطفاً وضعیت حساب خود را بررسی کنید و دوباره تلاش کنید.',
     'post_invalid_draft' => 'مشکلی در این Draft وجود دارد. لطفاً آن را با /cancel لغو کنید و با /post دوباره شروع کنید.',
 
+    // /verify (Slice 11D-2) — پرسش‌های مکالمه
+    'verify_blocked_by_ad_draft' => 'شما یک Draft آگهی ناتمام دارید. قبل از شروع /verify، آن را با /confirm تکمیل یا با /cancel لغو کنید.',
+    'post_blocked_by_verify_draft' => 'شما یک درخواست Registered Traveler ناتمام دارید. قبل از شروع /post، آن را با /confirmverification تکمیل یا با /cancelverification لغو کنید.',
+    'verify_draft_already_active' => 'شما یک درخواست Registered Traveler ناتمام دارید. برای لغو آن /cancelverification بزنید، یا به پاسخ‌دادن ادامه دهید تا تکمیل شود.',
+    'verify_no_active_draft' => 'هیچ درخواست Registered Traveler در حال انجامی ندارید.',
+    'verify_cancelled' => 'درخواست Registered Traveler شما لغو شد.',
+    'verify_invalid_value' => 'این مقدار معتبر نیست: :error لطفاً دوباره تلاش کنید.',
+    'verify_required_field' => 'این فیلد الزامی است و نمی‌توان آن را رد کرد. لطفاً یک مقدار وارد کنید.',
+    'verify_prompt_origin_country' => 'کد کشور مبدأ (۲ حرف)، یا برای رد شدن - بفرستید.',
+    'verify_prompt_origin_city' => 'شهر مبدأ، یا برای رد شدن - بفرستید.',
+    'verify_prompt_destination_country' => 'کد کشور مقصد (۲ حرف)، یا برای رد شدن - بفرستید.',
+    'verify_prompt_destination_city' => 'شهر مقصد، یا برای رد شدن - بفرستید.',
+    'verify_prompt_flight_date' => 'تاریخ پرواز (YYYY-MM-DD).',
+    'verify_prompt_contact_phone' => 'شماره تماس، یا برای رد شدن - بفرستید.',
+    'verify_prompt_notes' => 'توضیحات اضافی، یا برای رد شدن - بفرستید.',
+
+    // /verify — خلاصه در مرحله پایانی
+    'verify_summary_title' => 'لطفاً درخواست Registered Traveler خود را بررسی کنید:',
+    'verify_summary_line' => ':field: :value',
+    'verify_summary_footer' => 'برای ثبت این درخواست /confirmverification بزنید، یا برای لغو /cancelverification بزنید.',
+    'verify_field_origin_country' => 'کشور مبدأ',
+    'verify_field_origin_city' => 'شهر مبدأ',
+    'verify_field_destination_country' => 'کشور مقصد',
+    'verify_field_destination_city' => 'شهر مقصد',
+    'verify_field_flight_date' => 'تاریخ پرواز',
+    'verify_field_contact_phone' => 'شماره تماس',
+    'verify_field_notes' => 'توضیحات',
+
     // صفحه اتصال (وب)
     'link_page_title' => 'اتصال حساب تلگرام',
     'link_instructions' => 'یک لینک یک‌بارمصرف بسازید و آن را باز کنید تا حساب تلگرام شما متصل شود.',

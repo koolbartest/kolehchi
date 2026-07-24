@@ -54,6 +54,34 @@ return [
     'post_not_authorized' => 'Your account is not currently allowed to post advertisements. Please check your account status and try again.',
     'post_invalid_draft' => 'Something is wrong with this draft. Please /cancel it and start over with /post.',
 
+    // /verify (Slice 11D-2) — conversation prompts
+    'verify_blocked_by_ad_draft' => 'You have an unfinished advertisement draft in progress. Finish it with /confirm, or discard it with /cancel, before starting /verify.',
+    'post_blocked_by_verify_draft' => 'You have an unfinished Registered Traveler request in progress. Finish it with /confirmverification, or discard it with /cancelverification, before starting /post.',
+    'verify_draft_already_active' => 'You already have an unfinished Registered Traveler request. Reply /cancelverification to discard it, or keep answering to finish it.',
+    'verify_no_active_draft' => 'You have no Registered Traveler request in progress.',
+    'verify_cancelled' => 'Your Registered Traveler request has been discarded.',
+    'verify_invalid_value' => 'That value is not valid: :error Please try again.',
+    'verify_required_field' => 'This field is required and cannot be skipped. Please provide a value.',
+    'verify_prompt_origin_country' => 'Origin country code (2 letters), or - to skip.',
+    'verify_prompt_origin_city' => 'Origin city, or - to skip.',
+    'verify_prompt_destination_country' => 'Destination country code (2 letters), or - to skip.',
+    'verify_prompt_destination_city' => 'Destination city, or - to skip.',
+    'verify_prompt_flight_date' => 'Flight date (YYYY-MM-DD).',
+    'verify_prompt_contact_phone' => 'Contact phone number, or - to skip.',
+    'verify_prompt_notes' => 'Any additional notes, or - to skip.',
+
+    // /verify — summary shown at the final step
+    'verify_summary_title' => 'Please review your Registered Traveler request:',
+    'verify_summary_line' => ':field: :value',
+    'verify_summary_footer' => 'Reply /confirmverification to submit this request, or /cancelverification to discard it.',
+    'verify_field_origin_country' => 'Origin country',
+    'verify_field_origin_city' => 'Origin city',
+    'verify_field_destination_country' => 'Destination country',
+    'verify_field_destination_city' => 'Destination city',
+    'verify_field_flight_date' => 'Flight date',
+    'verify_field_contact_phone' => 'Contact phone',
+    'verify_field_notes' => 'Notes',
+
     // Web linking page
     'link_page_title' => 'Link Telegram Account',
     'link_instructions' => 'Generate a one-time link below and open it to connect your Telegram account.',

@@ -6,6 +6,7 @@ use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
 use App\Services\Telegram\Commands\MyStatusCommandHandler;
 use App\Services\Telegram\Commands\PostAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\StartCommandHandler;
+use App\Services\Telegram\Commands\TravelerVerificationCommandHandler;
 use Illuminate\Support\Str;
 
 /**
@@ -46,8 +47,27 @@ use Illuminate\Support\Str;
  * longer matches `/start`, since Telegram itself never sends deep-link
  * payloads that way).
  *
- * No Registered Traveler business logic is introduced in this slice — the
- * `match` below is purely routing, unchanged in scope from Slice 11C-B-2.
+ * Phase 2 Slice 11D-2 — added `/verify` (start), `/cancelverification`
+ * (discard the draft only — see TravelerVerificationCommandHandler's
+ * docblock) and `/verificationstatus` (a plain alias dispatching to the
+ * exact same MyStatusCommandHandler::handle() as `/mystatus` — no separate
+ * handler, no duplicated query logic).
+ *
+ * This is also where the "only one draft — Advertisement or Registered
+ * Traveler — may be active per telegram_user_id at a time" invariant now
+ * lives, in startAdvertisementDraft()/startVerificationDraft() and
+ * routeStepInput() below. It is deliberately kept here rather than inside
+ * either PostAdvertisementCommandHandler or
+ * TravelerVerificationCommandHandler: neither handler is allowed to know
+ * the other exists (no cross-import between the two Advertisement/
+ * Registered Traveler command handlers, ever), so the one place that
+ * legitimately needs to see both AdvertisementDraftStore and
+ * TravelerVerificationDraftStore at once is this router, whose entire job
+ * is already cross-cutting dispatch. Checking "is the other store's draft
+ * active" is a single Cache::get() before delegating — not a business
+ * rule, and not a duplication of anything either handler already does
+ * internally (each still independently resolves the actor and checks only
+ * its own store, exactly as before).
  */
 class TelegramCommandRouter
 {
@@ -56,6 +76,10 @@ class TelegramCommandRouter
         private readonly BrowseAdvertisementsCommandHandler $browseHandler,
         private readonly MyStatusCommandHandler $myStatusHandler,
         private readonly PostAdvertisementCommandHandler $postAdvertisementHandler,
+        private readonly TravelerVerificationCommandHandler $verificationHandler,
+        private readonly AdvertisementDraftStore $advertisementDrafts,
+        private readonly TravelerVerificationDraftStore $verificationDrafts,
+        private readonly TelegramClient $telegram,
     ) {
     }
 
@@ -85,11 +109,45 @@ class TelegramCommandRouter
             '/start' => $this->startHandler->handle($chatId, $telegramUserId, $telegramUsername, $argument),
             '/browse' => $this->browseHandler->handle($chatId),
             '/mystatus' => $this->myStatusHandler->handle($chatId, $telegramUserId),
-            '/post' => $this->postAdvertisementHandler->start($chatId, $telegramUserId),
+            '/verificationstatus' => $this->myStatusHandler->handle($chatId, $telegramUserId),
+            '/post' => $this->startAdvertisementDraft($chatId, $telegramUserId),
             '/cancel' => $this->postAdvertisementHandler->cancel($chatId, $telegramUserId),
             '/confirm' => $this->postAdvertisementHandler->confirm($chatId, $telegramUserId),
+            '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
+            '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
+    }
+
+    /**
+     * Gate before PostAdvertisementCommandHandler::start(): refuses to even
+     * call it while a Registered Traveler draft is active for this
+     * telegram_user_id. PostAdvertisementCommandHandler is not told why —
+     * it simply isn't invoked.
+     */
+    private function startAdvertisementDraft(int $chatId, int $telegramUserId): void
+    {
+        if ($this->verificationDrafts->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.post_blocked_by_verify_draft'));
+
+            return;
+        }
+
+        $this->postAdvertisementHandler->start($chatId, $telegramUserId);
+    }
+
+    /**
+     * Symmetric gate before TravelerVerificationCommandHandler::start().
+     */
+    private function startVerificationDraft(int $chatId, int $telegramUserId): void
+    {
+        if ($this->advertisementDrafts->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_blocked_by_ad_draft'));
+
+            return;
+        }
+
+        $this->verificationHandler->start($chatId, $telegramUserId);
     }
 
     /**
@@ -120,14 +178,25 @@ class TelegramCommandRouter
     /**
      * Fallback for any plain-text (non-`/…`) message that didn't match a
      * known command word above — routed to whichever conversation is
-     * currently in progress. Only PostAdvertisementCommandHandler exists as
-     * of Slice 11D-1; it already no-ops when the sender has no active
-     * draft, so this preserves Slice 11C-B-1's exact behavior. Slice 11D-2
-     * adds a second branch here (Registered Traveler draft), not a second
-     * routing mechanism.
+     * currently in progress. Checks AdvertisementDraftStore then
+     * TravelerVerificationDraftStore (cheap Cache::get() reads) purely to
+     * pick which handler's handleStepInput() to call; the invariant
+     * enforced in startAdvertisementDraft()/startVerificationDraft() above
+     * means at most one of the two is ever non-null, so this order is not
+     * a priority rule, just a deterministic check order. Neither handler
+     * is called when no draft of either kind exists, preserving Slice
+     * 11C-B-1's exact silent no-op behavior.
      */
     private function routeStepInput(int $chatId, int $telegramUserId, string $text): void
     {
-        $this->postAdvertisementHandler->handleStepInput($chatId, $telegramUserId, $text);
+        if ($this->advertisementDrafts->get($telegramUserId) !== null) {
+            $this->postAdvertisementHandler->handleStepInput($chatId, $telegramUserId, $text);
+
+            return;
+        }
+
+        if ($this->verificationDrafts->get($telegramUserId) !== null) {
+            $this->verificationHandler->handleStepInput($chatId, $telegramUserId, $text);
+        }
     }
 }
