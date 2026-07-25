@@ -13,26 +13,41 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Phase 13A — Contact Request domain foundation. Only `request()` (the
- * `pending` creation) exists so far — no accept/decline/cancel/expire
- * transition, no contact-detail release, and no Controller/Livewire/API/
- * Telegram surface calls this yet. Follows the exact same architecture
- * already established by AdvertisementService/TravelerVerificationService:
- * every method takes an explicit $actor (never Auth::user() implicitly,
- * so any future non-web caller — API, Telegram — can use it identically),
- * authorizes via Gate::forUser($actor), and never writes contact
- * information anywhere (there is none to write — this table has no phone/
- * Telegram column at all).
+ * Phase 13A — Contact Request domain foundation (`request()`, the `pending`
+ * creation). Phase 13C-1 adds the three lifecycle transitions — accept(),
+ * decline(), cancel() — still with no contact-detail release, no
+ * Interaction creation, no notification, and no Controller/Livewire/API/
+ * Telegram surface calling any of them yet. Follows the exact same
+ * architecture already established by
+ * AdvertisementService/TravelerVerificationService: every method takes an
+ * explicit $actor (never Auth::user() implicitly, so any future non-web
+ * caller — API, Telegram — can use it identically), authorizes via
+ * Gate::forUser($actor), and never writes contact information anywhere
+ * (there is none to write — this table has no phone/Telegram column at
+ * all).
  *
- * guardActorIsActive() independently duplicates the isActive() check
- * ContactRequestPolicy::create() already makes, for the exact same
- * documented reason AdvertisementService::guardActorIsActive() and
+ * guardActorIsActive() independently duplicates the isActive() check every
+ * ContactRequestPolicy ability already makes, for the exact same documented
+ * reason AdvertisementService::guardActorIsActive() and
  * TravelerVerificationService::guardActorIsActive() already do:
  * AppServiceProvider's Gate::before bypasses every ability string not in
  * its $selfActionSensitiveAbilities exclusion list for owner/super_admin,
- * regardless of Policy/model — 'create' is not in that list, so without
- * this independent guard a banned/suspended owner/super_admin could
- * request contact through that global bypass alone.
+ * regardless of Policy/model — none of 'create'/'accept'/'decline'/'cancel'
+ * is in that list, so without this independent guard a banned/suspended
+ * owner/super_admin could act through that global bypass alone.
+ *
+ * accept()/decline()/cancel() share a private transitionPending() helper —
+ * mirroring AdvertisementService::transitionAsModerator()/
+ * TravelerVerificationService::transitionAsStaff() — which re-reads and
+ * locks the target ContactRequest row itself (`lockForUpdate()`) inside the
+ * transaction, never trusting the caller-supplied $contactRequest instance
+ * for its status/expiry. This both serializes two concurrent transition
+ * attempts on the same row (the second call's lock waits for the first
+ * call's transaction to commit, then re-reads the now-no-longer-`pending`
+ * row and throws instead of double-transitioning) and rejects a request
+ * that is still `pending` in the database but whose `expires_at` has
+ * already passed — no scheduled sweep exists yet to flip such rows to
+ * `expired` (that is explicitly deferred, not part of this Slice).
  */
 class ContactRequestService
 {
@@ -128,6 +143,113 @@ class ContactRequestService
             );
 
             return $contactRequest;
+        });
+    }
+
+    /**
+     * Owner-only. Does not reveal or return phone/Telegram details, and
+     * does not create an Interaction — both are explicitly out of scope for
+     * this Slice.
+     *
+     * @throws AuthorizationException when the actor is inactive or is not
+     *         the advertisement owner
+     * @throws ContactRequestException with reason 'not_pending' when the
+     *         request has already transitioned (accepted/declined/
+     *         cancelled/expired), or 'expired' when it is still `pending`
+     *         but its `expires_at` has already passed
+     */
+    public function accept(User $actor, ContactRequest $contactRequest): ContactRequest
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('accept', $contactRequest);
+
+        return $this->transitionPending(
+            $actor, $contactRequest, ContactRequestStatus::Accepted, 'accepted_at', 'contact_request.accepted',
+        );
+    }
+
+    /**
+     * Owner-only. See accept()'s docblock for the shared transition
+     * guarantees.
+     *
+     * @throws AuthorizationException when the actor is inactive or is not
+     *         the advertisement owner
+     * @throws ContactRequestException with reason 'not_pending' or 'expired'
+     */
+    public function decline(User $actor, ContactRequest $contactRequest): ContactRequest
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('decline', $contactRequest);
+
+        return $this->transitionPending(
+            $actor, $contactRequest, ContactRequestStatus::Declined, 'declined_at', 'contact_request.declined',
+        );
+    }
+
+    /**
+     * Requester-only. See accept()'s docblock for the shared transition
+     * guarantees.
+     *
+     * @throws AuthorizationException when the actor is inactive or is not
+     *         the requester
+     * @throws ContactRequestException with reason 'not_pending' or 'expired'
+     */
+    public function cancel(User $actor, ContactRequest $contactRequest): ContactRequest
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('cancel', $contactRequest);
+
+        return $this->transitionPending(
+            $actor, $contactRequest, ContactRequestStatus::Cancelled, 'cancelled_at', 'contact_request.cancelled',
+        );
+    }
+
+    /**
+     * Shared by accept()/decline()/cancel() — see the class docblock for
+     * why the row is re-read and locked here rather than trusting the
+     * caller-supplied $contactRequest. Sets only the given status and its
+     * single corresponding timestamp column; every other column is left
+     * untouched.
+     */
+    private function transitionPending(
+        User $actor,
+        ContactRequest $contactRequest,
+        ContactRequestStatus $newStatus,
+        string $timestampColumn,
+        string $auditAction,
+    ): ContactRequest {
+        return DB::transaction(function () use ($actor, $contactRequest, $newStatus, $timestampColumn, $auditAction) {
+            $locked = ContactRequest::query()->whereKey($contactRequest->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isPending()) {
+                throw new ContactRequestException('not_pending');
+            }
+
+            if ($locked->isDueForExpiration()) {
+                throw new ContactRequestException('expired');
+            }
+
+            $before = ['status' => $locked->status->value, $timestampColumn => $locked->{$timestampColumn}];
+
+            $locked->forceFill([
+                'status' => $newStatus,
+                $timestampColumn => now(),
+            ]);
+            $locked->save();
+
+            $this->auditLog->log(
+                $actor,
+                $auditAction,
+                ContactRequest::class,
+                $locked->id,
+                $before,
+                ['status' => $locked->status->value, $timestampColumn => $locked->{$timestampColumn}],
+            );
+
+            return $locked;
         });
     }
 

@@ -78,4 +78,20 @@ class ContactRequest extends Model
     {
         return $this->status === ContactRequestStatus::Pending;
     }
+
+    /**
+     * Phase 13C-1 — pure detection only, no side effect, mirroring the
+     * exact same shape as Advertisement::isDueForExpiration()/
+     * TravelerVerification::isDueForExpiration(): a still-`pending` row
+     * whose `expires_at` has already passed, but which no scheduled sweep
+     * has yet flipped to `expired` (no such sweep exists in this Slice —
+     * see App\Services\ContactRequestService's docblock). Used by that
+     * Service to refuse accept()/decline()/cancel() on a request that is
+     * technically still `pending` in the database but no longer legally
+     * actionable.
+     */
+    public function isDueForExpiration(): bool
+    {
+        return $this->isPending() && $this->expires_at !== null && $this->expires_at->isPast();
+    }
 }

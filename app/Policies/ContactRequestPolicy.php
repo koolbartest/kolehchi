@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Advertisement;
+use App\Models\ContactRequest;
 use App\Models\User;
 
 /**
@@ -46,5 +47,41 @@ class ContactRequestPolicy
         }
 
         return $actor->id !== $advertisement->user_id;
+    }
+
+    /**
+     * Phase 13C-1 — accept/decline are owner-only; cancel is requester-only.
+     * `owner_id`/`requester_id` are immutable snapshots set once at
+     * creation (see ContactRequest's own docblock), so checking them here
+     * against the caller-supplied instance (before the Service's own
+     * lockForUpdate() re-read) is safe — only `status`/`expires_at` can
+     * change between this check and the transaction, and the Service
+     * re-verifies those itself inside the lock. isActive() is checked here
+     * for defense in depth for the same documented reason as create()
+     * above; ContactRequestService independently re-guards it too.
+     */
+    public function accept(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $this->isActiveOwner($actor, $contactRequest);
+    }
+
+    public function decline(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $this->isActiveOwner($actor, $contactRequest);
+    }
+
+    public function cancel(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $this->isActiveRequester($actor, $contactRequest);
+    }
+
+    protected function isActiveOwner(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $actor->isActive() && $actor->id === $contactRequest->owner_id;
+    }
+
+    protected function isActiveRequester(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $actor->isActive() && $actor->id === $contactRequest->requester_id;
     }
 }

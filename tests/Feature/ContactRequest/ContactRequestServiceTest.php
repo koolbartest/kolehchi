@@ -18,9 +18,10 @@ use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
- * Phase 13A — Contact Request domain foundation. Only
- * ContactRequestService::request() (creation) exists so far; no accept/
- * decline/cancel/expire, no contact-detail release, no Controller/
+ * Phase 13A — Contact Request domain foundation:
+ * ContactRequestService::request() (creation). Phase 13C-1 adds the
+ * lifecycle transitions accept()/decline()/cancel() (see that section
+ * below). Still no contact-detail release, no Interaction, no Controller/
  * Livewire/API/Telegram surface. These tests call the Service directly,
  * the same style used throughout AdvertisementServiceTest/
  * TravelerVerificationServiceTest for this project's other domains.
@@ -373,5 +374,469 @@ class ContactRequestServiceTest extends TestCase
 
         $this->assertSame($requester->id, $log->actor_user_id);
         $this->assertSame(ContactRequest::class, $log->subject_type);
+    }
+
+    // ===================================================================
+    // Phase 13C-1 — lifecycle transitions: accept / decline / cancel
+    // ===================================================================
+
+    private function pendingContactRequest(?User $owner = null, ?User $requester = null, array $overrides = []): ContactRequest
+    {
+        return ContactRequest::factory()
+            ->for($owner ?? $this->activeUser(), 'owner')
+            ->for($requester ?? $this->activeUser(), 'requester')
+            ->create($overrides + ['status' => ContactRequestStatus::Pending, 'expires_at' => now()->addDays(7)]);
+    }
+
+    // -------------------------------------------------------------
+    // Happy path
+    // -------------------------------------------------------------
+
+    public function test_owner_can_accept_a_pending_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $result = $this->service()->accept($owner, $contactRequest);
+
+        $this->assertSame(ContactRequestStatus::Accepted, $result->status);
+        $this->assertNotNull($result->accepted_at);
+        $this->assertDatabaseHas('contact_requests', [
+            'id' => $contactRequest->id,
+            'status' => 'accepted',
+        ]);
+    }
+
+    public function test_owner_can_decline_a_pending_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $result = $this->service()->decline($owner, $contactRequest);
+
+        $this->assertSame(ContactRequestStatus::Declined, $result->status);
+        $this->assertNotNull($result->declined_at);
+        $this->assertDatabaseHas('contact_requests', [
+            'id' => $contactRequest->id,
+            'status' => 'declined',
+        ]);
+    }
+
+    public function test_requester_can_cancel_a_pending_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $result = $this->service()->cancel($requester, $contactRequest);
+
+        $this->assertSame(ContactRequestStatus::Cancelled, $result->status);
+        $this->assertNotNull($result->cancelled_at);
+        $this->assertDatabaseHas('contact_requests', [
+            'id' => $contactRequest->id,
+            'status' => 'cancelled',
+        ]);
+    }
+
+    // -------------------------------------------------------------
+    // Wrong actor for the ability (authorization)
+    // -------------------------------------------------------------
+
+    public function test_requester_cannot_accept_their_own_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->accept($requester, $contactRequest);
+    }
+
+    public function test_requester_cannot_decline_their_own_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->decline($requester, $contactRequest);
+    }
+
+    public function test_owner_cannot_cancel_a_request_on_their_own_advertisement(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->cancel($owner, $contactRequest);
+    }
+
+    public function test_unrelated_user_cannot_accept(): void
+    {
+        $contactRequest = $this->pendingContactRequest();
+        $unrelated = $this->activeUser();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->accept($unrelated, $contactRequest);
+    }
+
+    public function test_unrelated_user_cannot_decline(): void
+    {
+        $contactRequest = $this->pendingContactRequest();
+        $unrelated = $this->activeUser();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->decline($unrelated, $contactRequest);
+    }
+
+    public function test_unrelated_user_cannot_cancel(): void
+    {
+        $contactRequest = $this->pendingContactRequest();
+        $unrelated = $this->activeUser();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->cancel($unrelated, $contactRequest);
+    }
+
+    // -------------------------------------------------------------
+    // Already-transitioned requests cannot transition again
+    // -------------------------------------------------------------
+
+    public function test_already_accepted_request_cannot_be_accepted_again(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->accepted()->create();
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+    }
+
+    public function test_already_declined_request_cannot_be_declined_again(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->declined()->create();
+
+        try {
+            $this->service()->decline($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+    }
+
+    public function test_already_cancelled_request_cannot_be_cancelled_again(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->cancelled()->create();
+
+        try {
+            $this->service()->cancel($requester, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+    }
+
+    public function test_declined_request_cannot_be_accepted(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->declined()->create();
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+    }
+
+    public function test_cancelled_request_cannot_be_accepted_or_declined(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->cancelled()->create();
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+
+        try {
+            $this->service()->decline($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Time-expired (still `pending`, but past expires_at) requests
+    // -------------------------------------------------------------
+
+    public function test_time_expired_pending_request_cannot_be_accepted(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester, ['expires_at' => now()->subDay()]);
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('expired', $e->reason);
+        }
+    }
+
+    public function test_time_expired_pending_request_cannot_be_declined(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester, ['expires_at' => now()->subDay()]);
+
+        try {
+            $this->service()->decline($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('expired', $e->reason);
+        }
+    }
+
+    public function test_time_expired_pending_request_cannot_be_cancelled(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester, ['expires_at' => now()->subDay()]);
+
+        try {
+            $this->service()->cancel($requester, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('expired', $e->reason);
+        }
+    }
+
+    public function test_time_expired_request_is_not_mutated_by_a_rejected_transition_attempt(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester, ['expires_at' => now()->subDay()]);
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+        } catch (ContactRequestException) {
+            // expected
+        }
+
+        $this->assertDatabaseHas('contact_requests', [
+            'id' => $contactRequest->id,
+            'status' => 'pending',
+            'accepted_at' => null,
+        ]);
+    }
+
+    // -------------------------------------------------------------
+    // Repeated / failed transitions never alter lifecycle timestamps
+    // -------------------------------------------------------------
+
+    public function test_repeated_accept_attempt_does_not_change_the_original_accepted_at(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $accepted = $this->service()->accept($owner, $contactRequest);
+        $originalAcceptedAt = $accepted->accepted_at;
+
+        try {
+            $this->service()->accept($owner, $accepted);
+        } catch (ContactRequestException) {
+            // expected
+        }
+
+        $this->assertTrue($originalAcceptedAt->equalTo($accepted->fresh()->accepted_at));
+    }
+
+    // -------------------------------------------------------------
+    // Concurrency / stale-model safety: the winning transition cannot be
+    // overwritten by a second attempt on the same row (see
+    // transitionPending()'s lockForUpdate()-then-recheck design).
+    // -------------------------------------------------------------
+
+    public function test_second_transition_attempt_on_an_already_transitioned_row_cannot_overwrite_the_winner(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        // The requester "loses the race" and cancels first.
+        $cancelled = $this->service()->cancel($requester, $contactRequest);
+
+        // The owner's stale in-memory copy still reads status=pending; the
+        // Service must re-read the row itself rather than trusting it.
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('not_pending', $e->reason);
+        }
+
+        $this->assertSame(ContactRequestStatus::Cancelled, $cancelled->fresh()->status);
+        $this->assertNull($cancelled->fresh()->accepted_at);
+    }
+
+    // -------------------------------------------------------------
+    // Actor eligibility (guardActorIsActive)
+    // -------------------------------------------------------------
+
+    public function test_suspended_owner_cannot_accept(): void
+    {
+        $owner = User::factory()->suspended()->create();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->accept($owner, $contactRequest);
+    }
+
+    public function test_banned_requester_cannot_cancel(): void
+    {
+        $owner = $this->activeUser();
+        $requester = User::factory()->banned()->create();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->cancel($requester, $contactRequest);
+    }
+
+    // -------------------------------------------------------------
+    // Privacy / no contact-detail exposure
+    // -------------------------------------------------------------
+
+    public function test_accept_does_not_expose_phone_or_telegram_information(): void
+    {
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550199';
+        $owner->telegram_username = 'owner_telegram';
+        $owner->save();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $result = $this->service()->accept($owner, $contactRequest);
+
+        $columns = array_keys($result->getAttributes());
+        $this->assertNotContains('phone', $columns);
+        $this->assertNotContains('telegram_username', $columns);
+    }
+
+    public function test_audit_logs_for_lifecycle_transitions_never_contain_phone_information(): void
+    {
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550199';
+        $owner->save();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->service()->accept($owner, $contactRequest);
+
+        $log = AdminAuditLog::where('action', 'contact_request.accepted')->firstOrFail();
+
+        $this->assertStringNotContainsString('+16045550199', json_encode($log->after_json));
+    }
+
+    // -------------------------------------------------------------
+    // Telegram isolation
+    // -------------------------------------------------------------
+
+    public function test_no_telegram_job_or_event_is_triggered_by_accept(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->service()->accept($owner, $contactRequest);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+        Http::assertNothingSent();
+    }
+
+    public function test_no_telegram_job_or_event_is_triggered_by_decline(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->service()->decline($owner, $contactRequest);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+        Http::assertNothingSent();
+    }
+
+    public function test_no_telegram_job_or_event_is_triggered_by_cancel(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->service()->cancel($requester, $contactRequest);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+        Http::assertNothingSent();
+    }
+
+    // -------------------------------------------------------------
+    // Audit log content
+    // -------------------------------------------------------------
+
+    public function test_audit_log_is_written_for_each_lifecycle_transition(): void
+    {
+        $owner1 = $this->activeUser();
+        $requester1 = $this->activeUser();
+        $accept = $this->pendingContactRequest($owner1, $requester1);
+        $this->service()->accept($owner1, $accept);
+
+        $owner2 = $this->activeUser();
+        $requester2 = $this->activeUser();
+        $decline = $this->pendingContactRequest($owner2, $requester2);
+        $this->service()->decline($owner2, $decline);
+
+        $owner3 = $this->activeUser();
+        $requester3 = $this->activeUser();
+        $cancel = $this->pendingContactRequest($owner3, $requester3);
+        $this->service()->cancel($requester3, $cancel);
+
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'contact_request.accepted',
+            'subject_id' => $accept->id,
+            'actor_user_id' => $owner1->id,
+        ]);
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'contact_request.declined',
+            'subject_id' => $decline->id,
+            'actor_user_id' => $owner2->id,
+        ]);
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'contact_request.cancelled',
+            'subject_id' => $cancel->id,
+            'actor_user_id' => $requester3->id,
+        ]);
     }
 }
