@@ -14,6 +14,13 @@ return [
     // انتشار خودکار آگهی (Slice 11E-1)
     'publish_item' => "آگهی جدید منتشر شد!\n#:id (:type) :title\n:origin ← :destination",
 
+    // /pendingads، /pendingverifications (Slice 11F-1) — فقط Staff، فقط خواندنی
+    'staff_not_authorized' => 'شما اجازه استفاده از این دستور را ندارید.',
+    'staff_pendingads_empty' => 'در حال حاضر هیچ آگهی‌ای در انتظار بازبینی نیست.',
+    'staff_pendingads_item' => "#:id (:type) :title\n:origin ← :destination\nمالک: :owner",
+    'staff_pendingverifications_empty' => 'در حال حاضر هیچ درخواست احرازهویت مسافری در انتظار بازبینی نیست.',
+    'staff_pendingverifications_item' => "#:id\n:origin ← :destination (:date)\nمالک: :owner",
+
     // /mystatus
     'not_linked' => 'حساب تلگرام شما هنوز متصل نشده است. صفحه تنظیمات حساب خود در وب‌سایت را باز کنید و از لینک ساخته‌شده برای اتصال استفاده کنید.',
     'mystatus_empty' => 'شما هیچ درخواست احرازهویت مسافر ندارید.',

@@ -5,6 +5,7 @@ namespace App\Services\Telegram;
 use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
 use App\Services\Telegram\Commands\MyStatusCommandHandler;
 use App\Services\Telegram\Commands\PostAdvertisementCommandHandler;
+use App\Services\Telegram\Commands\StaffModerationCommandHandler;
 use App\Services\Telegram\Commands\StartCommandHandler;
 use App\Services\Telegram\Commands\TravelerVerificationCommandHandler;
 use Illuminate\Support\Str;
@@ -79,6 +80,15 @@ use Illuminate\Support\Str;
  * cancel() target one specific already-submitted request when the caller
  * has more than one cancelable. Still pure routing — the router does not
  * interpret $argument itself.
+ *
+ * Phase 2 Slice 11F-1 — added `/pendingads` and `/pendingverifications`,
+ * routed to StaffModerationCommandHandler. Both are read-only and, like
+ * `/browse`/`/mystatus`, take no argument — any trailing text is discarded
+ * by not being passed through, exactly as for those two commands.
+ * Staff-only authorization is decided entirely inside the handler (via the
+ * same `viewAnyStatus` Policy ability the website admin panel already
+ * gates on), never here — this router only ever decides which handler
+ * method a command word maps to.
  */
 class TelegramCommandRouter
 {
@@ -88,6 +98,7 @@ class TelegramCommandRouter
         private readonly MyStatusCommandHandler $myStatusHandler,
         private readonly PostAdvertisementCommandHandler $postAdvertisementHandler,
         private readonly TravelerVerificationCommandHandler $verificationHandler,
+        private readonly StaffModerationCommandHandler $staffModerationHandler,
         private readonly AdvertisementDraftStore $advertisementDrafts,
         private readonly TravelerVerificationDraftStore $verificationDrafts,
         private readonly TelegramClient $telegram,
@@ -127,6 +138,8 @@ class TelegramCommandRouter
             '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
             '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId, $argument),
             '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),
+            '/pendingads' => $this->staffModerationHandler->pendingAdvertisements($chatId, $telegramUserId),
+            '/pendingverifications' => $this->staffModerationHandler->pendingTravelerVerifications($chatId, $telegramUserId),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
     }

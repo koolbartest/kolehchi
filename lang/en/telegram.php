@@ -14,6 +14,13 @@ return [
     // Automatic publish broadcast (Slice 11E-1)
     'publish_item' => "New listing published!\n#:id (:type) :title\n:origin → :destination",
 
+    // /pendingads, /pendingverifications (Slice 11F-1) — Staff-only, read-only
+    'staff_not_authorized' => 'You are not authorized to use this command.',
+    'staff_pendingads_empty' => 'No advertisements are pending review right now.',
+    'staff_pendingads_item' => "#:id (:type) :title\n:origin → :destination\nOwner: :owner",
+    'staff_pendingverifications_empty' => 'No traveler verification requests are pending review right now.',
+    'staff_pendingverifications_item' => "#:id\n:origin → :destination (:date)\nOwner: :owner",
+
     // /mystatus
     'not_linked' => 'Your Telegram account is not linked yet. Open your account settings page on the website and use the generated link to connect it.',
     'mystatus_empty' => 'You have no traveler verification requests.',

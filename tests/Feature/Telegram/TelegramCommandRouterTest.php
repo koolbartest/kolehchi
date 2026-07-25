@@ -8,6 +8,7 @@ use App\Services\Telegram\AdvertisementDraftStore;
 use App\Services\Telegram\TelegramCommandRouter;
 use App\Services\Telegram\TelegramLinkService;
 use App\Services\Telegram\TravelerVerificationDraftStore;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -360,5 +361,58 @@ class TelegramCommandRouterTest extends TestCase
 
         $draft = $this->verificationDrafts()->get($telegramUserId);
         $this->assertSame('Vancouver', $draft['data']['origin_city']);
+    }
+
+    // -----------------------------------------------------------------
+    // Slice 11F-1 — Staff moderation queue commands. Handler-level
+    // authorization/content coverage lives in
+    // tests/Feature/Telegram/StaffModerationCommandHandlerTest.php; these
+    // only confirm the router's own wiring: command word -> handler method,
+    // and that trailing argument text (never read by either method) is
+    // safely ignored rather than crashing or being misrouted.
+    // -----------------------------------------------------------------
+
+    public function test_pendingads_dispatches_to_staff_moderation_handler(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/pendingads'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_pendingverifications_dispatches_to_staff_moderation_handler(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/pendingverifications'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_pendingads_trailing_argument_is_ignored_not_misrouted(): void
+    {
+        Http::fake();
+        $this->seed(RoleSeeder::class);
+        $user = $this->linkedUser(100);
+        $user->assignRole('user');
+
+        $this->router()->handle($this->update(1, 100, '/pendingads some garbage argument'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    /**
+     * Regression check: adding /pendingads and /pendingverifications must
+     * not disturb any previously existing command's routing.
+     */
+    public function test_existing_commands_still_dispatch_correctly_after_adding_staff_commands(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/mystatus'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
     }
 }
