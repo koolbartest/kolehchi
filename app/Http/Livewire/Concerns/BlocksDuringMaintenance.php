@@ -2,10 +2,16 @@
 
 namespace App\Http\Livewire\Concerns;
 
-use App\Models\Setting;
-use Illuminate\Support\Facades\Auth;
+use App\Support\MaintenanceMode;
 
 /**
+ * Phase 13B — the actual is-blocked/staff-bypass decision now lives in
+ * App\Support\MaintenanceMode (extracted so an action-level caller that
+ * must not trigger this trait's whole-component bootXxx() side effect —
+ * see App\Http\Livewire\Advertisements\Show::requestContact() — can reuse
+ * the identical check). Behavior for every existing consumer of this
+ * trait is unchanged; this is a pure extraction, not a new rule.
+ *
  * رفع اشکال Revision 4 مورد ۳: نسخه Revision 3 مسیر داخلی مشترک Livewire
  * (`/livewire/update`) را به‌طور کامل و بدون قید‌وشرط از Middleware
  * `CheckMaintenanceMode` مستثنا می‌کرد تا صفحه Login کار کند. اما این
@@ -34,16 +40,6 @@ trait BlocksDuringMaintenance
 {
     public function bootBlocksDuringMaintenance(): void
     {
-        if (! (bool) Setting::value('maintenance_mode', false)) {
-            return;
-        }
-
-        $user = Auth::user();
-
-        if ($user && collect($user->getRoleNames())->intersect(['owner', 'super_admin'])->isNotEmpty()) {
-            return;
-        }
-
-        abort(503, __('common.maintenance_body'));
+        MaintenanceMode::abortIfBlockingCurrentActor();
     }
 }

@@ -69,6 +69,18 @@ use Symfony\Component\HttpFoundation\Response;
  * زمان Maintenance فعال می‌ماند. این یک تصمیم طراحی آگاهانه است (به‌جای
  * تلاش برای اجرای خودکار/Reflection-based که پیچیدگی و شکنندگی بیشتری
  * ایجاد می‌کند) و باید در Code Review هر Component جدید بررسی شود.
+ *
+ * Phase 13B (owner-approved decision) — `advertisements.show` was added to
+ * EXEMPT_ROUTE_NAMES below: the public advertisement detail page must stay
+ * viewable during maintenance mode, so a first-time page load (not just an
+ * already-open page's subsequent action) is never blocked. This is the
+ * first public *content* route ever added to this list — previously only
+ * `login`/`password.confirm*` were exempt. The *write* action on that same
+ * page (App\Http\Livewire\Advertisements\Show::requestContact()) is a
+ * separate concern, deliberately still blocked during maintenance via
+ * App\Support\MaintenanceMode::abortIfBlockingCurrentActor() called
+ * directly inside that method — this middleware's exemption only ever
+ * covers the read-only page load, never any write.
  */
 class CheckMaintenanceMode
 {
@@ -82,6 +94,10 @@ class CheckMaintenanceMode
         'login',
         'password.confirm',
         'password.confirm.store',
+        // Phase 13B (owner-approved) — read-only page load only; see the
+        // class docblock. The write action on this same page is still
+        // blocked, independently, inside Show::requestContact() itself.
+        'advertisements.show',
     ];
 
     public function handle(Request $request, Closure $next): Response

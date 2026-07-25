@@ -109,6 +109,23 @@ class MaintenanceModeTest extends TestCase
         $response->assertStatus(200);
     }
 
+    /**
+     * Phase 13B (owner-approved) — the first public *content* route ever
+     * added to EXEMPT_ROUTE_NAMES. This exemption only ever covers the
+     * read-only page load; the write action on this same page
+     * (Show::requestContact()) is independently still blocked during
+     * maintenance — see tests/Feature/ContactRequest/ContactRequestUiTest.php::test_request_contact_is_blocked_during_maintenance_mode.
+     */
+    public function test_advertisement_show_route_remains_accessible_during_maintenance(): void
+    {
+        Setting::set('maintenance_mode', true);
+        $advertisement = \App\Models\Advertisement::factory()->published()->create();
+
+        $response = $this->get(route('advertisements.show', $advertisement));
+
+        $response->assertStatus(200);
+    }
+
     public function test_api_returns_uniform_503_envelope_during_maintenance(): void
     {
         Setting::set('maintenance_mode', true);
