@@ -2,13 +2,17 @@
 
 namespace Tests\Feature\Telegram;
 
+use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\Advertisement;
+use App\Models\Setting;
 use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\Telegram\Commands\StaffModerationCommandHandler;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -19,6 +23,16 @@ use Tests\TestCase;
  * at link time), (3) show every owner's pending items, not just the
  * caller's own, and (4) never expose contact_phone or any field beyond the
  * minimum needed to identify an item for moderation.
+ *
+ * Phase 2 Slice 11F-2 — `/staffapprovead`/`/staffrejectad` must (1) require
+ * the same live-checked `approve`/`reject` Staff ability
+ * AdvertisementService itself enforces (never a duplicated rule here), (2)
+ * never write a status transition directly (always through
+ * AdvertisementService::approve()/reject()), (3) let approve() alone keep
+ * triggering the Slice 11E-2 Telegram publish flow while reject() never
+ * does, and (4) treat a second call against an already-transitioned
+ * advertisement, or a genuinely concurrent one, safely — no duplicate
+ * transition, no duplicate publish.
  */
 class StaffModerationCommandHandlerTest extends TestCase
 {
@@ -288,5 +302,299 @@ class StaffModerationCommandHandlerTest extends TestCase
         $this->handler()->pendingTravelerVerifications(12345, 777);
 
         Http::assertSent(fn ($request) => ! str_contains($request['text'], 'sealed envelope'));
+    }
+
+    // -----------------------------------------------------------------
+    // /staffapprovead, /staffrejectad
+    // -----------------------------------------------------------------
+
+    private function pendingAdvertisement(?User $owner = null): Advertisement
+    {
+        return Advertisement::factory()->for($owner ?? User::factory()->create())->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+        ]);
+    }
+
+    public function test_authorized_staff_approves_a_valid_advertisement(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_approve_success', ['id' => $ad->id]));
+    }
+
+    public function test_authorized_staff_rejects_with_reason(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->rejectAdvertisement(12345, 777, "{$ad->id} Missing route details");
+
+        $ad->refresh();
+        $this->assertSame(Advertisement::STATUS_REJECTED, $ad->status);
+        $this->assertSame('Missing route details', $ad->rejection_reason);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_reject_success', ['id' => $ad->id]));
+    }
+
+    public function test_authorized_staff_rejects_without_reason(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->rejectAdvertisement(12345, 777, (string) $ad->id);
+
+        $ad->refresh();
+        $this->assertSame(Advertisement::STATUS_REJECTED, $ad->status);
+        $this->assertNull($ad->rejection_reason);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_reject_success', ['id' => $ad->id]));
+    }
+
+    public function test_normal_user_is_denied_for_approve(): void
+    {
+        Http::fake();
+        $this->linkedNormalUser(555);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->approveAdvertisement(12345, 555, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_normal_user_is_denied_for_reject(): void
+    {
+        Http::fake();
+        $this->linkedNormalUser(555);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->rejectAdvertisement(12345, 555, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_unlinked_account_is_denied_for_approve(): void
+    {
+        Http::fake();
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->approveAdvertisement(12345, 999999, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_unlinked_account_is_denied_for_reject(): void
+    {
+        Http::fake();
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->rejectAdvertisement(12345, 999999, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_staff_role_removed_after_linking_is_denied_for_approve(): void
+    {
+        Http::fake();
+        $staff = $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $staff->removeRole('admin');
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_missing_id_shows_invalid_id_message(): void
+    {
+        Http::fake();
+
+        $this->handler()->approveAdvertisement(12345, 777, '');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_invalid_advertisement_id'));
+    }
+
+    public function test_non_numeric_id_shows_invalid_id_message(): void
+    {
+        Http::fake();
+
+        $this->handler()->approveAdvertisement(12345, 777, 'abc');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_invalid_advertisement_id'));
+    }
+
+    public function test_nonexistent_id_shows_not_found_message(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+
+        $this->handler()->approveAdvertisement(12345, 777, '999999');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_found'));
+    }
+
+    public function test_already_approved_advertisement_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = Advertisement::factory()->for(User::factory()->create())->published()->create();
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+    }
+
+    public function test_already_rejected_advertisement_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = Advertisement::factory()->for(User::factory()->create())->rejected()->create();
+
+        $this->handler()->rejectAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+    }
+
+    public function test_deleted_advertisement_shows_not_found_message(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+        $ad->delete();
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_found'));
+    }
+
+    public function test_archived_advertisement_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = Advertisement::factory()->for(User::factory()->create())->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+    }
+
+    public function test_suspended_advertisement_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = Advertisement::factory()->for(User::factory()->create())->create(['status' => Advertisement::STATUS_SUSPENDED]);
+
+        $this->handler()->rejectAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+    }
+
+    public function test_expired_advertisement_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = Advertisement::factory()->for(User::factory()->create())->create(['status' => Advertisement::STATUS_EXPIRED]);
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+    }
+
+    public function test_duplicate_approve_command_is_rejected_as_not_pending_on_the_second_call(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_approve_success', ['id' => $ad->id]));
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_ad_not_pending'));
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $ad->fresh()->status);
+    }
+
+    public function test_concurrent_moderation_of_the_same_advertisement_is_rejected_with_in_progress_message(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $lock = Cache::lock("telegram_staff_ad_moderate:{$ad->id}", 15);
+        $this->assertTrue($lock->get());
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_moderation_in_progress'));
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+
+        $lock->release();
+    }
+
+    public function test_reject_reason_too_long_is_rejected_with_a_validation_message(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $ad = $this->pendingAdvertisement();
+
+        $this->handler()->rejectAdvertisement(12345, 777, $ad->id.' '.str_repeat('a', 501));
+
+        Http::assertSent(fn ($request) => str_contains($request['text'], __('telegram.staff_invalid_reject_reason', ['error' => ''])));
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
+    }
+
+    public function test_traveler_approval_dispatches_the_existing_publish_flow(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        Setting::set('telegram_publish_enabled', true);
+        $ad = Advertisement::factory()->for(User::factory()->create())->traveler()->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+        ]);
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $ad->id
+            && $job->event === 'traveler_approved');
+    }
+
+    public function test_rejection_never_dispatches_publication(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        Setting::set('telegram_publish_enabled', true);
+        $ad = Advertisement::factory()->for(User::factory()->create())->traveler()->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+        ]);
+
+        $this->handler()->rejectAdvertisement(12345, 777, (string) $ad->id.' Not eligible');
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_approve_success_message_does_not_expose_owner_email_or_internal_fields(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $owner = User::factory()->create(['email' => 'owner-secret@example.com']);
+        $ad = $this->pendingAdvertisement($owner);
+
+        $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
+
+        Http::assertSent(fn ($request) => ! str_contains($request['text'], 'owner-secret@example.com'));
     }
 }

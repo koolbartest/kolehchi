@@ -89,6 +89,12 @@ use Illuminate\Support\Str;
  * same `viewAnyStatus` Policy ability the website admin panel already
  * gates on), never here — this router only ever decides which handler
  * method a command word maps to.
+ *
+ * Phase 2 Slice 11F-2 — added `/staffapprovead` and `/staffrejectad`, both
+ * routed with $argument passed through unparsed (same as
+ * `/cancelverification`) — StaffModerationCommandHandler alone decides how
+ * to split "<id> [reason]" apart; this router still only maps a command
+ * word to a handler method.
  */
 class TelegramCommandRouter
 {
@@ -140,6 +146,8 @@ class TelegramCommandRouter
             '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),
             '/pendingads' => $this->staffModerationHandler->pendingAdvertisements($chatId, $telegramUserId),
             '/pendingverifications' => $this->staffModerationHandler->pendingTravelerVerifications($chatId, $telegramUserId),
+            '/staffapprovead' => $this->staffModerationHandler->approveAdvertisement($chatId, $telegramUserId, $argument),
+            '/staffrejectad' => $this->staffModerationHandler->rejectAdvertisement($chatId, $telegramUserId, $argument),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
     }

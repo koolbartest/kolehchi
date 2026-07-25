@@ -7,10 +7,15 @@ use App\Http\Resources\TravelerVerificationResource;
 use App\Models\Advertisement;
 use App\Models\TravelerVerification;
 use App\Services\AdvertisementQueryService;
+use App\Services\AdvertisementService;
 use App\Services\Telegram\TelegramActorResolver;
 use App\Services\Telegram\TelegramClient;
 use App\Services\TravelerVerificationQueryService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 /**
  * Phase 2 Slice 11F-1 — handles `/pendingads` and `/pendingverifications`,
@@ -52,22 +57,71 @@ use Illuminate\Support\Facades\Gate;
  * MyStatusCommandHandler's docblock for the same guarantee) — true
  * regardless of how this class calls it.
  *
- * No approve/reject/status-change of any kind happens in this class — read
- * only, exactly like BrowseAdvertisementsCommandHandler/
- * MyStatusCommandHandler. Any trailing text after the command word (e.g.
- * `/pendingads foo`) is never read by these methods (TelegramCommandRouter
- * does not pass $argument to either), so it is always silently ignored —
- * the same behavior `/browse` and `/mystatus` already have for any trailing
- * text.
+ * `/pendingads`/`/pendingverifications` (Slice 11F-1) remain read only — no
+ * approve/reject/status-change of any kind happens in either method above,
+ * exactly like BrowseAdvertisementsCommandHandler/MyStatusCommandHandler.
+ * Any trailing text after either command word (e.g. `/pendingads foo`) is
+ * never read by these methods (TelegramCommandRouter does not pass
+ * $argument to either), so it is always silently ignored — the same
+ * behavior `/browse` and `/mystatus` already have for any trailing text.
+ *
+ * Phase 2 Slice 11F-2 — added `/staffapprovead <id>` and
+ * `/staffrejectad <id> [reason]`, the first *mutating* Telegram Staff
+ * commands. No status transition, transaction, or audit write happens in
+ * this class: both methods call AdvertisementService::approve()/reject()
+ * directly (the exact same methods App\Http\Livewire\Admin\
+ * AdvertisementModeration and Api\Admin\AdvertisementController already
+ * call), and let it decide and throw everything — legality of the
+ * transition (isPendingReview()), authorization (Gate::authorize('approve'
+ * |'reject', ...) inside the Service, not duplicated here), the audit log
+ * entry, and — for approve() only — the Slice 11E-2 Telegram publish call
+ * (publishTravelerModeratorEvent()). This class only maps
+ * AuthorizationException/RuntimeException to a safe chat message, exactly
+ * like PostAdvertisementCommandHandler::confirm() already does for
+ * AdvertisementService::create(). reject() is never capable of publishing
+ * (transitionAsModerator() only sets status=rejected, never published, and
+ * publishTravelerModeratorEvent() is only ever called from approve()) —
+ * this is a property of AdvertisementService itself, not something this
+ * class enforces or could accidentally break.
+ *
+ * Concurrency: Cache::lock("telegram_staff_ad_moderate:{$id}", ...) is
+ * acquired around the Service call, keyed by advertisement id (not
+ * telegram_user_id — unlike PostAdvertisementCommandHandler::confirm()'s
+ * per-caller lock, the race here is over the *item*, since two different
+ * Staff members could plausibly target the same advertisement at once).
+ * This is a UX improvement only (a clean "already being moderated"
+ * message instead of a raw exception for the losing near-simultaneous
+ * attempt) — the actual correctness guarantee against a duplicate
+ * transition/duplicate publish is AdvertisementService::approve()/
+ * reject()'s own isPendingReview() guard, which already makes a second
+ * call against the same (now non-pending) row fail with RuntimeException
+ * regardless of whether the lock was held. A genuinely duplicate Telegram
+ * update (same update_id redelivered) never reaches this class twice at
+ * all — deduped upstream by TelegramWebhookController's unique constraint.
+ *
+ * Argument parsing (parseIdAndReason()) is intentionally the only new
+ * "logic" in this class, and it is pure syntax, not a business rule: the
+ * leading token up to the first space must be a positive integer (id),
+ * anything after that is the optional free-text reject reason (trimmed,
+ * empty treated as null, shape-validated nullable|string|max:500 — the
+ * same rule Api\Admin\AdvertisementController::reject() already applies;
+ * the website Livewire's *required* reason is a stricter UI-only choice
+ * this class deliberately does not copy). approveAdvertisement() parses
+ * and discards any text after the id (an accidental reason typed after
+ * `/staffapprovead 42` is simply ignored, mirroring `/pendingads`'
+ * trailing-text-ignored precedent) since approve() takes no reason.
  */
 class StaffModerationCommandHandler
 {
     private const RESULTS_LIMIT = 10;
 
+    private const LOCK_TTL_SECONDS = 15;
+
     public function __construct(
         private readonly TelegramActorResolver $actorResolver,
         private readonly AdvertisementQueryService $advertisements,
         private readonly TravelerVerificationQueryService $verifications,
+        private readonly AdvertisementService $advertisementService,
         private readonly TelegramClient $telegram,
     ) {
     }
@@ -163,5 +217,152 @@ class StaffModerationCommandHandler
             'date' => $verification['flight_date'] ?? '-',
             'owner' => $verification['owner']['name'] ?? '-',
         ]);
+    }
+
+    public function approveAdvertisement(int $chatId, int $telegramUserId, string $argument): void
+    {
+        [$id, ] = $this->parseIdAndReason($argument);
+
+        if ($id === null) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_invalid_advertisement_id'));
+
+            return;
+        }
+
+        $lock = Cache::lock("telegram_staff_ad_moderate:{$id}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId, $id) {
+            $this->processApprove($chatId, $telegramUserId, $id);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_moderation_in_progress'));
+        }
+    }
+
+    public function rejectAdvertisement(int $chatId, int $telegramUserId, string $argument): void
+    {
+        [$id, $rawReason] = $this->parseIdAndReason($argument);
+
+        if ($id === null) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_invalid_advertisement_id'));
+
+            return;
+        }
+
+        $reasonError = $this->validateReason($rawReason);
+
+        if ($reasonError !== null) {
+            $this->telegram->sendMessage($chatId, $reasonError);
+
+            return;
+        }
+
+        $lock = Cache::lock("telegram_staff_ad_moderate:{$id}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId, $id, $rawReason) {
+            $this->processReject($chatId, $telegramUserId, $id, $rawReason);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_moderation_in_progress'));
+        }
+    }
+
+    private function processApprove(int $chatId, int $telegramUserId, int $id): void
+    {
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            $this->telegram->sendMessage($chatId, __('telegram.not_linked'));
+
+            return;
+        }
+
+        $advertisement = Advertisement::find($id);
+
+        if (! $advertisement) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_ad_not_found'));
+
+            return;
+        }
+
+        try {
+            $this->advertisementService->approve($actor, $advertisement);
+        } catch (AuthorizationException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_not_authorized'));
+
+            return;
+        } catch (RuntimeException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_ad_not_pending'));
+
+            return;
+        }
+
+        $this->telegram->sendMessage($chatId, __('telegram.staff_approve_success', ['id' => $id]));
+    }
+
+    private function processReject(int $chatId, int $telegramUserId, int $id, ?string $reason): void
+    {
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            $this->telegram->sendMessage($chatId, __('telegram.not_linked'));
+
+            return;
+        }
+
+        $advertisement = Advertisement::find($id);
+
+        if (! $advertisement) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_ad_not_found'));
+
+            return;
+        }
+
+        try {
+            $this->advertisementService->reject($actor, $advertisement, $reason);
+        } catch (AuthorizationException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_not_authorized'));
+
+            return;
+        } catch (RuntimeException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_ad_not_pending'));
+
+            return;
+        }
+
+        $this->telegram->sendMessage($chatId, __('telegram.staff_reject_success', ['id' => $id]));
+    }
+
+    /**
+     * @return array{0: ?int, 1: ?string}
+     */
+    private function parseIdAndReason(string $argument): array
+    {
+        $argument = trim($argument);
+        $spacePos = strpos($argument, ' ');
+        $idPart = $spacePos === false ? $argument : substr($argument, 0, $spacePos);
+        $reasonPart = $spacePos === false ? '' : trim(substr($argument, $spacePos + 1));
+
+        if ($idPart === '' || ! ctype_digit($idPart)) {
+            return [null, null];
+        }
+
+        return [(int) $idPart, $reasonPart === '' ? null : $reasonPart];
+    }
+
+    private function validateReason(?string $reason): ?string
+    {
+        $validator = Validator::make(
+            ['reason' => $reason],
+            ['reason' => ['nullable', 'string', 'max:500']],
+        );
+
+        if ($validator->fails()) {
+            return __('telegram.staff_invalid_reject_reason', ['error' => $validator->errors()->first('reason')]);
+        }
+
+        return null;
     }
 }

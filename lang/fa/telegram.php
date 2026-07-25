@@ -21,6 +21,15 @@ return [
     'staff_pendingverifications_empty' => 'در حال حاضر هیچ درخواست احرازهویت مسافری در انتظار بازبینی نیست.',
     'staff_pendingverifications_item' => "#:id\n:origin ← :destination (:date)\nمالک: :owner",
 
+    // /staffapprovead، /staffrejectad (Slice 11F-2) — فقط Staff
+    'staff_invalid_advertisement_id' => 'لطفاً شناسه معتبر آگهی را وارد کنید، مثلاً /staffapprovead 42.',
+    'staff_ad_not_found' => 'چنین آگهی‌ای پیدا نشد.',
+    'staff_ad_not_pending' => 'این آگهی در حال حاضر در انتظار بازبینی نیست.',
+    'staff_moderation_in_progress' => 'این آگهی هم‌اکنون در حال بازبینی است. لطفاً کمی بعد دوباره تلاش کنید.',
+    'staff_invalid_reject_reason' => 'این دلیل معتبر نیست: :error',
+    'staff_approve_success' => 'آگهی #:id تأیید و منتشر شد.',
+    'staff_reject_success' => 'آگهی #:id رد شد.',
+
     // /mystatus
     'not_linked' => 'حساب تلگرام شما هنوز متصل نشده است. صفحه تنظیمات حساب خود در وب‌سایت را باز کنید و از لینک ساخته‌شده برای اتصال استفاده کنید.',
     'mystatus_empty' => 'شما هیچ درخواست احرازهویت مسافر ندارید.',

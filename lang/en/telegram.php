@@ -21,6 +21,15 @@ return [
     'staff_pendingverifications_empty' => 'No traveler verification requests are pending review right now.',
     'staff_pendingverifications_item' => "#:id\n:origin → :destination (:date)\nOwner: :owner",
 
+    // /staffapprovead, /staffrejectad (Slice 11F-2) — Staff-only
+    'staff_invalid_advertisement_id' => 'Please provide a valid advertisement id, e.g. /staffapprovead 42.',
+    'staff_ad_not_found' => 'No such advertisement was found.',
+    'staff_ad_not_pending' => 'This advertisement is not currently pending review.',
+    'staff_moderation_in_progress' => 'This advertisement is already being moderated. Please try again shortly.',
+    'staff_invalid_reject_reason' => 'That reason is not valid: :error',
+    'staff_approve_success' => 'Advertisement #:id has been approved and published.',
+    'staff_reject_success' => 'Advertisement #:id has been rejected.',
+
     // /mystatus
     'not_linked' => 'Your Telegram account is not linked yet. Open your account settings page on the website and use the generated link to connect it.',
     'mystatus_empty' => 'You have no traveler verification requests.',

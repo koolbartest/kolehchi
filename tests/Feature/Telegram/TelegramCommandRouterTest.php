@@ -415,4 +415,39 @@ class TelegramCommandRouterTest extends TestCase
 
         Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
     }
+
+    // -----------------------------------------------------------------
+    // Slice 11F-2 — Staff advertisement moderation action commands.
+    // Handler-level authorization/transition/publication coverage lives in
+    // tests/Feature/Telegram/StaffModerationCommandHandlerTest.php; these
+    // only confirm the router passes the raw argument ("<id> [reason]")
+    // through unparsed, exactly like /cancelverification already does.
+    // -----------------------------------------------------------------
+
+    public function test_staffapprovead_dispatches_to_staff_moderation_handler_with_the_argument(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/staffapprovead 999'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_staffrejectad_dispatches_to_staff_moderation_handler_with_the_argument(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/staffrejectad 999 Not eligible for this route'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_existing_commands_still_dispatch_correctly_after_adding_staff_moderation_action_commands(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/browse'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.browse_empty'));
+    }
 }
