@@ -160,11 +160,15 @@ class AdvertisementService
             throw new RuntimeException('Only a pending_review advertisement can be approved.');
         }
 
-        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.approved', [
+        $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.approved', [
             'status' => Advertisement::STATUS_PUBLISHED,
             'published_at' => $advertisement->published_at ?? now(),
             'rejection_reason' => null,
         ]);
+
+        $this->publishTravelerModeratorEvent($advertisement, 'traveler_approved');
+
+        return $advertisement;
     }
 
     public function reject(User $actor, Advertisement $advertisement, ?string $reason = null): Advertisement
@@ -216,10 +220,14 @@ class AdvertisementService
             throw new RuntimeException('Only a suspended advertisement can be restored.');
         }
 
-        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.restored', [
+        $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.restored', [
             'status' => Advertisement::STATUS_PUBLISHED,
             'rejection_reason' => null,
         ]);
+
+        $this->publishTravelerModeratorEvent($advertisement, 'traveler_restored');
+
+        return $advertisement;
     }
 
     /**
@@ -272,6 +280,41 @@ class AdvertisementService
 
             return $advertisement;
         });
+    }
+
+    /**
+     * Phase 2 Slice 11E-2 — called only from approve()/restore(), never
+     * from transitionAsModerator() itself (reject/suspend/archive must
+     * stay entirely unaffected). Deliberately called *after*
+     * transitionAsModerator()'s own DB::transaction() has already
+     * returned (i.e. already committed), so this dispatch is inherently
+     * post-commit without needing to touch that shared transaction
+     * boundary; PublishAdvertisementToTelegramJob's ShouldQueueAfterCommit
+     * is a no-op safety net here, not the mechanism doing the work (unlike
+     * in create(), where the dispatch happens *inside* the transaction).
+     *
+     * Scoped to type===traveler + isPublished() only: approve() is only
+     * ever reachable for traveler ads in practice (cargo/companion never
+     * enter pending_review — see create()), and restore() is reachable
+     * for any type (suspend() accepts all three), so this guard is what
+     * keeps a cargo/companion restore from firing a "traveler_restored"
+     * event. The isPublished() check is redundant today (both callers
+     * only reach this line when the resulting status is already
+     * published) but kept as an explicit guard so a future change to
+     * approve()/restore() can never silently start publishing a
+     * non-published outcome.
+     */
+    private function publishTravelerModeratorEvent(Advertisement $advertisement, string $event): void
+    {
+        if ($advertisement->type !== Advertisement::TYPE_TRAVELER) {
+            return;
+        }
+
+        if (! $advertisement->isPublished()) {
+            return;
+        }
+
+        $this->publisher->publishIfEnabled($advertisement, $event);
     }
 
     private function onlyMaterialFields(array $data): array

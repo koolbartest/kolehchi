@@ -585,4 +585,160 @@ class AdvertisementServiceTest extends TestCase
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
+
+    // -----------------------------------------------------------------
+    // Phase 2 Slice 11E-2 — AdvertisementPublisher wiring via approve()/
+    // restore(). Distinct event names (traveler_approved/traveler_restored)
+    // from create()'s "published" event, dispatched only from these two
+    // moderator actions — never from reject/suspend/archive.
+    // -----------------------------------------------------------------
+
+    public function test_approving_a_pending_review_traveler_dispatches_a_publish_job_per_destination(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->approve($admin, $advertisement);
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'group'
+            && $job->event === 'traveler_approved');
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'channel'
+            && $job->event === 'traveler_approved');
+    }
+
+    public function test_approve_dispatches_no_publish_job_when_the_feature_setting_is_at_its_seeded_default(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        Queue::fake();
+        $this->seed(\Database\Seeders\SettingsSeeder::class);
+
+        $this->service()->approve($admin, $advertisement);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_approve_failing_the_pending_review_guard_dispatches_no_publish_job(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        try {
+            $this->service()->approve($admin, $advertisement);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException) {
+            // expected — advertisement is already published, not pending_review
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_duplicate_approve_attempt_dispatches_no_second_publish_job(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->approve($admin, $advertisement);
+
+        Queue::fake();
+
+        try {
+            $this->service()->approve($admin, $advertisement->fresh());
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException) {
+            // expected — the first approve() already moved status to
+            // published, so the second call fails the pending_review guard
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_restoring_a_suspended_traveler_dispatches_a_publish_job_per_destination(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+        $this->service()->approve($admin, $advertisement);
+        $this->service()->suspend($admin, $advertisement);
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->restore($admin, $advertisement);
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'group'
+            && $job->event === 'traveler_restored');
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'channel'
+            && $job->event === 'traveler_restored');
+    }
+
+    public function test_restoring_a_suspended_cargo_advertisement_dispatches_no_publish_job(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $this->service()->suspend($admin, $advertisement);
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->restore($admin, $advertisement);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_restore_failing_the_suspended_guard_dispatches_no_publish_job(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        try {
+            $this->service()->restore($admin, $advertisement);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException) {
+            // expected — advertisement is pending_review, not suspended
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_reject_suspend_and_archive_never_dispatch_a_publish_job(): void
+    {
+        $user = $this->makeUser();
+        $rejectedCandidate = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $suspendCandidate = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $archiveCandidate = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->reject($admin, $rejectedCandidate, 'Not eligible');
+        $this->service()->suspend($admin, $suspendCandidate, 'Reported');
+        $this->service()->archive($admin, $archiveCandidate);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
 }
