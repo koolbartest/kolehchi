@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ContactRequestStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Phase 13A — domain foundation only. No accept/decline/cancel/expire
+ * transition, no contact-detail release, and no Controller/Livewire/API/
+ * Telegram surface exists yet for this model (see
+ * App\Services\ContactRequestService's docblock for the one supported
+ * transition so far — creation).
+ *
+ * Deliberately no inverse `hasMany` relation was added to `Advertisement`
+ * or `User` for this Slice — mirroring the exact existing precedent that
+ * `Advertisement` has no inverse relation to `TravelerVerification` either,
+ * even though `TravelerVerification::advertisement()` exists. Nothing in
+ * this Slice's Service logic needs to traverse from an Advertisement/User
+ * instance to its ContactRequests; every query goes directly through
+ * `ContactRequest::query()`, the same pattern
+ * TravelerVerificationQueryService already uses. Add the inverse
+ * relation(s) only in whichever future slice actually consumes them (the
+ * inbox/list UI, most likely).
+ *
+ * `owner_id` is a stored ownership *snapshot*, not merely a convenience
+ * duplicate of `advertisement.user_id` — see the migration's own docblock
+ * for why, and App\Services\ContactRequestService::request() for the one
+ * place it is ever set.
+ */
+class ContactRequest extends Model
+{
+    /** @use HasFactory<\Database\Factories\ContactRequestFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'advertisement_id',
+        'requester_id',
+        'owner_id',
+        'status',
+        'expires_at',
+        'accepted_at',
+        'declined_at',
+        'cancelled_at',
+        'expired_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ContactRequestStatus::class,
+            'expires_at' => 'datetime',
+            'accepted_at' => 'datetime',
+            'declined_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'expired_at' => 'datetime',
+        ];
+    }
+
+    public function advertisement(): BelongsTo
+    {
+        return $this->belongsTo(Advertisement::class);
+    }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === ContactRequestStatus::Pending;
+    }
+}

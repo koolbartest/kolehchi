@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
+use App\Models\ContactRequest;
 use App\Models\Setting;
 use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Policies\AdvertisementPolicy;
 use App\Policies\AuditLogPolicy;
+use App\Policies\ContactRequestPolicy;
 use App\Policies\SettingPolicy;
 use App\Policies\TravelerVerificationPolicy;
 use App\Policies\UserPolicy;
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AdminAuditLog::class, AuditLogPolicy::class);
         Gate::policy(Advertisement::class, AdvertisementPolicy::class);
         Gate::policy(TravelerVerification::class, TravelerVerificationPolicy::class);
+        Gate::policy(ContactRequest::class, ContactRequestPolicy::class);
 
         // رفع اشکال Revision 3 مورد ۶: طبق ROLE_PERMISSION_MATRIX.md ستون
         // Owner و Super Admin در همه ردیف‌ها «✓» (دسترسی کامل) است. قبلاً

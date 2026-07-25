@@ -38,4 +38,13 @@ return [
     'advertisements' => [
         'default_listing_duration_days' => 30,
     ],
+
+    // Phase 13A: pending Contact Request lifetime (days), used by
+    // App\Services\ContactRequestService::request() to compute expires_at.
+    // Deliberately a plain code constant, not env()-backed (no new .env
+    // variable), matching the exact pattern already established for
+    // advertisements.default_listing_duration_days above.
+    'contact_requests' => [
+        'expiration_days' => 7,
+    ],
 ];
