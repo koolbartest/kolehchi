@@ -4,6 +4,7 @@ namespace Tests\Feature\Advertisement;
 
 use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Jobs\PublishAdvertisementToTelegramJob;
+use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\Setting;
 use App\Models\User;
@@ -738,6 +739,106 @@ class AdvertisementServiceTest extends TestCase
         $this->service()->reject($admin, $rejectedCandidate, 'Not eligible');
         $this->service()->suspend($admin, $suspendCandidate, 'Reported');
         $this->service()->archive($admin, $archiveCandidate);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 12A — AdvertisementService::expireDueForSystemSweep(). Full
+    // sweep-command behavior (chunking, per-record failure isolation,
+    // scheduler registration) lives in tests/Feature/AdvertisementExpiryTest.php;
+    // these cover the Service method itself in isolation.
+    // -----------------------------------------------------------------
+
+    public function test_expire_due_for_system_sweep_transitions_a_due_published_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $result = $this->service()->expireDueForSystemSweep($advertisement);
+
+        $this->assertNotNull($result);
+        $this->assertSame(Advertisement::STATUS_EXPIRED, $result->status);
+        $this->assertSame(Advertisement::STATUS_EXPIRED, $advertisement->fresh()->status);
+    }
+
+    public function test_expire_due_for_system_sweep_returns_null_for_a_published_advertisement_not_yet_due(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $result = $this->service()->expireDueForSystemSweep($advertisement);
+
+        $this->assertNull($result);
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->fresh()->status);
+    }
+
+    public function test_expire_due_for_system_sweep_returns_null_for_a_pending_review_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $result = $this->service()->expireDueForSystemSweep($advertisement);
+
+        $this->assertNull($result);
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $advertisement->fresh()->status);
+    }
+
+    public function test_expire_due_for_system_sweep_writes_an_audit_log_with_a_null_actor(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $this->service()->expireDueForSystemSweep($advertisement);
+
+        $log = AdminAuditLog::where('action', 'advertisement.auto_expired')
+            ->where('subject_id', $advertisement->id)
+            ->firstOrFail();
+
+        $this->assertNull($log->actor_user_id);
+        $this->assertSame(Advertisement::class, $log->subject_type);
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $log->before_json['status']);
+        $this->assertSame(Advertisement::STATUS_EXPIRED, $log->after_json['status']);
+    }
+
+    public function test_expire_due_for_system_sweep_a_second_time_on_the_same_advertisement_is_a_safe_no_op(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $first = $this->service()->expireDueForSystemSweep($advertisement);
+        $second = $this->service()->expireDueForSystemSweep($advertisement);
+
+        $this->assertNotNull($first);
+        $this->assertNull($second);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.auto_expired')->where('subject_id', $advertisement->id)->count(),
+            'A second invocation for the same advertisement must not write a duplicate audit log entry.'
+        );
+    }
+
+    public function test_expire_due_for_system_sweep_never_dispatches_a_publish_job(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->traveler()->published()->create([
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $this->service()->expireDueForSystemSweep($advertisement);
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }

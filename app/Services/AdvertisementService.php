@@ -255,6 +255,62 @@ class AdvertisementService
     }
 
     /**
+     * Phase 12A — the only path an unattended scheduled sweep (see
+     * App\Console\Commands\ExpireAdvertisementsCommand) is ever allowed to
+     * transition a published Advertisement to expired through. Deliberately
+     * separate from transitionAsModerator(): that helper assumes a real
+     * human $actor and stamps approved_by/approved_at, which would
+     * misrepresent an unattended sweep as a moderator decision — this
+     * method takes no $actor at all, on purpose, rather than inventing a
+     * synthetic Staff/Admin one. There is no Gate::authorize() call here
+     * for the same reason: authorization exists to decide whether a human
+     * is allowed to make a choice, and no human is making one.
+     *
+     * Legality and concurrency are both enforced by re-reading the row
+     * fresh under `lockForUpdate()` inside the transaction and re-checking
+     * Advertisement::isDueForExpiration() (which itself requires
+     * isPublished() — the only legal source status) against that locked
+     * copy, never against the $advertisement instance the caller passed
+     * in. This mirrors App\Services\Telegram\TelegramLinkService::
+     * consumeLinkToken()'s exact lock-then-recheck pattern. If two sweep
+     * invocations (an overlapping scheduled run, or a manual run racing
+     * the scheduled one) reach the same row at nearly the same instant,
+     * only the first to acquire the lock transitions it and writes the
+     * audit log; the second, once it acquires the lock in turn, reads a
+     * row that is already `expired` (no longer published), fails
+     * isDueForExpiration() again, and returns null — no duplicate
+     * transition, no duplicate audit entry. The same mechanism makes a
+     * second sequential call (or a second full run of the sweep command)
+     * against an already-expired row equally safe.
+     *
+     * Returns null rather than throwing when the row is no longer
+     * eligible by the time the lock is acquired (including when it no
+     * longer exists at all, e.g. soft-deleted between the caller's query
+     * and this call) — for a sweep this is an expected "already handled,
+     * nothing to do" outcome, not an error the caller needs to branch on.
+     */
+    public function expireDueForSystemSweep(Advertisement $advertisement): ?Advertisement
+    {
+        return DB::transaction(function () use ($advertisement) {
+            $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isDueForExpiration()) {
+                return null;
+            }
+
+            $before = $locked->only(['status']);
+
+            $locked->forceFill(['status' => Advertisement::STATUS_EXPIRED])->save();
+
+            $after = $locked->only(['status']);
+
+            $this->auditLog->log(null, 'advertisement.auto_expired', Advertisement::class, $locked->id, $before, $after);
+
+            return $locked;
+        });
+    }
+
+    /**
      * هسته مشترک همه اقدامات مدیریتی: forceFill + Audit در یک Transaction.
      * approved_by/approved_at طبق تصمیم صریح («با استفاده از Schema
      * موجود تا حد امکان») برای «آخرین اقدام مدیریتی» بازاستفاده می‌شوند

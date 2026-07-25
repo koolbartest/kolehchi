@@ -27,3 +27,21 @@ Schedule::command('koolbar:expire-suspensions')->hourly();
 | Requires the server cron to execute `php artisan schedule:run`.
 */
 Schedule::command('koolbar:expire-traveler-verifications')->daily();
+
+/*
+|--------------------------------------------------------------------------
+| Advertisement expiration sweep
+|--------------------------------------------------------------------------
+| Runs daily to expire published Advertisement records whose expires_at
+| has passed. See App\Console\Commands\ExpireAdvertisementsCommand and
+| App\Services\AdvertisementService::expireDueForSystemSweep(). Note: no
+| current create/approve/restore path ever sets expires_at (Phase 12A
+| deliberately does not add one — a separate Phase 12B decision), so this
+| sweep is dormant until something else starts populating that column.
+| withoutOverlapping() prevents a slow run from overlapping the next
+| scheduled tick; App\Services\AdvertisementService::
+| expireDueForSystemSweep()'s own row-level lockForUpdate() is the
+| correctness guarantee for a manual run racing the scheduled one.
+| Requires the server cron to execute `php artisan schedule:run`.
+*/
+Schedule::command('koolbar:expire-advertisements')->daily()->withoutOverlapping();
