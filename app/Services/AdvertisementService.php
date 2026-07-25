@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Advertisement;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -308,6 +310,88 @@ class AdvertisementService
 
             return $locked;
         });
+    }
+
+    /**
+     * Phase 12B-1 — pure calculation only. Given an Advertisement's type
+     * and travel_date, returns the expires_at value a later, separately
+     * approved Slice (12B-2) will actually persist at create()/approve()/
+     * restore()/update() time. This method does not save anything, does
+     * not mutate $advertisement, does not touch status, does not
+     * publish/dispatch/notify anything, and — as of this Slice — is not
+     * called from any create/update/approve/restore/Telegram/Controller/
+     * Livewire/Command code path. It exists in isolation so its rules can
+     * be reviewed and tested before any real Advertisement is affected by
+     * them.
+     *
+     * No actor/authorization parameter exists here, on purpose: this is a
+     * system calculation, not a decision a human is authorized to make —
+     * the same reasoning already documented on expireDueForSystemSweep()
+     * above applies here too. Whether a caller is authorized to
+     * create/update/approve/restore an Advertisement at all is entirely
+     * the calling boundary's responsibility (Gate::authorize() inside
+     * those methods), never this one's — this method has no opinion on
+     * who is allowed to trigger it, only on what date results from a given
+     * type + travel_date + reference point.
+     *
+     * Rules (deliberately asymmetric between traveler and cargo/companion —
+     * a traveler advertisement with no travel_date has nothing at all to
+     * derive an expiration from and returns null; cargo/companion fall
+     * back to a fixed configured duration instead):
+     * - traveler: requires travel_date. Null/missing → null (no fallback).
+     *   Present → end of the calendar day immediately after travel_date,
+     *   mirroring TravelerVerification::isDueForExpiration()'s identical
+     *   "active through the day after, due starting the day after that"
+     *   grace-day boundary for the same underlying concept.
+     * - cargo / companion: travel_date, when present, uses the exact same
+     *   grace-day rule as traveler (it is the same column with the same
+     *   "date of the underlying trip/delivery" meaning for every type —
+     *   see the Phase 12B analysis for why no type-specific date field
+     *   exists to justify treating these two differently from traveler
+     *   here). When travel_date is absent, falls back to
+     *   $referenceDate (or now(), if omitted) plus
+     *   config('koolbar.advertisements.default_listing_duration_days').
+     * - any other/unsupported type: null — never silently applies an
+     *   unrelated rule.
+     *
+     * $referenceDate is the fallback branch's starting point, explicit
+     * rather than always reading now() directly, so this method is
+     * deterministic and directly testable without depending on wall-clock
+     * time; a real Slice 12B-2 call site would pass its own natural
+     * "moment of publish" (e.g. $advertisement->published_at ?? now()).
+     *
+     * Every date is converted via CarbonImmutable::instance() before any
+     * arithmetic — never mutated in place — because Eloquent's `date` cast
+     * hands back a mutable Illuminate\Support\Carbon instance, and an
+     * in-place ->addDay() on it would silently corrupt the model's own
+     * travel_date attribute for the rest of the request.
+     */
+    public function calculateExpiresAt(Advertisement $advertisement, ?CarbonInterface $referenceDate = null): ?CarbonImmutable
+    {
+        return match ($advertisement->type) {
+            Advertisement::TYPE_TRAVELER => $this->expirationFromTravelDate($advertisement->travel_date),
+            Advertisement::TYPE_CARGO, Advertisement::TYPE_COMPANION => $this->expirationFromTravelDate($advertisement->travel_date)
+                ?? $this->fallbackListingExpiration($referenceDate),
+            default => null,
+        };
+    }
+
+    private function expirationFromTravelDate(?CarbonInterface $travelDate): ?CarbonImmutable
+    {
+        if ($travelDate === null) {
+            return null;
+        }
+
+        return CarbonImmutable::instance($travelDate)->addDay()->endOfDay();
+    }
+
+    private function fallbackListingExpiration(?CarbonInterface $referenceDate): CarbonImmutable
+    {
+        $start = $referenceDate !== null ? CarbonImmutable::instance($referenceDate) : CarbonImmutable::now();
+
+        $days = (int) config('koolbar.advertisements.default_listing_duration_days', 30);
+
+        return $start->addDays($days);
     }
 
     /**

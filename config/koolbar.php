@@ -23,4 +23,19 @@ return [
         'chat_id_group' => env('TELEGRAM_CHAT_ID_GROUP'),
         'chat_id_channel' => env('TELEGRAM_CHAT_ID_CHANNEL'),
     ],
+
+    // Phase 12B-1: fallback listing duration (days) used by
+    // AdvertisementService::calculateExpiresAt() for cargo/companion
+    // advertisements with no travel_date to derive an expiration from.
+    // Deliberately a plain code constant, not env()-backed (no new .env
+    // variable) and not yet the DB-backed Setting `listing_default_expiry_days`
+    // (already seeded for a later phase — see database/seeders/SettingsSeeder.php
+    // and app/Support/SettingsRegistry.php) — this Slice is calculation-only
+    // and not wired to any call site yet, so it does not need to be
+    // admin-editable. Whether Slice 12B-2 should switch this to the existing
+    // Setting instead of this config key is an open question for that Slice,
+    // not decided here.
+    'advertisements' => [
+        'default_listing_duration_days' => 30,
+    ],
 ];

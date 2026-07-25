@@ -9,9 +9,12 @@ use App\Models\Advertisement;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AdvertisementService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
@@ -841,5 +844,174 @@ class AdvertisementServiceTest extends TestCase
         $this->service()->expireDueForSystemSweep($advertisement);
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 12B-1 — AdvertisementService::calculateExpiresAt(). Pure
+    // calculation only: not called from create()/update()/approve()/
+    // restore() or anywhere else yet (that wiring is a separate, later
+    // Slice). These tests call the method directly and never assert on
+    // any create()/update()/approve() side effect.
+    // -----------------------------------------------------------------
+
+    public function test_traveler_expiration_is_the_end_of_the_day_after_travel_date(): void
+    {
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => '2026-08-10',
+        ]);
+
+        $result = $this->service()->calculateExpiresAt($advertisement);
+
+        $this->assertNotNull($result);
+        $this->assertTrue($result->isSameDay(CarbonImmutable::parse('2026-08-11')));
+        $this->assertSame('23:59:59', $result->format('H:i:s'));
+    }
+
+    public function test_traveler_calculation_respects_the_project_timezone(): void
+    {
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => '2026-08-10',
+        ]);
+
+        $result = $this->service()->calculateExpiresAt($advertisement);
+
+        $this->assertSame(config('app.timezone'), $result->getTimezone()->getName());
+    }
+
+    public function test_traveler_with_null_travel_date_returns_null(): void
+    {
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => null,
+        ]);
+
+        $this->assertNull($this->service()->calculateExpiresAt($advertisement));
+    }
+
+    public function test_cargo_fallback_uses_the_configured_duration(): void
+    {
+        Config::set('koolbar.advertisements.default_listing_duration_days', 30);
+        $reference = CarbonImmutable::parse('2026-01-01 00:00:00');
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => null,
+        ]);
+
+        $result = $this->service()->calculateExpiresAt($advertisement, $reference);
+
+        $this->assertNotNull($result);
+        $this->assertTrue($result->equalTo($reference->addDays(30)));
+    }
+
+    public function test_companion_fallback_uses_the_configured_duration(): void
+    {
+        Config::set('koolbar.advertisements.default_listing_duration_days', 30);
+        $reference = CarbonImmutable::parse('2026-01-01 00:00:00');
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_COMPANION,
+            'travel_date' => null,
+        ]);
+
+        $result = $this->service()->calculateExpiresAt($advertisement, $reference);
+
+        $this->assertNotNull($result);
+        $this->assertTrue($result->equalTo($reference->addDays(30)));
+    }
+
+    public function test_cargo_and_companion_use_the_travel_date_rule_when_present_instead_of_the_fallback(): void
+    {
+        $cargo = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => '2026-08-10',
+        ]);
+        $companion = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_COMPANION,
+            'travel_date' => '2026-08-10',
+        ]);
+
+        $cargoResult = $this->service()->calculateExpiresAt($cargo);
+        $companionResult = $this->service()->calculateExpiresAt($companion);
+
+        $this->assertTrue($cargoResult->isSameDay(CarbonImmutable::parse('2026-08-11')));
+        $this->assertTrue($companionResult->isSameDay(CarbonImmutable::parse('2026-08-11')));
+    }
+
+    public function test_changing_the_configured_duration_changes_the_calculated_result(): void
+    {
+        $reference = CarbonImmutable::parse('2026-01-01 00:00:00');
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => null,
+        ]);
+
+        Config::set('koolbar.advertisements.default_listing_duration_days', 10);
+        $shortResult = $this->service()->calculateExpiresAt($advertisement, $reference);
+
+        Config::set('koolbar.advertisements.default_listing_duration_days', 45);
+        $longResult = $this->service()->calculateExpiresAt($advertisement, $reference);
+
+        $this->assertTrue($shortResult->equalTo($reference->addDays(10)));
+        $this->assertTrue($longResult->equalTo($reference->addDays(45)));
+        $this->assertFalse($shortResult->equalTo($longResult));
+    }
+
+    public function test_unsupported_type_returns_null_safely(): void
+    {
+        $advertisement = Advertisement::factory()->make([
+            'type' => 'not-a-real-type',
+            'travel_date' => '2026-08-10',
+        ]);
+
+        $this->assertNull($this->service()->calculateExpiresAt($advertisement));
+    }
+
+    public function test_calculate_expires_at_does_not_persist_or_mutate_the_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => '2026-08-10',
+            'expires_at' => null,
+        ]);
+        $originalUpdatedAt = $advertisement->updated_at;
+
+        $this->service()->calculateExpiresAt($advertisement);
+
+        $this->assertNull($advertisement->expires_at);
+        $fresh = $advertisement->fresh();
+        $this->assertNull($fresh->expires_at);
+        $this->assertTrue($originalUpdatedAt->equalTo($fresh->updated_at));
+    }
+
+    public function test_calculate_expires_at_does_not_mutate_the_travel_date_input(): void
+    {
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => '2026-08-10',
+        ]);
+        $originalTravelDate = $advertisement->travel_date->copy();
+
+        $this->service()->calculateExpiresAt($advertisement);
+
+        $this->assertTrue($originalTravelDate->equalTo($advertisement->travel_date));
+        $this->assertSame('2026-08-10', $advertisement->travel_date->toDateString());
+    }
+
+    public function test_calculate_expires_at_never_triggers_a_telegram_job_or_request(): void
+    {
+        Queue::fake();
+        Http::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $advertisement = Advertisement::factory()->make([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => '2026-08-10',
+        ]);
+
+        $this->service()->calculateExpiresAt($advertisement);
+
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
     }
 }
