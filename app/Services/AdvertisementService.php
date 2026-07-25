@@ -98,6 +98,16 @@ class AdvertisementService
                 'user_id' => $actor->id,
                 'status' => $status,
                 'published_at' => $status === Advertisement::STATUS_PUBLISHED ? now() : null,
+                // Phase 12B-2: computed unconditionally (not gated on
+                // $status===published) — calculateExpiresAt() is a pure
+                // function of type+travel_date, both already set on
+                // $advertisement above via the MATERIAL_FIELDS mass
+                // assignment, so a still-pending_review traveler ad gets
+                // its correct value pre-computed too; it simply has no
+                // effect until approve() (which recomputes anyway) makes
+                // the row published, since Advertisement::scopeDueForExpiration()
+                // never matches a non-published row regardless of expires_at.
+                'expires_at' => $this->calculateExpiresAt($advertisement, now()),
             ]);
 
             $advertisement->save();
@@ -138,11 +148,57 @@ class AdvertisementService
         $changes = $this->onlyMaterialFields($data);
 
         return DB::transaction(function () use ($actor, $advertisement, $changes) {
-            $trackedKeys = array_merge(array_keys($changes), ['status']);
+            $trackedKeys = array_merge(array_keys($changes), ['status', 'expires_at']);
             $before = $advertisement->only($trackedKeys);
+
+            // Captured *before* fill()/save(): Eloquent's save() calls
+            // syncOriginal() internally, so getOriginal('status') read
+            // after save() would already reflect the *new* status (e.g.
+            // pending_review, for a traveler ad Advertisement::booted()
+            // just reverted) — not the status this edit actually started
+            // from. wasPublished must be captured here, before any
+            // mutation, to mean what it says.
+            $wasPublished = $advertisement->isPublished();
 
             $advertisement->fill($changes);
             $advertisement->save();
+
+            // Phase 12B-2: recompute only when the ad *was* published
+            // immediately before this edit AND travel_date is what
+            // actually changed. Checking the pre-edit status (not the
+            // post-save one) is what makes every required case fall out
+            // correctly with no per-type branching here:
+            // - published cargo/companion, travel_date changed → was
+            //   published → recompute (and stays published after, since
+            //   cargo/companion never revert).
+            // - published cargo/companion, unrelated field changed →
+            //   wasChanged('travel_date') is false → skip (never silently
+            //   extends expiration for an unrelated edit).
+            // - published traveler, travel_date changed → was published →
+            //   recompute, even though Advertisement::booted() has, in the
+            //   same save() above, already reverted status to
+            //   pending_review as a side effect — expires_at must still
+            //   reflect the *new* travel_date so it is already correct
+            //   whenever this ad is re-approved (approve() also
+            //   recomputes independently, so this is not the only safety
+            //   net, but the value should never be left stale/wrong in
+            //   the meantime either).
+            // - any advertisement that was already non-published *before*
+            //   this edit → skip unconditionally, regardless of what
+            //   changed (preserves expires_at exactly as the Phase 12B
+            //   analysis specified: untouched while not published).
+            // - the submitted travel_date equals the current value →
+            //   wasChanged('travel_date') is false regardless of the
+            //   above (Eloquent's own dirty-tracking is value-equality
+            //   based) — never extends/alters expiration for a no-op
+            //   resubmission.
+            if ($wasPublished && $advertisement->wasChanged('travel_date')) {
+                $recalculated = $this->calculateExpiresAt($advertisement, $advertisement->published_at ?? now());
+
+                if (! $this->isSameInstant($advertisement->expires_at, $recalculated)) {
+                    $advertisement->forceFill(['expires_at' => $recalculated])->save();
+                }
+            }
 
             $after = $advertisement->only($trackedKeys);
 
@@ -162,10 +218,24 @@ class AdvertisementService
             throw new RuntimeException('Only a pending_review advertisement can be approved.');
         }
 
+        // Phase 12B-2: recomputed fresh, not merely carried over from
+        // create()'s original pre-computation — travel_date may have
+        // changed via update() while this ad sat pending_review since
+        // then, and the previously-stored value (set back when the row
+        // wasn't published yet) must never be trusted as still correct.
+        // Same $publishedAt instant is reused for both fields, exactly
+        // like published_at already was, so the calculation's fallback
+        // branch (for cargo/companion reaching this — see the docblock on
+        // calculateExpiresAt() for why that can only happen via a future
+        // status transition, not via create()) starts from the same
+        // "moment of publish" the published_at column itself records.
+        $publishedAt = $advertisement->published_at ?? now();
+
         $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.approved', [
             'status' => Advertisement::STATUS_PUBLISHED,
-            'published_at' => $advertisement->published_at ?? now(),
+            'published_at' => $publishedAt,
             'rejection_reason' => null,
+            'expires_at' => $this->calculateExpiresAt($advertisement, $publishedAt),
         ]);
 
         $this->publishTravelerModeratorEvent($advertisement, 'traveler_approved');
@@ -222,9 +292,17 @@ class AdvertisementService
             throw new RuntimeException('Only a suspended advertisement can be restored.');
         }
 
+        // Phase 12B-2: recomputed fresh from now() — an ad could have sat
+        // suspended long enough that its previously-stored expires_at (from
+        // whenever it was originally published/approved) is stale or
+        // already in the past; restore() deliberately does not touch
+        // published_at (kept exactly as before, unlike approve()), so now()
+        // — the actual moment of restoration — is the correct fallback
+        // starting point here, not the original published_at.
         $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.restored', [
             'status' => Advertisement::STATUS_PUBLISHED,
             'rejection_reason' => null,
+            'expires_at' => $this->calculateExpiresAt($advertisement, now()),
         ]);
 
         $this->publishTravelerModeratorEvent($advertisement, 'traveler_restored');
@@ -392,6 +470,20 @@ class AdvertisementService
         $days = (int) config('koolbar.advertisements.default_listing_duration_days', 30);
 
         return $start->addDays($days);
+    }
+
+    /**
+     * Phase 12B-2 — used only by update()'s conditional recompute, to
+     * avoid a second write when the recalculated value is identical to
+     * what is already stored (both null counts as identical too).
+     */
+    private function isSameInstant(?CarbonInterface $a, ?CarbonInterface $b): bool
+    {
+        if ($a === null || $b === null) {
+            return $a === null && $b === null;
+        }
+
+        return $a->equalTo($b);
     }
 
     /**

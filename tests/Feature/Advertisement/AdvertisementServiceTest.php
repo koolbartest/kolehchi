@@ -1014,4 +1014,197 @@ class AdvertisementServiceTest extends TestCase
         Queue::assertNothingPushed();
         Http::assertNothingSent();
     }
+
+    // -----------------------------------------------------------------
+    // Phase 12B-2 — calculateExpiresAt() wired into create()/approve()/
+    // restore()/update(). Pure-calculation coverage for the method itself
+    // lives in the section above; these verify each lifecycle call site
+    // actually persists the right value at the right moment (and only
+    // then).
+    // -----------------------------------------------------------------
+
+    public function test_create_traveler_sets_expires_at_from_the_travel_date_rule(): void
+    {
+        $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => '2026-08-10']);
+
+        $advertisement = $this->service()->create($this->makeUser(), $data);
+
+        $this->assertNotNull($advertisement->expires_at);
+        $this->assertTrue($advertisement->expires_at->isSameDay(CarbonImmutable::parse('2026-08-11')));
+        $this->assertSame('23:59:59', $advertisement->expires_at->format('H:i:s'));
+    }
+
+    public function test_create_traveler_with_null_travel_date_leaves_expires_at_null(): void
+    {
+        $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => null]);
+
+        $advertisement = $this->service()->create($this->makeUser(), $data);
+
+        $this->assertNull($advertisement->expires_at);
+    }
+
+    public function test_create_cargo_uses_the_configured_fallback_when_no_travel_date(): void
+    {
+        Config::set('koolbar.advertisements.default_listing_duration_days', 30);
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => null]);
+
+        $advertisement = $this->service()->create($this->makeUser(), $data);
+
+        $this->assertNotNull($advertisement->expires_at);
+        $this->assertTrue($advertisement->expires_at->isSameDay(CarbonImmutable::now()->addDays(30)));
+    }
+
+    public function test_create_companion_uses_the_configured_fallback_when_no_travel_date(): void
+    {
+        Config::set('koolbar.advertisements.default_listing_duration_days', 30);
+        $data = array_merge($this->baseData(Advertisement::TYPE_COMPANION), ['travel_date' => null]);
+
+        $advertisement = $this->service()->create($this->makeUser(), $data);
+
+        $this->assertNotNull($advertisement->expires_at);
+        $this->assertTrue($advertisement->expires_at->isSameDay(CarbonImmutable::now()->addDays(30)));
+    }
+
+    public function test_create_cargo_uses_the_travel_date_rule_when_present(): void
+    {
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => '2026-08-10']);
+
+        $advertisement = $this->service()->create($this->makeUser(), $data);
+
+        $this->assertNotNull($advertisement->expires_at);
+        $this->assertTrue($advertisement->expires_at->isSameDay(CarbonImmutable::parse('2026-08-11')));
+    }
+
+    public function test_approve_recalculates_expires_at_from_the_current_travel_date(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        $originalExpiresAt = $advertisement->expires_at;
+
+        // Simulate the travel_date having changed since creation (e.g. a
+        // prior update() call) without going through update() itself, so
+        // this test isolates approve()'s own recompute rather than
+        // relying on update()'s.
+        $advertisement->forceFill(['travel_date' => '2026-09-20'])->save();
+
+        $approved = $this->service()->approve($this->makeAdmin(), $advertisement);
+
+        $this->assertNotNull($approved->expires_at);
+        $this->assertFalse($approved->expires_at->equalTo($originalExpiresAt));
+        $this->assertTrue($approved->expires_at->isSameDay(CarbonImmutable::parse('2026-09-21')));
+    }
+
+    public function test_restore_recalculates_expires_at_fresh(): void
+    {
+        $user = $this->makeUser();
+        $admin = $this->makeAdmin();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => null]);
+        $advertisement = $this->service()->create($user, $data);
+        $this->service()->suspend($admin, $advertisement);
+
+        // Force a stale/incorrect value directly, simulating a long
+        // suspension window during which the originally-computed
+        // expires_at became meaningless.
+        $advertisement->forceFill(['expires_at' => now()->subYear()])->save();
+
+        $restored = $this->service()->restore($admin, $advertisement);
+
+        $this->assertNotNull($restored->expires_at);
+        $this->assertTrue($restored->expires_at->isFuture());
+        $this->assertTrue($restored->expires_at->isSameDay(CarbonImmutable::now()->addDays(30)));
+    }
+
+    public function test_update_published_traveler_travel_date_change_recalculates_expires_at_despite_reverting_to_pending_review(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        $this->service()->approve($this->makeAdmin(), $advertisement);
+
+        $updated = $this->service()->update($user, $advertisement, ['travel_date' => '2026-09-20']);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $updated->status);
+        $this->assertNotNull($updated->expires_at);
+        $this->assertTrue($updated->expires_at->isSameDay(CarbonImmutable::parse('2026-09-21')));
+    }
+
+    public function test_update_published_cargo_travel_date_change_recalculates_expires_at(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+
+        $updated = $this->service()->update($user, $advertisement, ['travel_date' => '2026-09-20']);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $updated->status);
+        $this->assertNotNull($updated->expires_at);
+        $this->assertTrue($updated->expires_at->isSameDay(CarbonImmutable::parse('2026-09-21')));
+    }
+
+    public function test_unrelated_update_does_not_change_expires_at(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        $originalExpiresAt = $advertisement->expires_at;
+
+        $updated = $this->service()->update($user, $advertisement, ['title' => 'Updated title only']);
+
+        $this->assertTrue($updated->expires_at->equalTo($originalExpiresAt));
+    }
+
+    public function test_submitting_the_same_travel_date_does_not_alter_expires_at(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        $originalExpiresAt = $advertisement->expires_at;
+
+        $updated = $this->service()->update($user, $advertisement, ['travel_date' => '2026-08-10']);
+
+        $this->assertTrue($updated->expires_at->equalTo($originalExpiresAt));
+    }
+
+    public function test_update_on_a_non_published_advertisement_does_not_touch_expires_at(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $advertisement->status);
+        $originalExpiresAt = $advertisement->expires_at;
+
+        $updated = $this->service()->update($user, $advertisement, ['travel_date' => '2026-09-20']);
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $updated->status);
+        $this->assertTrue(
+            ($originalExpiresAt === null && $updated->expires_at === null)
+            || $originalExpiresAt->equalTo($updated->expires_at)
+        );
+    }
+
+    public function test_past_calculated_expiration_does_not_change_status_to_expired(): void
+    {
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => now()->subDays(30)->toDateString()]);
+
+        $advertisement = $this->service()->create($user, $data);
+
+        $this->assertTrue($advertisement->expires_at->isPast());
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
+    }
+
+    public function test_expires_at_change_alone_does_not_dispatch_a_telegram_publish_job(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $user = $this->makeUser();
+        $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => '2026-08-10']);
+        $advertisement = $this->service()->create($user, $data);
+        Queue::fake(); // reset: only interested in what update() does, not create()'s own publish
+
+        $this->service()->update($user, $advertisement, ['travel_date' => '2026-09-20']);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
 }
