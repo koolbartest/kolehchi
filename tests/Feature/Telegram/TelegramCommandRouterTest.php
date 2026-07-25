@@ -450,4 +450,39 @@ class TelegramCommandRouterTest extends TestCase
 
         Http::assertSent(fn ($request) => $request['text'] === __('telegram.browse_empty'));
     }
+
+    // -----------------------------------------------------------------
+    // Slice 11F-3 — Staff traveler verification moderation action
+    // commands. Handler-level coverage lives in
+    // tests/Feature/Telegram/StaffModerationCommandHandlerTest.php; these
+    // only confirm the router passes the raw argument through unparsed.
+    // -----------------------------------------------------------------
+
+    public function test_staffapproveverification_dispatches_to_staff_moderation_handler_with_the_argument(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/staffapproveverification 999'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_staffrejectverification_dispatches_to_staff_moderation_handler_with_the_argument(): void
+    {
+        Http::fake();
+
+        $this->router()->handle($this->update(1, 100, '/staffrejectverification 999 Documents unclear'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_existing_commands_still_dispatch_correctly_after_adding_verification_moderation_action_commands(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/mystatus'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
+    }
 }

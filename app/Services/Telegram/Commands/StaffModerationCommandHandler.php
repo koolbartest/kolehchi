@@ -11,6 +11,7 @@ use App\Services\AdvertisementService;
 use App\Services\Telegram\TelegramActorResolver;
 use App\Services\Telegram\TelegramClient;
 use App\Services\TravelerVerificationQueryService;
+use App\Services\TravelerVerificationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -110,6 +111,26 @@ use RuntimeException;
  * and discards any text after the id (an accidental reason typed after
  * `/staffapprovead 42` is simply ignored, mirroring `/pendingads`'
  * trailing-text-ignored precedent) since approve() takes no reason.
+ *
+ * Phase 2 Slice 11F-3 — added `/staffapproveverification <id>` and
+ * `/staffrejectverification <id> [reason]`, the Registered Traveler
+ * counterpart of Slice 11F-2, following the exact same shape: both methods
+ * call TravelerVerificationService::approve()/reject() directly (the same
+ * methods the website admin panel and Api\Admin\TravelerVerificationController
+ * already call) and let it alone decide legality (isPending()),
+ * authorization (Gate::authorize() inside the Service — including the
+ * TravelerVerificationPolicy::canModerate() asymmetry where a plain `admin`
+ * role is not, by itself, sufficient, unlike AdvertisementPolicy), and the
+ * audit log entry (reviewed_by/reviewed_at). No Telegram publish concept
+ * exists for TravelerVerification at all (unlike Advertisement's Slice
+ * 11E-2) — TravelerVerificationService has no publisher dependency, so
+ * nothing needs to be guarded against being triggered here. The same
+ * parseIdAndReason()/validateReason() helpers below are reused verbatim
+ * (pure syntax, not domain-specific), and the same per-item
+ * Cache::lock()-around-the-Service-call concurrency pattern is repeated
+ * with its own key prefix (`telegram_staff_verification_moderate:`) so an
+ * advertisement moderation lock and a verification moderation lock for the
+ * same numeric id can never collide.
  */
 class StaffModerationCommandHandler
 {
@@ -122,6 +143,7 @@ class StaffModerationCommandHandler
         private readonly AdvertisementQueryService $advertisements,
         private readonly TravelerVerificationQueryService $verifications,
         private readonly AdvertisementService $advertisementService,
+        private readonly TravelerVerificationService $travelerVerificationService,
         private readonly TelegramClient $telegram,
     ) {
     }
@@ -364,5 +386,121 @@ class StaffModerationCommandHandler
         }
 
         return null;
+    }
+
+    public function approveVerification(int $chatId, int $telegramUserId, string $argument): void
+    {
+        [$id, ] = $this->parseIdAndReason($argument);
+
+        if ($id === null) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_invalid_verification_id'));
+
+            return;
+        }
+
+        $lock = Cache::lock("telegram_staff_verification_moderate:{$id}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId, $id) {
+            $this->processApproveVerification($chatId, $telegramUserId, $id);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_moderation_in_progress'));
+        }
+    }
+
+    public function rejectVerification(int $chatId, int $telegramUserId, string $argument): void
+    {
+        [$id, $rawReason] = $this->parseIdAndReason($argument);
+
+        if ($id === null) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_invalid_verification_id'));
+
+            return;
+        }
+
+        $reasonError = $this->validateReason($rawReason);
+
+        if ($reasonError !== null) {
+            $this->telegram->sendMessage($chatId, $reasonError);
+
+            return;
+        }
+
+        $lock = Cache::lock("telegram_staff_verification_moderate:{$id}", self::LOCK_TTL_SECONDS);
+
+        $acquired = $lock->get(function () use ($chatId, $telegramUserId, $id, $rawReason) {
+            $this->processRejectVerification($chatId, $telegramUserId, $id, $rawReason);
+        });
+
+        if ($acquired === false) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_moderation_in_progress'));
+        }
+    }
+
+    private function processApproveVerification(int $chatId, int $telegramUserId, int $id): void
+    {
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            $this->telegram->sendMessage($chatId, __('telegram.not_linked'));
+
+            return;
+        }
+
+        $verification = TravelerVerification::find($id);
+
+        if (! $verification) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_verification_not_found'));
+
+            return;
+        }
+
+        try {
+            $this->travelerVerificationService->approve($actor, $verification);
+        } catch (AuthorizationException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_not_authorized'));
+
+            return;
+        } catch (RuntimeException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_verification_not_pending'));
+
+            return;
+        }
+
+        $this->telegram->sendMessage($chatId, __('telegram.staff_approve_verification_success', ['id' => $id]));
+    }
+
+    private function processRejectVerification(int $chatId, int $telegramUserId, int $id, ?string $reason): void
+    {
+        $actor = $this->actorResolver->resolve($telegramUserId);
+
+        if (! $actor) {
+            $this->telegram->sendMessage($chatId, __('telegram.not_linked'));
+
+            return;
+        }
+
+        $verification = TravelerVerification::find($id);
+
+        if (! $verification) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_verification_not_found'));
+
+            return;
+        }
+
+        try {
+            $this->travelerVerificationService->reject($actor, $verification, $reason);
+        } catch (AuthorizationException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_not_authorized'));
+
+            return;
+        } catch (RuntimeException) {
+            $this->telegram->sendMessage($chatId, __('telegram.staff_verification_not_pending'));
+
+            return;
+        }
+
+        $this->telegram->sendMessage($chatId, __('telegram.staff_reject_verification_success', ['id' => $id]));
     }
 }

@@ -95,6 +95,11 @@ use Illuminate\Support\Str;
  * `/cancelverification`) — StaffModerationCommandHandler alone decides how
  * to split "<id> [reason]" apart; this router still only maps a command
  * word to a handler method.
+ *
+ * Phase 2 Slice 11F-3 — added `/staffapproveverification` and
+ * `/staffrejectverification`, the Registered Traveler counterpart of
+ * `/staffapprovead`/`/staffrejectad` above; same $argument pass-through,
+ * same "router does not interpret it" rule.
  */
 class TelegramCommandRouter
 {
@@ -148,6 +153,8 @@ class TelegramCommandRouter
             '/pendingverifications' => $this->staffModerationHandler->pendingTravelerVerifications($chatId, $telegramUserId),
             '/staffapprovead' => $this->staffModerationHandler->approveAdvertisement($chatId, $telegramUserId, $argument),
             '/staffrejectad' => $this->staffModerationHandler->rejectAdvertisement($chatId, $telegramUserId, $argument),
+            '/staffapproveverification' => $this->staffModerationHandler->approveVerification($chatId, $telegramUserId, $argument),
+            '/staffrejectverification' => $this->staffModerationHandler->rejectVerification($chatId, $telegramUserId, $argument),
             default => Str::startsWith($text, '/') ? null : $this->routeStepInput($chatId, $telegramUserId, $text),
         };
     }

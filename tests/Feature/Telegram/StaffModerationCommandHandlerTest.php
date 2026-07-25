@@ -33,6 +33,17 @@ use Tests\TestCase;
  * does, and (4) treat a second call against an already-transitioned
  * advertisement, or a genuinely concurrent one, safely — no duplicate
  * transition, no duplicate publish.
+ *
+ * Phase 2 Slice 11F-3 — `/staffapproveverification`/
+ * `/staffrejectverification` mirror Slice 11F-2 exactly but for
+ * TravelerVerification: live-checked `approve`/`reject` Staff ability via
+ * TravelerVerificationService (including the canModerate() asymmetry where
+ * a plain `admin` role alone is not sufficient), never a direct status
+ * write, and safe handling of already-approved/rejected/expired/cancelled
+ * records, duplicate calls, and concurrent moderation. No Telegram publish
+ * concept exists for TravelerVerification at all, so there is nothing to
+ * verify is *not* triggered here (unlike the reject-never-publishes check
+ * needed for Advertisement).
  */
 class StaffModerationCommandHandlerTest extends TestCase
 {
@@ -596,5 +607,285 @@ class StaffModerationCommandHandlerTest extends TestCase
         $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
 
         Http::assertSent(fn ($request) => ! str_contains($request['text'], 'owner-secret@example.com'));
+    }
+
+    // -----------------------------------------------------------------
+    // /staffapproveverification, /staffrejectverification
+    // -----------------------------------------------------------------
+
+    private function pendingVerification(?User $owner = null): TravelerVerification
+    {
+        return TravelerVerification::factory()->for($owner ?? User::factory()->create())->create();
+    }
+
+    public function test_authorized_staff_approves_a_valid_verification(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        $verification->refresh();
+        $this->assertSame(TravelerVerification::STATUS_APPROVED, $verification->status);
+        $this->assertNotNull($verification->reviewed_at);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_approve_verification_success', ['id' => $verification->id]));
+    }
+
+    public function test_authorized_staff_rejects_verification_with_reason(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->rejectVerification(12345, 777, "{$verification->id} Documents unclear");
+
+        $verification->refresh();
+        $this->assertSame(TravelerVerification::STATUS_REJECTED, $verification->status);
+        $this->assertSame('Documents unclear', $verification->rejection_reason);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_reject_verification_success', ['id' => $verification->id]));
+    }
+
+    public function test_authorized_staff_rejects_verification_without_reason(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->rejectVerification(12345, 777, (string) $verification->id);
+
+        $verification->refresh();
+        $this->assertSame(TravelerVerification::STATUS_REJECTED, $verification->status);
+        $this->assertNull($verification->rejection_reason);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_reject_verification_success', ['id' => $verification->id]));
+    }
+
+    public function test_normal_user_is_denied_for_verification_approve(): void
+    {
+        Http::fake();
+        $this->linkedNormalUser(555);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->approveVerification(12345, 555, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_normal_user_is_denied_for_verification_reject(): void
+    {
+        Http::fake();
+        $this->linkedNormalUser(555);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->rejectVerification(12345, 555, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    /**
+     * TravelerVerificationPolicy::canModerate() does NOT grant plain `admin`
+     * by role alone (unlike AdvertisementPolicy) — same asymmetry already
+     * regression-tested for /pendingverifications in Slice 11F-1, must hold
+     * for the mutation commands too.
+     */
+    public function test_admin_role_alone_is_not_sufficient_for_verification_approve(): void
+    {
+        Http::fake();
+        $this->seed(RoleSeeder::class);
+        $admin = $this->linkedUser(888);
+        $admin->assignRole('admin');
+        $verification = $this->pendingVerification();
+
+        $this->handler()->approveVerification(12345, 888, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_unlinked_account_is_denied_for_verification_approve(): void
+    {
+        Http::fake();
+        $verification = $this->pendingVerification();
+
+        $this->handler()->approveVerification(12345, 999999, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_unlinked_account_is_denied_for_verification_reject(): void
+    {
+        Http::fake();
+        $verification = $this->pendingVerification();
+
+        $this->handler()->rejectVerification(12345, 999999, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.not_linked'));
+    }
+
+    public function test_staff_role_removed_after_linking_is_denied_for_verification_approve(): void
+    {
+        Http::fake();
+        $staff = $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $staff->removeRole('super_admin');
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_not_authorized'));
+    }
+
+    public function test_missing_verification_id_shows_invalid_id_message(): void
+    {
+        Http::fake();
+
+        $this->handler()->approveVerification(12345, 777, '');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_invalid_verification_id'));
+    }
+
+    public function test_non_numeric_verification_id_shows_invalid_id_message(): void
+    {
+        Http::fake();
+
+        $this->handler()->approveVerification(12345, 777, 'abc');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_invalid_verification_id'));
+    }
+
+    public function test_nonexistent_verification_id_shows_not_found_message(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+
+        $this->handler()->approveVerification(12345, 777, '999999');
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_found'));
+    }
+
+    public function test_already_approved_verification_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = TravelerVerification::factory()->for(User::factory()->create())->approved()->create();
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_pending'));
+    }
+
+    public function test_already_rejected_verification_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = TravelerVerification::factory()->for(User::factory()->create())->rejected()->create();
+
+        $this->handler()->rejectVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_pending'));
+    }
+
+    public function test_expired_verification_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = TravelerVerification::factory()->for(User::factory()->create())->expired()->create();
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_pending'));
+    }
+
+    public function test_cancelled_verification_is_rejected_as_not_pending(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = TravelerVerification::factory()->for(User::factory()->create())->cancelled()->create();
+
+        $this->handler()->rejectVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_pending'));
+    }
+
+    public function test_duplicate_approve_verification_command_is_rejected_as_not_pending_on_the_second_call(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_approve_verification_success', ['id' => $verification->id]));
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_verification_not_pending'));
+
+        $this->assertSame(TravelerVerification::STATUS_APPROVED, $verification->fresh()->status);
+    }
+
+    public function test_concurrent_moderation_of_the_same_verification_is_rejected_with_in_progress_message(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $lock = Cache::lock("telegram_staff_verification_moderate:{$verification->id}", 15);
+        $this->assertTrue($lock->get());
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.staff_moderation_in_progress'));
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+
+        $lock->release();
+    }
+
+    public function test_verification_moderation_lock_does_not_collide_with_advertisement_moderation_lock(): void
+    {
+        Http::fake();
+        $this->linkedAdvertisementStaff(777);
+        $this->linkedVerificationStaff(778);
+        $ad = $this->pendingAdvertisement();
+        $verification = $this->pendingVerification();
+
+        // Same numeric id on purpose, different domains — the lock key
+        // prefix must keep them independent.
+        $lock = Cache::lock("telegram_staff_ad_moderate:{$ad->id}", 15);
+        $this->assertTrue($lock->get());
+
+        $this->handler()->approveVerification(12345, 778, (string) $verification->id);
+
+        $this->assertSame(TravelerVerification::STATUS_APPROVED, $verification->fresh()->status);
+
+        $lock->release();
+    }
+
+    public function test_verification_reject_reason_too_long_is_rejected_with_a_validation_message(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $verification = $this->pendingVerification();
+
+        $this->handler()->rejectVerification(12345, 777, $verification->id.' '.str_repeat('a', 501));
+
+        Http::assertSent(fn ($request) => str_contains($request['text'], __('telegram.staff_invalid_reject_reason', ['error' => ''])));
+        $this->assertSame(TravelerVerification::STATUS_PENDING, $verification->fresh()->status);
+    }
+
+    public function test_verification_approve_success_message_does_not_expose_contact_phone_or_owner_email(): void
+    {
+        Http::fake();
+        $this->linkedVerificationStaff(777);
+        $owner = User::factory()->create(['email' => 'owner-secret@example.com']);
+        $verification = TravelerVerification::factory()->for($owner)->create(['contact_phone' => '+16045550199']);
+
+        $this->handler()->approveVerification(12345, 777, (string) $verification->id);
+
+        Http::assertSent(fn ($request) => ! str_contains($request['text'], '+16045550199')
+            && ! str_contains($request['text'], 'owner-secret@example.com'));
     }
 }

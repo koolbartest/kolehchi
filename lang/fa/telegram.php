@@ -30,6 +30,13 @@ return [
     'staff_approve_success' => 'آگهی #:id تأیید و منتشر شد.',
     'staff_reject_success' => 'آگهی #:id رد شد.',
 
+    // /staffapproveverification، /staffrejectverification (Slice 11F-3) — فقط Staff
+    'staff_invalid_verification_id' => 'لطفاً شناسه معتبر درخواست را وارد کنید، مثلاً /staffapproveverification 42.',
+    'staff_verification_not_found' => 'چنین درخواست احرازهویت مسافری پیدا نشد.',
+    'staff_verification_not_pending' => 'این درخواست احرازهویت مسافر در حال حاضر در انتظار بازبینی نیست.',
+    'staff_approve_verification_success' => 'درخواست احرازهویت مسافر #:id تأیید شد.',
+    'staff_reject_verification_success' => 'درخواست احرازهویت مسافر #:id رد شد.',
+
     // /mystatus
     'not_linked' => 'حساب تلگرام شما هنوز متصل نشده است. صفحه تنظیمات حساب خود در وب‌سایت را باز کنید و از لینک ساخته‌شده برای اتصال استفاده کنید.',
     'mystatus_empty' => 'شما هیچ درخواست احرازهویت مسافر ندارید.',

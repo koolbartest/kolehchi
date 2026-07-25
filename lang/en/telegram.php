@@ -30,6 +30,13 @@ return [
     'staff_approve_success' => 'Advertisement #:id has been approved and published.',
     'staff_reject_success' => 'Advertisement #:id has been rejected.',
 
+    // /staffapproveverification, /staffrejectverification (Slice 11F-3) — Staff-only
+    'staff_invalid_verification_id' => 'Please provide a valid verification id, e.g. /staffapproveverification 42.',
+    'staff_verification_not_found' => 'No such traveler verification request was found.',
+    'staff_verification_not_pending' => 'This traveler verification request is not currently pending review.',
+    'staff_approve_verification_success' => 'Traveler verification #:id has been approved.',
+    'staff_reject_verification_success' => 'Traveler verification #:id has been rejected.',
+
     // /mystatus
     'not_linked' => 'Your Telegram account is not linked yet. Open your account settings page on the website and use the generated link to connect it.',
     'mystatus_empty' => 'You have no traveler verification requests.',
