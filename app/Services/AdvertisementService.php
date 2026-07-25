@@ -391,6 +391,90 @@ class AdvertisementService
     }
 
     /**
+     * Phase 12B-3 — the only path App\Console\Commands\
+     * BackfillAdvertisementExpirationCommand (a manually-invoked, never
+     * scheduled, dry-run-by-default operator command) is ever allowed to
+     * populate `expires_at` for an existing published Advertisement whose
+     * `expires_at` is still null. System-only, exactly like
+     * expireDueForSystemSweep() above: no $actor parameter, no
+     * Gate::authorize() call, no synthetic Staff/Admin actor — this is a
+     * one-time retroactive data-quality operation initiated by an
+     * operator running a command, not a decision any human is being
+     * authorized to make about a specific Advertisement. This method must
+     * never be called from a Controller, Livewire component, API route,
+     * or Telegram handler — every existing human-facing entry point
+     * already gets `expires_at` populated going forward via create()/
+     * approve()/restore()/update() (Slice 12B-2); this method exists
+     * solely to catch up rows that predate that change.
+     *
+     * Eligibility is re-checked against a `lockForUpdate()`-locked, freshly
+     * re-read copy of the row — never against the $advertisement instance
+     * the caller's own (unlocked) query passed in — mirroring
+     * expireDueForSystemSweep()'s identical lock-then-recheck pattern:
+     * - `! $locked`: the row no longer exists in an unscoped query, e.g.
+     *   soft-deleted between the caller's chunked query and this call —
+     *   returns null, never touched.
+     * - `! $locked->isPublished()`: the row's status changed (e.g. an
+     *   owner edited it, a moderator suspended it) since the caller's
+     *   query — returns null, never touched.
+     * - `$locked->expires_at !== null`: some other write — a real
+     *   approve()/restore()/update() call happening concurrently, or
+     *   another concurrent run of this very backfill — already populated
+     *   it first. Returns null without ever overwriting that value. This
+     *   is what makes the command safe to run repeatedly (idempotent) and
+     *   safe to (accidentally) run twice at once.
+     *
+     * Uses $locked->published_at as the calculation's reference point
+     * (falling back to now() only if published_at is somehow also null),
+     * not now() — this is a *backfill*, retroactively computing what
+     * expires_at would have been had this logic existed when the row was
+     * originally published, not granting every legacy listing a fresh
+     * duration window measured from today. A calculated result that is
+     * already in the past is persisted exactly as calculated (Phase 12A's
+     * scheduled sweep, entirely unrelated to this method, will expire it
+     * on its own next run) — this method never touches `status` itself.
+     *
+     * Returns null (never throws) whenever nothing was written, whether
+     * because the row was no longer eligible or because
+     * calculateExpiresAt() itself returned null (unsupported type, or a
+     * traveler with no travel_date to derive anything from) — the caller
+     * cannot distinguish these two null-outcomes from this method's return
+     * value alone by design; App\Console\Commands\
+     * BackfillAdvertisementExpirationCommand re-derives which case
+     * occurred itself (see that class) purely for reporting purposes, not
+     * because this method's contract requires it to.
+     */
+    public function backfillExpiresAtForSystemSweep(Advertisement $advertisement): ?Advertisement
+    {
+        return DB::transaction(function () use ($advertisement) {
+            $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isPublished() || $locked->expires_at !== null) {
+                return null;
+            }
+
+            $calculated = $this->calculateExpiresAt($locked, $locked->published_at ?? now());
+
+            if ($calculated === null) {
+                return null;
+            }
+
+            $locked->forceFill(['expires_at' => $calculated])->save();
+
+            $this->auditLog->log(
+                null,
+                'advertisement.expires_at_backfilled',
+                Advertisement::class,
+                $locked->id,
+                ['expires_at' => null],
+                ['expires_at' => $calculated->toJSON()],
+            );
+
+            return $locked;
+        });
+    }
+
+    /**
      * Phase 12B-1 — pure calculation only. Given an Advertisement's type
      * and travel_date, returns the expires_at value a later, separately
      * approved Slice (12B-2) will actually persist at create()/approve()/

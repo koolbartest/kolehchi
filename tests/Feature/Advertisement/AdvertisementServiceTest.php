@@ -1207,4 +1207,109 @@ class AdvertisementServiceTest extends TestCase
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
+
+    // -----------------------------------------------------------------
+    // Phase 12B-3 — AdvertisementService::backfillExpiresAtForSystemSweep().
+    // Full command-level coverage (chunking, dry-run/apply, per-record
+    // failure isolation, scheduler-absence) lives in
+    // tests/Feature/AdvertisementExpirationBackfillTest.php; these cover
+    // the Service method itself in isolation, mirroring how
+    // expireDueForSystemSweep()'s own direct tests are organized above.
+    // -----------------------------------------------------------------
+
+    public function test_backfill_populates_expires_at_for_an_eligible_published_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => null,
+            'expires_at' => null,
+        ]);
+
+        $result = $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        $this->assertNotNull($result);
+        $this->assertNotNull($result->expires_at);
+        $this->assertNotNull($advertisement->fresh()->expires_at);
+    }
+
+    public function test_backfill_returns_null_for_a_non_published_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+            'expires_at' => null,
+        ]);
+
+        $result = $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        $this->assertNull($result);
+        $this->assertNull($advertisement->fresh()->expires_at);
+    }
+
+    public function test_backfill_never_overwrites_an_existing_expires_at(): void
+    {
+        $owner = User::factory()->create();
+        $existing = now()->addDays(15)->startOfSecond();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'type' => Advertisement::TYPE_CARGO,
+            'expires_at' => $existing,
+        ]);
+
+        $result = $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        $this->assertNull($result);
+        $this->assertTrue($existing->equalTo($advertisement->fresh()->expires_at));
+    }
+
+    public function test_backfill_returns_null_when_calculation_yields_null(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'type' => Advertisement::TYPE_TRAVELER,
+            'travel_date' => null,
+            'expires_at' => null,
+        ]);
+
+        $result = $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        $this->assertNull($result);
+        $this->assertNull($advertisement->fresh()->expires_at);
+    }
+
+    public function test_backfill_writes_an_audit_log_with_a_null_actor(): void
+    {
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->published()->create([
+            'type' => Advertisement::TYPE_CARGO,
+            'travel_date' => null,
+            'expires_at' => null,
+        ]);
+
+        $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        $log = AdminAuditLog::where('action', 'advertisement.expires_at_backfilled')
+            ->where('subject_id', $advertisement->id)
+            ->firstOrFail();
+
+        $this->assertNull($log->actor_user_id);
+        $this->assertSame(Advertisement::class, $log->subject_type);
+        $this->assertNull($log->before_json['expires_at']);
+        $this->assertNotNull($log->after_json['expires_at']);
+    }
+
+    public function test_backfill_never_dispatches_a_publish_job(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $owner = User::factory()->create();
+        $advertisement = Advertisement::factory()->for($owner)->traveler()->published()->create([
+            'travel_date' => '2026-08-10',
+            'expires_at' => null,
+        ]);
+
+        $this->service()->backfillExpiresAtForSystemSweep($advertisement);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
 }
