@@ -11,6 +11,9 @@ return [
     'browse_empty' => 'در حال حاضر هیچ آگهی‌ای موجود نیست.',
     'browse_item' => "#:id (:type) :title\n:origin ← :destination",
 
+    // انتشار خودکار آگهی (Slice 11E-1)
+    'publish_item' => "آگهی جدید منتشر شد!\n#:id (:type) :title\n:origin ← :destination",
+
     // /mystatus
     'not_linked' => 'حساب تلگرام شما هنوز متصل نشده است. صفحه تنظیمات حساب خود در وب‌سایت را باز کنید و از لینک ساخته‌شده برای اتصال استفاده کنید.',
     'mystatus_empty' => 'شما هیچ درخواست احرازهویت مسافر ندارید.',

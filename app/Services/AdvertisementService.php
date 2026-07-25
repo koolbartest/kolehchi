@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Advertisement;
 use App\Models\User;
+use App\Services\Telegram\AdvertisementPublisher;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -43,6 +44,7 @@ class AdvertisementService
     public function __construct(
         private readonly AuditLogService $auditLog,
         private readonly AdvertisementEligibilityService $eligibility,
+        private readonly AdvertisementPublisher $publisher,
     ) {
     }
 
@@ -57,6 +59,17 @@ class AdvertisementService
      * پیش‌فرض خاموش، پس در حالت پیش‌فرض این متد هیچ رفتاری نسبت به قبل
      * از این Slice تغییر نمی‌کند. رجوع به docblock آن کلاس برای این‌که
      * چرا این‌جا (نه AdvertisementPolicy) و چرا Exception به‌جای Boolean.
+     *
+     * Phase 2 Slice 11E-1: اگر نتیجه واقعاً `published` باشد (فقط cargo/
+     * companion در این Slice — مسافر با pending_review شروع می‌شود و اینجا
+     * هرگز Publish نمی‌شود)، AdvertisementPublisher::publishIfEnabled()
+     * صدا زده می‌شود. این فراخوانی عمداً *داخل* همین Transaction است اما
+     * خودِ Job (PublishAdvertisementToTelegramJob) با ShouldQueueAfterCommit
+     * تضمین می‌کند فقط بعد از Commit موفق واقعاً به صف اضافه شود — اگر این
+     * Transaction به هر دلیلی Rollback شود، هیچ Job ای صف نمی‌شود. هیچ
+     * خطای Telegram هرگز نمی‌تواند این متد یا این Transaction را Fail کند،
+     * چون publishIfEnabled() فقط Dispatch می‌کند (Synchronous نیست) — رجوع
+     * به docblock AdvertisementPublisher و PublishAdvertisementToTelegramJob.
      */
     public function create(User $actor, array $data): Advertisement
     {
@@ -95,6 +108,10 @@ class AdvertisementService
                 null,
                 ['type' => $advertisement->type, 'status' => $advertisement->status],
             );
+
+            if ($advertisement->isPublished()) {
+                $this->publisher->publishIfEnabled($advertisement, 'published');
+            }
 
             return $advertisement;
         });

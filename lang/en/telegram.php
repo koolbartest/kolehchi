@@ -11,6 +11,9 @@ return [
     'browse_empty' => 'No advertisements are available right now.',
     'browse_item' => "#:id (:type) :title\n:origin → :destination",
 
+    // Automatic publish broadcast (Slice 11E-1)
+    'publish_item' => "New listing published!\n#:id (:type) :title\n:origin → :destination",
+
     // /mystatus
     'not_linked' => 'Your Telegram account is not linked yet. Open your account settings page on the website and use the generated link to connect it.',
     'mystatus_empty' => 'You have no traveler verification requests.',

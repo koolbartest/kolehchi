@@ -3,6 +3,7 @@
 namespace Tests\Feature\Advertisement;
 
 use App\Exceptions\Advertisement\AdvertisementEligibilityException;
+use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\Advertisement;
 use App\Models\Setting;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Services\AdvertisementService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -471,5 +473,116 @@ class AdvertisementServiceTest extends TestCase
         $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
 
         $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->status);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 2 Slice 11E-1 — AdvertisementPublisher wiring via create().
+    // Job-level behavior (missing chat id, message content, no sensitive
+    // information, Telegram failure handling, dispatch-level uniqueness)
+    // lives in tests/Feature/Jobs/PublishAdvertisementToTelegramJobTest.php;
+    // these confirm create() actually dispatches (or correctly does not
+    // dispatch) end-to-end, for each auto-publish type.
+    // -----------------------------------------------------------------
+
+    public function test_cargo_creation_dispatches_a_publish_job_per_destination_when_enabled(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'group'
+            && $job->event === 'published');
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'channel'
+            && $job->event === 'published');
+    }
+
+    public function test_companion_creation_dispatches_a_publish_job_per_destination_when_enabled(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_COMPANION));
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id);
+    }
+
+    public function test_traveler_creation_never_dispatches_a_publish_job_even_when_enabled(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_creation_dispatches_no_publish_job_when_the_feature_setting_is_at_its_seeded_default(): void
+    {
+        Queue::fake();
+        $this->seed(\Database\Seeders\SettingsSeeder::class);
+
+        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_eligibility_rejection_dispatches_no_publish_job(): void
+    {
+        Setting::set('telegram_publish_enabled', true);
+        Setting::set('advertisement_monthly_limit_enabled', true);
+        Setting::set('free_active_listings_per_month', 1);
+        $user = $this->makeUser();
+        $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        Queue::fake();
+
+        try {
+            $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+            $this->fail('Expected AdvertisementEligibilityException was not thrown.');
+        } catch (AdvertisementEligibilityException) {
+            // expected — the second create() must be rejected before any
+            // row is saved and before any job is ever dispatched.
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_suspended_user_creation_attempt_dispatches_no_publish_job(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $user = User::factory()->suspended()->create();
+        $user->assignRole('user');
+
+        try {
+            $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+            $this->fail('Expected AuthorizationException was not thrown.');
+        } catch (AuthorizationException) {
+            // expected
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    public function test_invalid_type_dispatches_no_publish_job(): void
+    {
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+        $data = $this->baseData(Advertisement::TYPE_CARGO);
+        $data['type'] = 'not-a-real-type';
+
+        try {
+            $this->service()->create($this->makeUser(), $data);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 }
