@@ -6,6 +6,7 @@ use App\Enums\ContactRequestStatus;
 use App\Exceptions\ContactRequest\ContactRequestException;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
+use App\Models\Profile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -205,6 +206,54 @@ class ContactRequestService
         return $this->transitionPending(
             $actor, $contactRequest, ContactRequestStatus::Cancelled, 'cancelled_at', 'contact_request.cancelled',
         );
+    }
+
+    /**
+     * Phase 13D — the sole gateway for reading an accepted request's
+     * permitted contact details. Requester-only, accepted-only (enforced
+     * by ContactRequestPolicy::viewContactDetails(), not here). The owner
+     * is never granted a new access path by this method — they continue
+     * to see their own phone/Telegram on their own profile page
+     * (App\Http\Livewire\Profile\EditProfile) exactly as before.
+     *
+     * Disclosure honours the owner's own Profile privacy preference
+     * (show_phone/show_telegram/contact_preference — stored since Phase 1
+     * but never consumed by anything until now): a channel is only ever
+     * returned if the owner both switched that channel on AND selected it
+     * in contact_preference AND actually has a value for it. This is
+     * deliberately conservative — if the two settings ever disagree
+     * (e.g. contact_preference says 'phone' but show_phone is somehow
+     * false), nothing is disclosed for that channel rather than guessing.
+     *
+     * No audit log is written for this read — mirrors the rest of this
+     * codebase, where only state-changing transitions are audited, never
+     * reads.
+     *
+     * @throws AuthorizationException when the actor is inactive, is not
+     *         the requester, or the request has not been accepted
+     * @return array{phone: ?string, telegram_username: ?string}
+     */
+    public function releasedContact(User $actor, ContactRequest $contactRequest): array
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('viewContactDetails', $contactRequest);
+
+        $owner = User::query()->with('profile')->find($contactRequest->owner_id);
+        $profile = $owner?->profile;
+
+        $allowPhone = $profile
+            && $profile->show_phone
+            && in_array($profile->contact_preference, [Profile::CONTACT_PHONE, Profile::CONTACT_BOTH], true);
+
+        $allowTelegram = $profile
+            && $profile->show_telegram
+            && in_array($profile->contact_preference, [Profile::CONTACT_TELEGRAM, Profile::CONTACT_BOTH], true);
+
+        return [
+            'phone' => $allowPhone ? $owner->phone : null,
+            'telegram_username' => $allowTelegram ? $owner->telegram_username : null,
+        ];
     }
 
     /**

@@ -80,6 +80,17 @@ class ContactRequest extends Model
     }
 
     /**
+     * Phase 13D — used by ContactRequestPolicy::viewContactDetails() and
+     * the Sent Requests view to decide whether the "reveal contact
+     * details" button/state applies, without duplicating this enum
+     * comparison in both places.
+     */
+    public function isAccepted(): bool
+    {
+        return $this->status === ContactRequestStatus::Accepted;
+    }
+
+    /**
      * Phase 13C-1 — pure detection only, no side effect, mirroring the
      * exact same shape as Advertisement::isDueForExpiration()/
      * TravelerVerification::isDueForExpiration(): a still-`pending` row

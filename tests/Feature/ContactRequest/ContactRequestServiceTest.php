@@ -8,6 +8,7 @@ use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
+use App\Models\Profile;
 use App\Models\User;
 use App\Services\ContactRequestService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -838,5 +839,257 @@ class ContactRequestServiceTest extends TestCase
             'subject_id' => $cancel->id,
             'actor_user_id' => $requester3->id,
         ]);
+    }
+
+    // ===================================================================
+    // Phase 13D — released contact details after acceptance
+    // ===================================================================
+
+    private function acceptedContactRequest(?User $owner = null, ?User $requester = null): ContactRequest
+    {
+        return ContactRequest::factory()
+            ->for($owner ?? $this->activeUser(), 'owner')
+            ->for($requester ?? $this->activeUser(), 'requester')
+            ->accepted()
+            ->create();
+    }
+
+    // -------------------------------------------------------------
+    // Disclosure follows the owner's Profile privacy preference
+    // -------------------------------------------------------------
+
+    public function test_requester_sees_both_phone_and_telegram_when_owner_allows_both(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_BOTH,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertSame('+16045550100', $result['phone']);
+        $this->assertSame('owner_handle', $result['telegram_username']);
+    }
+
+    public function test_requester_sees_only_phone_when_preference_is_phone(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_PHONE,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertSame('+16045550100', $result['phone']);
+        $this->assertNull($result['telegram_username']);
+    }
+
+    public function test_requester_sees_only_telegram_when_preference_is_telegram(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_TELEGRAM,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertSame('owner_handle', $result['telegram_username']);
+    }
+
+    public function test_show_phone_false_hides_phone_even_if_preference_is_phone(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_telegram' => false,
+            'contact_preference' => Profile::CONTACT_PHONE,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['telegram_username']);
+    }
+
+    public function test_show_telegram_false_hides_telegram_even_if_preference_is_telegram(): void
+    {
+        $owner = $this->activeUser();
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_telegram' => false,
+            'contact_preference' => Profile::CONTACT_TELEGRAM,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['telegram_username']);
+    }
+
+    public function test_owner_without_a_profile_discloses_nothing(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        // Deliberately no Profile row created for $owner.
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['telegram_username']);
+    }
+
+    public function test_owner_with_no_phone_or_telegram_linked_discloses_nothing_even_if_allowed(): void
+    {
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_BOTH,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['telegram_username']);
+    }
+
+    public function test_released_contact_never_contains_unexpected_fields(): void
+    {
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertSame(['phone', 'telegram_username'], array_keys($result));
+    }
+
+    // -------------------------------------------------------------
+    // Authorization boundaries
+    // -------------------------------------------------------------
+
+    public function test_owner_cannot_view_their_own_contact_release_via_this_method(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($owner, $contactRequest);
+    }
+
+    public function test_unrelated_user_cannot_view_released_contact(): void
+    {
+        $contactRequest = $this->acceptedContactRequest();
+        $unrelated = $this->activeUser();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($unrelated, $contactRequest);
+    }
+
+    public function test_pending_request_cannot_release_contact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    public function test_declined_request_cannot_release_contact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->declined()->create();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    public function test_cancelled_request_cannot_release_contact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->cancelled()->create();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    public function test_expired_request_cannot_release_contact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->expired()->create();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    public function test_suspended_requester_cannot_view_released_contact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = User::factory()->suspended()->create();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    // -------------------------------------------------------------
+    // Telegram isolation
+    // -------------------------------------------------------------
+
+    public function test_no_telegram_job_or_event_is_triggered_by_viewing_released_contact(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $this->service()->releasedContact($requester, $contactRequest);
+
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+        Http::assertNothingSent();
     }
 }

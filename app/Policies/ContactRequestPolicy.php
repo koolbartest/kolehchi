@@ -75,6 +75,21 @@ class ContactRequestPolicy
         return $this->isActiveRequester($actor, $contactRequest);
     }
 
+    /**
+     * Phase 13D — requester-only, and only once the request has actually
+     * transitioned to `accepted` (ContactRequest::isAccepted()): the
+     * owner never needs this ability at all (they already see their own
+     * phone/Telegram on their own profile page), and a pending/declined/
+     * cancelled/expired request has nothing to disclose. isActive() is
+     * checked here for defense in depth for the same documented reason as
+     * every other ability above; ContactRequestService independently
+     * re-guards it too via guardActorIsActive().
+     */
+    public function viewContactDetails(User $actor, ContactRequest $contactRequest): bool
+    {
+        return $this->isActiveRequester($actor, $contactRequest) && $contactRequest->isAccepted();
+    }
+
     protected function isActiveOwner(User $actor, ContactRequest $contactRequest): bool
     {
         return $actor->isActive() && $actor->id === $contactRequest->owner_id;

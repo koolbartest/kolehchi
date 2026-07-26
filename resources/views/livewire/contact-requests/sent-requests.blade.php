@@ -44,6 +44,36 @@
                             </button>
                         </div>
                     @endif
+
+                    @if($contactRequest->isAccepted())
+                        <div class="mt-3 pt-3 border-t text-sm">
+                            @if(array_key_exists($contactRequest->id, $revealedContacts))
+                                @php($contact = $revealedContacts[$contactRequest->id])
+                                @if($contact['phone'] || $contact['telegram_username'])
+                                    <p class="font-semibold mb-1">{{ __('contact_requests.contact_details_title') }}</p>
+                                    @if($contact['phone'])
+                                        <p>{{ __('contact_requests.contact_phone_label') }}: {{ $contact['phone'] }}</p>
+                                    @endif
+                                    @if($contact['telegram_username'])
+                                        <p>{{ __('contact_requests.contact_telegram_label') }}: {{ '@'.$contact['telegram_username'] }}</p>
+                                    @endif
+                                @else
+                                    <p class="text-gray-500">{{ __('contact_requests.no_contact_method_available') }}</p>
+                                @endif
+                            @else
+                                <button
+                                    type="button"
+                                    wire:click="reveal({{ $contactRequest->id }})"
+                                    wire:loading.attr="disabled"
+                                    wire:target="reveal({{ $contactRequest->id }})"
+                                    class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <span wire:loading.remove wire:target="reveal({{ $contactRequest->id }})">{{ __('contact_requests.reveal_button') }}</span>
+                                    <span wire:loading wire:target="reveal({{ $contactRequest->id }})">...</span>
+                                </button>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </div>

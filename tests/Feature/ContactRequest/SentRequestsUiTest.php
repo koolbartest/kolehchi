@@ -7,6 +7,7 @@ use App\Http\Livewire\ContactRequests\SentRequests;
 use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
+use App\Models\Profile;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -301,5 +302,151 @@ class SentRequestsUiTest extends TestCase
         $response->assertOk();
         $response->assertSee('dir="rtl"', false);
         $response->assertSeeText(__('contact_requests.sent_title'));
+    }
+
+    // ===================================================================
+    // Phase 13D — released contact details after acceptance
+    // ===================================================================
+
+    private function acceptedContactRequest(?User $owner = null, ?User $requester = null): ContactRequest
+    {
+        return ContactRequest::factory()
+            ->for($owner ?? $this->activeUser(), 'owner')
+            ->for($requester ?? $this->activeUser(), 'requester')
+            ->accepted()
+            ->create();
+    }
+
+    public function test_reveal_button_shown_for_accepted_request(): void
+    {
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest(null, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->assertSeeHtml('wire:click="reveal('.$contactRequest->id.')"');
+    }
+
+    public function test_reveal_button_not_shown_for_pending_request(): void
+    {
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest(null, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->assertDontSeeHtml('wire:click="reveal('.$contactRequest->id.')"');
+    }
+
+    public function test_reveal_button_not_shown_for_declined_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = ContactRequest::factory()->for($owner, 'owner')->for($requester, 'requester')->declined()->create();
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->assertDontSeeHtml('wire:click="reveal('.$contactRequest->id.')"');
+    }
+
+    public function test_contact_details_are_not_shown_until_revealed(): void
+    {
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_BOTH,
+        ]);
+        $requester = $this->activeUser();
+        $this->acceptedContactRequest($owner, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->assertDontSee('+16045550100')
+            ->assertDontSeeText('owner_handle');
+    }
+
+    public function test_requester_can_reveal_contact_details_for_an_accepted_request(): void
+    {
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_BOTH,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id)
+            ->assertHasNoErrors()
+            ->assertSee('+16045550100')
+            ->assertSeeText('owner_handle');
+    }
+
+    public function test_no_contact_method_shown_when_owner_has_not_enabled_any_method(): void
+    {
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550100';
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_telegram' => false,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id)
+            ->assertHasNoErrors()
+            ->assertSee(__('contact_requests.no_contact_method_available'))
+            ->assertDontSee('+16045550100')
+            ->assertDontSeeText('owner_handle');
+    }
+
+    public function test_owner_cannot_reveal_via_the_sent_page(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+        Livewire::actingAs($owner)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id);
+    }
+
+    public function test_unrelated_user_cannot_reveal(): void
+    {
+        $contactRequest = $this->acceptedContactRequest();
+        $unrelated = $this->activeUser();
+
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+        Livewire::actingAs($unrelated)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id);
+    }
+
+    public function test_reveal_is_not_blocked_during_maintenance_mode(): void
+    {
+        $owner = User::factory()->create();
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_TELEGRAM,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        Setting::set('maintenance_mode', true);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id)
+            ->assertHasNoErrors()
+            ->assertSeeText('owner_handle');
     }
 }

@@ -3,11 +3,17 @@
 /**
  * Phase 13B — user-facing strings for Contact Request creation. Phase
  * 13C-2 adds the Received/Sent inbox-outbox pages and the accept/decline/
- * cancel lifecycle actions. Every key here corresponds either to a UI
- * state (button/success/pending/status label) or to a
+ * cancel lifecycle actions. Phase 13D adds the released-contact-details
+ * reveal flow on an accepted request. Every key here corresponds either
+ * to a UI state (button/success/pending/status label) or to a
  * ContactRequestException::$reason value thrown by
  * App\Services\ContactRequestService (Phase 13A/13C-1) — never a raw
- * exception message, and never any phone/Telegram detail.
+ * exception message, and never any phone/Telegram detail. The one
+ * exception is intentional: 'contact_phone_label'/'contact_telegram_label'
+ * are labels only — the actual phone/Telegram value is always
+ * interpolated separately by the Blade view from
+ * ContactRequestService::releasedContact()'s return value, never stored
+ * as a translation string itself.
  */
 return [
     'request_button' => 'Request Contact',
@@ -42,4 +48,10 @@ return [
     'accept_success' => 'Contact request accepted.',
     'decline_success' => 'Contact request declined.',
     'cancel_success' => 'Contact request cancelled.',
+
+    'reveal_button' => 'Show contact details',
+    'contact_details_title' => 'Contact details',
+    'contact_phone_label' => 'Phone',
+    'contact_telegram_label' => 'Telegram',
+    'no_contact_method_available' => 'The advertisement owner has not made a contact method available for this request.',
 ];
