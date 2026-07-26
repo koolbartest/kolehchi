@@ -22,6 +22,8 @@
                     <a href="{{ route('advertisements.create') }}">{{ __('common.nav_create_advertisement') }}</a>
                     <a href="{{ route('advertisements.mine') }}">{{ __('common.nav_my_advertisements') }}</a>
                     <a href="{{ route('traveler-verifications.mine') }}">{{ __('common.nav_my_traveler_verifications') }}</a>
+                    <a href="{{ route('contact-requests.received') }}">{{ __('common.nav_received_contact_requests') }}</a>
+                    <a href="{{ route('contact-requests.sent') }}">{{ __('common.nav_sent_contact_requests') }}</a>
                     @if(auth()->user()->hasAnyRole(['owner','super_admin','admin','verification_admin','moderator']))
                         <a href="{{ route('admin.dashboard') }}">{{ __('common.nav_admin_panel') }}</a>
                     @endif

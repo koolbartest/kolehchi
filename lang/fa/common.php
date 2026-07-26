@@ -10,6 +10,8 @@ return [
     'nav_create_advertisement' => 'ثبت آگهی',
     'nav_my_advertisements' => 'آگهی‌های من',
     'nav_my_traveler_verifications' => 'درخواست‌های احرازهویت من',
+    'nav_received_contact_requests' => 'درخواست‌های تماس دریافتی',
+    'nav_sent_contact_requests' => 'درخواست‌های تماس ارسالی',
     'nav_admin_panel' => 'پنل مدیریت',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',

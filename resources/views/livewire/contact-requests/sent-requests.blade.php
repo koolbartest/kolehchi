@@ -1,0 +1,53 @@
+<div>
+    <h1 class="text-xl font-bold mb-4">{{ __('contact_requests.sent_title') }}</h1>
+
+    @if (session('contact_request_status'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ session('contact_request_status') }}
+        </p>
+    @endif
+
+    @error('contact_request')
+        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+    @enderror
+
+    @if($contactRequests->isEmpty())
+        <p class="text-gray-500">{{ __('contact_requests.sent_empty') }}</p>
+    @else
+        <div class="space-y-3">
+            @foreach($contactRequests as $contactRequest)
+                <div class="border rounded-lg p-4 bg-white" wire:key="sent-cr-{{ $contactRequest->id }}">
+                    <div class="flex items-center justify-between mb-2 gap-2">
+                        <span class="font-semibold">
+                            {{ $contactRequest->advertisement?->title ?? __('contact_requests.advertisement_unavailable') }}
+                        </span>
+                        <span class="text-xs font-semibold px-2 py-1 rounded bg-gray-100">
+                            {{ __('contact_requests.status_'.$contactRequest->status->value) }}
+                        </span>
+                    </div>
+
+                    <p class="text-sm text-gray-700 mb-2">
+                        {{ __('contact_requests.request_sent_to', ['name' => $contactRequest->owner?->name ?? __('contact_requests.unknown_user')]) }}
+                    </p>
+
+                    @if($contactRequest->isPending() && ! $contactRequest->isDueForExpiration())
+                        <div class="flex items-center gap-3 text-sm">
+                            <button
+                                type="button"
+                                wire:click="cancel({{ $contactRequest->id }})"
+                                wire:loading.attr="disabled"
+                                wire:target="cancel({{ $contactRequest->id }})"
+                                class="border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <span wire:loading.remove wire:target="cancel({{ $contactRequest->id }})">{{ __('contact_requests.cancel_button') }}</span>
+                                <span wire:loading wire:target="cancel({{ $contactRequest->id }})">...</span>
+                            </button>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        <div class="mt-4">{{ $contactRequests->links() }}</div>
+    @endif
+</div>

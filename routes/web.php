@@ -18,6 +18,8 @@ use App\Http\Livewire\Auth\ForgotPassword;
 use App\Http\Livewire\Auth\Login;
 use App\Http\Livewire\Auth\Register;
 use App\Http\Livewire\Auth\ResetPassword;
+use App\Http\Livewire\ContactRequests\ReceivedRequests;
+use App\Http\Livewire\ContactRequests\SentRequests;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\Profile\LinkTelegram;
@@ -136,6 +138,16 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // به docblock MyVerifications) — همین گروه Middleware دقیقاً همان
     // محافظت /my-advertisements را اعمال می‌کند (بدون هیچ محافظت تازه‌ای).
     Route::get('/my-traveler-verifications', TravelerVerificationMyVerifications::class)->name('traveler-verifications.mine');
+
+    // Phase 13C-2 — inbox/outbox for Contact Requests. Ownership/visibility
+    // is entirely enforced by each Component's own query
+    // (where('owner_id'/'requester_id', Auth::id())) — same Middleware
+    // group as /my-advertisements above, no fresh protection added here.
+    // No {contactRequest} route parameter exists for either page: accept/
+    // decline/cancel are Livewire actions, not separate routes, so there is
+    // no route-ordering concern like /advertisements/create above.
+    Route::get('/contact-requests/received', ReceivedRequests::class)->name('contact-requests.received');
+    Route::get('/contact-requests/sent', SentRequests::class)->name('contact-requests.sent');
 
     // Phase 2 Slice 10C-B — فرم ثبت درخواست احرازهویت مسافر. باید *قبل*
     // از یک Route جزئیات آینده مثل /traveler-verifications/{id} ثبت شود
