@@ -45,3 +45,19 @@ Schedule::command('koolbar:expire-traveler-verifications')->daily();
 | Requires the server cron to execute `php artisan schedule:run`.
 */
 Schedule::command('koolbar:expire-advertisements')->daily()->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Contact Request expiration sweep
+|--------------------------------------------------------------------------
+| Runs daily to expire pending ContactRequest records whose expires_at has
+| passed. See App\Console\Commands\ExpireContactRequestsCommand and
+| App\Services\ContactRequestService::expireDueForSystemSweep().
+| withoutOverlapping() prevents a slow run from overlapping the next
+| scheduled tick; App\Services\ContactRequestService::
+| expireDueForSystemSweep()'s own row-level lockForUpdate() is the
+| correctness guarantee for a manual run racing the scheduled one — same
+| convention as the Advertisement sweep above.
+| Requires the server cron to execute `php artisan schedule:run`.
+*/
+Schedule::command('koolbar:expire-contact-requests')->daily()->withoutOverlapping();

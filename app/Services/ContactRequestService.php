@@ -257,6 +257,74 @@ class ContactRequestService
     }
 
     /**
+     * Phase 13E — the sole write path for the scheduled expiration sweep
+     * (App\Console\Commands\ExpireContactRequestsCommand). Mirrors
+     * AdvertisementService::expireDueForSystemSweep() exactly: no actor
+     * (this is a system/scheduled action, not a user decision — the
+     * audit log records actor=null, the same convention every other
+     * auto-expiration sweep in this codebase already follows), re-reads
+     * and locks the target row itself (`lockForUpdate()`) inside the
+     * transaction rather than trusting the caller-supplied
+     * $contactRequest instance, and re-checks isDueForExpiration() after
+     * acquiring the lock before writing anything.
+     *
+     * This re-check after the lock is what makes the method idempotent
+     * and safe against every race the command's chunked, possibly
+     * overlapping-with-a-manual-run sweep could hit: if another process
+     * already transitioned this row (accepted/declined/cancelled it, or
+     * a previous/concurrent sweep already expired it) between the
+     * command reading it via scopeDueForExpiration() and this method
+     * acquiring the lock, isDueForExpiration() now returns false (the
+     * status is no longer `pending`) and this method returns null
+     * without writing or logging anything — never re-expires an
+     * already-expired row, never overwrites a winning accept/decline/
+     * cancel. The command distinguishes "expired this call" from
+     * "skipped, already handled" by this null vs non-null return, exactly
+     * like the Advertisement sweep's Expired/Skipped counters.
+     *
+     * Sets `expired_at` in addition to `status` — unlike Advertisement/
+     * TravelerVerification (which have no dedicated auto-expiration
+     * timestamp column), `contact_requests.expired_at` already exists on
+     * this table (Phase 13A) and was simply never populated by any code
+     * path until now; this completes that existing column exactly the
+     * same way accepted_at/declined_at/cancelled_at are each populated by
+     * transitionPending(), not a new column or migration.
+     *
+     * Never reads or writes phone/Telegram — there is nothing to disclose
+     * for an expiring request, and this method never touches the owner/
+     * requester User rows at all.
+     *
+     * @return ContactRequest|null the now-expired row, or null if it was
+     *         no longer eligible by the time the lock was acquired
+     *         (already transitioned by something else, or not actually
+     *         due) — the command counts this as "skipped", not a failure
+     */
+    public function expireDueForSystemSweep(ContactRequest $contactRequest): ?ContactRequest
+    {
+        return DB::transaction(function () use ($contactRequest) {
+            $locked = ContactRequest::query()->whereKey($contactRequest->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isDueForExpiration()) {
+                return null;
+            }
+
+            $before = $locked->only(['status']);
+
+            $locked->forceFill([
+                'status' => ContactRequestStatus::Expired,
+                'expired_at' => now(),
+            ]);
+            $locked->save();
+
+            $after = $locked->only(['status']);
+
+            $this->auditLog->log(null, 'contact_request.auto_expired', ContactRequest::class, $locked->id, $before, $after);
+
+            return $locked;
+        });
+    }
+
+    /**
      * Shared by accept()/decline()/cancel() — see the class docblock for
      * why the row is re-read and locked here rather than trusting the
      * caller-supplied $contactRequest. Sets only the given status and its

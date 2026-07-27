@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ContactRequestStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -104,5 +105,20 @@ class ContactRequest extends Model
     public function isDueForExpiration(): bool
     {
         return $this->isPending() && $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    /**
+     * Phase 13E — pending requests whose expires_at has passed but which
+     * no sweep has yet flipped to `expired`. Mirrors the exact shape of
+     * Advertisement::scopeDueForExpiration()/TravelerVerification's
+     * equivalent, and the composite ['status', 'expires_at'] index the
+     * Phase 13A migration already added specifically for this scope, so
+     * it can be consumed by a chunked sweep without a table scan.
+     */
+    public function scopeDueForExpiration(Builder $query): Builder
+    {
+        return $query->where('status', ContactRequestStatus::Pending->value)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now());
     }
 }
