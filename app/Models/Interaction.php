@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\InteractionStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Phase 14A — domain foundation only. Created automatically the instant a
+ * ContactRequest transitions to `accepted`
+ * (App\Services\ContactRequestService::accept(), same transaction — see
+ * that method's and App\Services\InteractionService's docblocks). No
+ * confirm/dispute/cancel transition, no admin resolution, and no
+ * Livewire/API surface exists yet for this model — those are later,
+ * separately approved sub-phases (14B/14C/14D).
+ *
+ * Deliberately no inverse `hasMany` relation was added to `ContactRequest`
+ * or `User` for this Slice — mirroring the exact existing precedent
+ * ContactRequest itself set in Phase 13A (no inverse relation to
+ * Advertisement/User either). Nothing in this Slice's Service logic needs
+ * to traverse from a ContactRequest/User instance to its Interaction;
+ * every query goes directly through `Interaction::query()`.
+ *
+ * `owner_id`/`requester_id` are stored snapshots copied from the parent
+ * ContactRequest at creation time (see App\Services\InteractionService),
+ * not derived on read via a join — same rationale as ContactRequest's own
+ * `owner_id` column.
+ *
+ * No phone, Telegram username, or released contact detail is ever a
+ * column or attribute on this model — Interaction is purely a
+ * completion/dispute/cancellation tracker; contact details remain
+ * exclusively behind App\Services\ContactRequestService::releasedContact()
+ * (Phase 13D).
+ */
+class Interaction extends Model
+{
+    /** @use HasFactory<\Database\Factories\InteractionFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'contact_request_id',
+        'owner_id',
+        'requester_id',
+        'status',
+        'owner_confirmed_at',
+        'requester_confirmed_at',
+        'completed_at',
+        'disputed_at',
+        'dispute_reason',
+        'cancelled_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => InteractionStatus::class,
+            'owner_confirmed_at' => 'datetime',
+            'requester_confirmed_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'disputed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function contactRequest(): BelongsTo
+    {
+        return $this->belongsTo(ContactRequest::class);
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requester_id');
+    }
+}

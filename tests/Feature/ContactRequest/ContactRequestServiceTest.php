@@ -8,14 +8,18 @@ use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
+use App\Models\Interaction;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\ContactRequestService;
+use App\Services\InteractionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -1091,5 +1095,56 @@ class ContactRequestServiceTest extends TestCase
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
         Http::assertNothingSent();
+    }
+
+    // ===================================================================
+    // Phase 14A — automatic Interaction creation on acceptance
+    // ===================================================================
+
+    public function test_accepting_a_request_creates_exactly_one_interaction(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $accepted = $this->service()->accept($owner, $contactRequest);
+
+        $this->assertSame(
+            1,
+            Interaction::where('contact_request_id', $accepted->id)->count()
+        );
+    }
+
+    /**
+     * Proves the atomicity guarantee documented on
+     * ContactRequestService::accept(): if Interaction creation fails for
+     * any reason, the entire transaction rolls back, so the ContactRequest
+     * reverts to and remains `pending` — never left "accepted with no
+     * Interaction."
+     */
+    public function test_interaction_creation_failure_rolls_back_the_contact_request_acceptance(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+
+        $mock = Mockery::mock(InteractionService::class);
+        $mock->shouldReceive('createFromAcceptedContactRequest')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated Interaction creation failure'));
+        $this->app->instance(InteractionService::class, $mock);
+
+        try {
+            $this->service()->accept($owner, $contactRequest);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        $fresh = $contactRequest->fresh();
+        $this->assertSame(ContactRequestStatus::Pending, $fresh->status);
+        $this->assertNull($fresh->accepted_at);
+        $this->assertSame(0, AdminAuditLog::where('action', 'contact_request.accepted')->count());
+        $this->assertSame(0, Interaction::count());
     }
 }

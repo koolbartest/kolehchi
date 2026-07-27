@@ -52,8 +52,10 @@ use Illuminate\Support\Facades\Gate;
  */
 class ContactRequestService
 {
-    public function __construct(private readonly AuditLogService $auditLog)
-    {
+    public function __construct(
+        private readonly AuditLogService $auditLog,
+        private readonly InteractionService $interactions,
+    ) {
     }
 
     /**
@@ -148,9 +150,19 @@ class ContactRequestService
     }
 
     /**
-     * Owner-only. Does not reveal or return phone/Telegram details, and
-     * does not create an Interaction — both are explicitly out of scope for
-     * this Slice.
+     * Owner-only. Does not reveal or return phone/Telegram details — that
+     * remains exclusively Phase 13D's releasedContact() gate.
+     *
+     * Phase 14A — also creates the corresponding Interaction, inside this
+     * same database transaction (see InteractionService::
+     * createFromAcceptedContactRequest()'s docblock for the full
+     * atomicity/idempotency/race-safety guarantees). If Interaction
+     * creation throws for any reason, the entire transaction rolls back —
+     * including this method's own ContactRequest transition — so the
+     * ContactRequest reverts to and remains `pending`, never left
+     * "accepted with no Interaction." Interaction creation is never
+     * triggered from anywhere else; accepting a request is the sole
+     * trigger (owner-approved decision).
      *
      * @throws AuthorizationException when the actor is inactive or is not
      *         the advertisement owner
@@ -165,9 +177,15 @@ class ContactRequestService
 
         Gate::forUser($actor)->authorize('accept', $contactRequest);
 
-        return $this->transitionPending(
-            $actor, $contactRequest, ContactRequestStatus::Accepted, 'accepted_at', 'contact_request.accepted',
-        );
+        return DB::transaction(function () use ($actor, $contactRequest) {
+            $accepted = $this->transitionPending(
+                $actor, $contactRequest, ContactRequestStatus::Accepted, 'accepted_at', 'contact_request.accepted',
+            );
+
+            $this->interactions->createFromAcceptedContactRequest($actor, $accepted);
+
+            return $accepted;
+        });
     }
 
     /**
