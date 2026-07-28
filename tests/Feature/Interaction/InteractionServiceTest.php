@@ -10,7 +10,9 @@ use App\Models\AdminAuditLog;
 use App\Models\ContactRequest;
 use App\Models\Interaction;
 use App\Models\User;
+use App\Policies\InteractionPolicy;
 use App\Services\InteractionService;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -31,10 +33,23 @@ use Tests\TestCase;
  * Livewire/Controller/API surface exists yet for any of this (Phase 14C),
  * and no staff dispute-resolution exists (Phase 14D) — these tests call
  * the Service directly, exactly like the Creation tests above them.
+ *
+ * Phase 14D adds coverage for resolveDisputeAsCompleted()/
+ * resolveDisputeAsCancelled() at the very end of this file. RoleSeeder is
+ * seeded in setUp() for every test in this class (harmless to the
+ * pre-existing 14A/14B tests, none of which assign or check roles) so the
+ * `resolve-interaction-disputes` permission and every staff role exist for
+ * the new tests below.
  */
 class InteractionServiceTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
 
     private function service(): InteractionService
     {
@@ -61,6 +76,31 @@ class InteractionServiceTest extends TestCase
             'owner_id' => ($owner ?? $this->activeUser())->id,
             'requester_id' => ($requester ?? $this->activeUser())->id,
         ]);
+    }
+
+    private function disputedInteraction(?User $owner = null, ?User $requester = null, array $overrides = []): Interaction
+    {
+        return Interaction::factory()->disputed()->create(array_merge([
+            'owner_id' => ($owner ?? $this->activeUser())->id,
+            'requester_id' => ($requester ?? $this->activeUser())->id,
+        ], $overrides));
+    }
+
+    private function staffWithDisputePermission(): User
+    {
+        $staff = User::factory()->create();
+        $staff->assignRole('moderator');
+        $staff->givePermissionTo('resolve-interaction-disputes');
+
+        return $staff;
+    }
+
+    private function staffWithoutDisputePermission(): User
+    {
+        $staff = User::factory()->create();
+        $staff->assignRole('moderator');
+
+        return $staff;
     }
 
     // -----------------------------------------------------------------
@@ -755,5 +795,281 @@ class InteractionServiceTest extends TestCase
 
         $this->assertSame(InteractionStatus::Cancelled, $interaction->fresh()->status);
         $this->assertNull($interaction->fresh()->requester_confirmed_at);
+    }
+
+    // ===================================================================
+    // Phase 14D — resolveDisputeAsCompleted() / resolveDisputeAsCancelled()
+    // ===================================================================
+
+    // -----------------------------------------------------------------
+    // Happy path
+    // -----------------------------------------------------------------
+
+    public function test_authorized_staff_can_resolve_a_dispute_as_completed(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $resolved = $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Owner provided proof of delivery.');
+
+        $this->assertSame(InteractionStatus::Completed, $resolved->status);
+        $this->assertNotNull($resolved->completed_at);
+        $this->assertSame($staff->id, $resolved->resolved_by);
+        $this->assertNotNull($resolved->resolved_at);
+        $this->assertSame('Owner provided proof of delivery.', $resolved->resolution_reason);
+    }
+
+    public function test_authorized_staff_can_resolve_a_dispute_as_cancelled(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $resolved = $this->service()->resolveDisputeAsCancelled($staff, $interaction, 'Neither party could substantiate their claim.');
+
+        $this->assertSame(InteractionStatus::Cancelled, $resolved->status);
+        $this->assertNotNull($resolved->cancelled_at);
+        $this->assertSame($staff->id, $resolved->resolved_by);
+        $this->assertNotNull($resolved->resolved_at);
+        $this->assertSame('Neither party could substantiate their claim.', $resolved->resolution_reason);
+    }
+
+    public function test_owner_role_can_resolve_a_dispute(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        $interaction = $this->disputedInteraction();
+
+        $resolved = $this->service()->resolveDisputeAsCompleted($owner, $interaction, 'Resolved directly by the platform owner.');
+
+        $this->assertSame(InteractionStatus::Completed, $resolved->status);
+    }
+
+    // -----------------------------------------------------------------
+    // Authorization
+    // -----------------------------------------------------------------
+
+    public function test_staff_without_permission_cannot_resolve_a_dispute(): void
+    {
+        $staff = $this->staffWithoutDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Attempting without the required permission.');
+    }
+
+    public function test_outsider_cannot_resolve_a_dispute(): void
+    {
+        $outsider = $this->activeUser();
+        $interaction = $this->disputedInteraction();
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->service()->resolveDisputeAsCompleted($outsider, $interaction, 'An unrelated user attempting to resolve.');
+    }
+
+    /**
+     * The core Phase 14D security requirement: a participant cannot
+     * resolve their own dispute even if they also hold a staff role that
+     * would otherwise grant them access via AppServiceProvider's global
+     * Gate::before owner/super_admin bypass —
+     * InteractionService::guardActorIsNotParticipant() exists specifically
+     * to close this gap independently of InteractionPolicy.
+     */
+    public function test_owner_participant_cannot_resolve_their_own_dispute_even_as_platform_owner(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        $requester = $this->activeUser();
+        $interaction = $this->disputedInteraction($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->service()->resolveDisputeAsCompleted($owner, $interaction, 'Trying to resolve my own dispute.');
+    }
+
+    public function test_requester_participant_with_staff_permission_cannot_resolve_their_own_dispute(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction($owner, $requester);
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->service()->resolveDisputeAsCancelled($requester, $interaction, 'Trying to resolve my own dispute.');
+    }
+
+    /**
+     * Tests App\Policies\InteractionPolicy::resolveDispute() directly,
+     * bypassing Gate::forUser() entirely — a direct Gate call would
+     * instead resolve through AppServiceProvider's global Gate::before
+     * bypass first (which grants owner/super_admin every ability not in
+     * its $selfActionSensitiveAbilities exclusion list, and
+     * 'resolveDispute' is not in that list), masking what the Policy
+     * method itself actually returns. Mirrors the exact same
+     * direct-Policy-instantiation pattern
+     * tests/Feature/Admin/RolePermissionTest.php already uses for
+     * equivalent Policy-only assertions (e.g. `(new UserPolicy)->
+     * assignRole(...)`). The real protection against the Gate::before
+     * bypass — InteractionService::guardActorIsNotParticipant() — is
+     * covered separately by
+     * test_owner_participant_cannot_resolve_their_own_dispute_even_as_platform_owner
+     * above, which calls the Service rather than the raw Gate.
+     */
+    public function test_policy_directly_denies_resolve_dispute_for_a_participant_with_staff_role(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        $interaction = $this->disputedInteraction($owner);
+
+        $this->assertFalse((new InteractionPolicy)->resolveDispute($owner, $interaction));
+    }
+
+    // -----------------------------------------------------------------
+    // Invalid transitions
+    // -----------------------------------------------------------------
+
+    public function test_active_interaction_cannot_be_resolved(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->activeInteraction();
+
+        try {
+            $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Attempting to resolve a non-disputed interaction.');
+            $this->fail('Expected InteractionException was not thrown.');
+        } catch (InteractionException $e) {
+            $this->assertSame('not_disputed', $e->reason);
+        }
+    }
+
+    public function test_completed_interaction_cannot_be_resolved(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = Interaction::factory()->completed()->create();
+
+        try {
+            $this->service()->resolveDisputeAsCancelled($staff, $interaction, 'Attempting to resolve an already completed interaction.');
+            $this->fail('Expected InteractionException was not thrown.');
+        } catch (InteractionException $e) {
+            $this->assertSame('not_disputed', $e->reason);
+        }
+    }
+
+    public function test_cancelled_interaction_cannot_be_resolved(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = Interaction::factory()->cancelled()->create();
+
+        try {
+            $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Attempting to resolve an already cancelled interaction.');
+            $this->fail('Expected InteractionException was not thrown.');
+        } catch (InteractionException $e) {
+            $this->assertSame('not_disputed', $e->reason);
+        }
+    }
+
+    public function test_a_dispute_cannot_be_resolved_more_than_once(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'First resolution, siding with completion.');
+
+        try {
+            $this->service()->resolveDisputeAsCancelled($staff, $interaction->fresh(), 'Second attempt at resolving the same dispute.');
+            $this->fail('Expected InteractionException was not thrown.');
+        } catch (InteractionException $e) {
+            $this->assertSame('not_disputed', $e->reason);
+        }
+
+        $this->assertSame(InteractionStatus::Completed, $interaction->fresh()->status);
+    }
+
+    public function test_resolved_interaction_never_returns_to_active(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $resolved = $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Resolving with completion outcome.');
+
+        $this->assertNotSame(InteractionStatus::Active, $resolved->status);
+        $this->assertContains($resolved->status, [InteractionStatus::Completed, InteractionStatus::Cancelled]);
+    }
+
+    // -----------------------------------------------------------------
+    // Transaction / locking behavior
+    // -----------------------------------------------------------------
+
+    public function test_resolve_re_reads_the_row_rather_than_trusting_a_stale_instance(): void
+    {
+        $staffA = $this->staffWithDisputePermission();
+        $staffB = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        // staffA "wins the race" and resolves first.
+        $this->service()->resolveDisputeAsCompleted($staffA, $interaction, 'First resolver wins the race.');
+
+        // staffB's stale in-memory copy still reads status=disputed.
+        try {
+            $this->service()->resolveDisputeAsCancelled($staffB, $interaction, 'Second resolver using a stale copy.');
+            $this->fail('Expected InteractionException was not thrown.');
+        } catch (InteractionException $e) {
+            $this->assertSame('not_disputed', $e->reason);
+        }
+
+        $this->assertSame(InteractionStatus::Completed, $interaction->fresh()->status);
+        $this->assertSame($staffA->id, $interaction->fresh()->resolved_by);
+    }
+
+    // -----------------------------------------------------------------
+    // Audit log
+    // -----------------------------------------------------------------
+
+    public function test_audit_log_is_written_for_resolving_as_completed(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Resolution reason for the audit log.');
+
+        $log = AdminAuditLog::where('action', 'interaction.dispute_resolved_completed')
+            ->where('subject_id', $interaction->id)
+            ->firstOrFail();
+
+        $this->assertSame($staff->id, $log->actor_user_id);
+        $this->assertSame(Interaction::class, $log->subject_type);
+        $this->assertSame('completed', $log->after_json['status']);
+        $this->assertSame($staff->id, $log->after_json['resolved_by']);
+        $this->assertSame('Resolution reason for the audit log.', $log->after_json['resolution_reason']);
+    }
+
+    public function test_audit_log_is_written_for_resolving_as_cancelled(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $interaction = $this->disputedInteraction();
+
+        $this->service()->resolveDisputeAsCancelled($staff, $interaction, 'Resolution reason for the audit log.');
+
+        $log = AdminAuditLog::where('action', 'interaction.dispute_resolved_cancelled')
+            ->where('subject_id', $interaction->id)
+            ->firstOrFail();
+
+        $this->assertSame('cancelled', $log->after_json['status']);
+    }
+
+    public function test_resolution_audit_log_never_contains_phone_or_telegram_information(): void
+    {
+        $staff = $this->staffWithDisputePermission();
+        $owner = User::factory()->create();
+        $owner->phone = '+16045550199';
+        $owner->telegram_username = 'owner_telegram_handle';
+        $owner->save();
+        $interaction = $this->disputedInteraction($owner);
+
+        $this->service()->resolveDisputeAsCompleted($staff, $interaction, 'Checking audit log privacy for this resolution.');
+
+        $log = AdminAuditLog::where('action', 'interaction.dispute_resolved_completed')->firstOrFail();
+        $this->assertStringNotContainsString('+16045550199', json_encode($log->after_json));
+        $this->assertStringNotContainsString('owner_telegram_handle', json_encode($log->after_json));
     }
 }

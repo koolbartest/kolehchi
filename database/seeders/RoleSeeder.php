@@ -36,6 +36,12 @@ class RoleSeeder extends Seeder
             // همین Permission (بدون Migration جدید) استفاده کند.
             'suspend-users',
             'warn-users',
+            // Phase 14D — گیت مجوز حل اختلاف تعامل، به‌طور صریح مستقل از
+            // نقش Admin (طبق الگوی approve-traveler-verifications، نه
+            // manage-advertisements): حل اختلاف قضاوتی روی اعتبار/رفتار دو
+            // کاربر است، نه یک تصمیم محتوایی روتین — رجوع به
+            // App\Policies\InteractionPolicy::canModerate() برای اجرای واقعی.
+            'resolve-interaction-disputes',
         ];
 
         foreach ($permissions as $permission) {

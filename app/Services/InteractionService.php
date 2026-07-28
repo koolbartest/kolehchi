@@ -40,21 +40,40 @@ use Illuminate\Support\Facades\Validator;
  * dispute() — each following the exact same architecture as
  * ContactRequestService's accept()/decline()/cancel(): an explicit $actor
  * (never Auth::user() implicitly), guardActorIsActive() as an independent
- * defense-in-depth re-check (none of the confirmCompletion/cancel/dispute
- * abilities are in AppServiceProvider's $selfActionSensitiveAbilities
- * exclusion list, so a banned/suspended owner/super_admin could otherwise
- * bypass InteractionPolicy entirely through its global Gate::before
- * shortcut), Gate::forUser($actor)->authorize(...), then a DB::transaction
- * that re-reads and locks the target Interaction row itself
- * (lockForUpdate()) — never trusting the caller-supplied $interaction
- * instance for its status/confirmation state — before checking legality
- * and writing. Still no admin/staff resolution (Phase 14D) and no
- * expiration (not approved) anywhere in this class.
+ * defense-in-depth re-check (none of this class's ability names are in
+ * AppServiceProvider's $selfActionSensitiveAbilities exclusion list, so a
+ * banned/suspended owner/super_admin could otherwise bypass
+ * InteractionPolicy entirely through its global Gate::before shortcut),
+ * Gate::forUser($actor)->authorize(...), then a DB::transaction that
+ * re-reads and locks the target Interaction row itself (lockForUpdate())
+ * — never trusting the caller-supplied $interaction instance for its
+ * status/confirmation state — before checking legality and writing.
+ *
+ * Phase 14D adds staff dispute resolution —
+ * resolveDisputeAsCompleted()/resolveDisputeAsCancelled() — the only path
+ * a `disputed` Interaction can ever leave that status through. Both reuse
+ * the existing `completed`/`cancelled` InteractionStatus values (no new
+ * enum case — owner-approved decision) and share a private
+ * transitionDisputeAsStaff() helper. Beyond guardActorIsActive() and
+ * Gate::forUser($actor)->authorize('resolveDispute', ...), both methods
+ * independently re-check that $actor is not the Interaction's own
+ * owner/requester — the same defense-in-depth reasoning as
+ * guardActorIsActive() applies here too: 'resolveDispute' is not in
+ * AppServiceProvider's $selfActionSensitiveAbilities list, so an
+ * owner/super_admin who happens to also be a participant in this specific
+ * Interaction would otherwise resolve their own dispute through that
+ * global Gate::before bypass alone (InteractionPolicy::resolveDispute()
+ * documents and enforces the same rule for every other caller, but cannot
+ * protect against that specific bypass by itself). A disputed Interaction
+ * never returns to `active` — no method in this class implements or
+ * exposes such a transition — and a resolution can never be applied twice,
+ * since both methods require the freshly locked row to still be
+ * `disputed`, which is no longer true once the first resolution commits.
  *
  * No phone, Telegram username, or released contact detail is ever read or
- * written by any method here — only status/timestamps/dispute_reason and
- * the owner_id/requester_id snapshot copied from the ContactRequest at
- * creation time.
+ * written by any method here — only status/timestamps/dispute_reason/
+ * resolution_reason and the owner_id/requester_id snapshot copied from the
+ * ContactRequest at creation time.
  */
 class InteractionService
 {
@@ -296,10 +315,123 @@ class InteractionService
         });
     }
 
+    /**
+     * Phase 14D — staff-only. Resolves a `disputed` Interaction by siding
+     * with completion: status becomes `completed`, `completed_at` is set,
+     * exactly as if both parties had confirmed — plus the resolution
+     * metadata (resolved_by/resolved_at/resolution_reason). Terminal: the
+     * resulting Interaction can never be confirmed/cancelled/disputed
+     * again (all three throw 'not_active'), and this method itself cannot
+     * be called again on the same row (it now requires 'not_disputed').
+     *
+     * $reason is expected to already be validated by the caller (the
+     * Livewire review component, required/max:500) — mirroring
+     * TravelerVerificationService::reject()'s exact convention for a
+     * staff-authored reason, not InteractionService::dispute()'s own
+     * participant-authored validation-inside-the-Service convention. See
+     * this method's class docblock for why $actor is independently
+     * re-checked as not a participant before Gate::authorize() ever runs.
+     *
+     * @throws AuthorizationException when the actor is inactive, is not
+     *         authorized staff, or is the Interaction's own owner/requester
+     * @throws InteractionException with reason 'not_disputed' when the
+     *         Interaction is not currently `disputed`
+     */
+    public function resolveDisputeAsCompleted(User $actor, Interaction $interaction, string $reason): Interaction
+    {
+        return $this->transitionDisputeAsStaff(
+            $actor,
+            $interaction,
+            InteractionStatus::Completed,
+            'completed_at',
+            'interaction.dispute_resolved_completed',
+            $reason,
+        );
+    }
+
+    /**
+     * Phase 14D — staff-only. Resolves a `disputed` Interaction by siding
+     * with cancellation: status becomes `cancelled`, `cancelled_at` is set
+     * — plus the resolution metadata. See resolveDisputeAsCompleted()'s
+     * docblock for the full shared contract (terminal, non-repeatable,
+     * reason pre-validated by the caller, participant-exclusion guard).
+     *
+     * @throws AuthorizationException when the actor is inactive, is not
+     *         authorized staff, or is the Interaction's own owner/requester
+     * @throws InteractionException with reason 'not_disputed' when the
+     *         Interaction is not currently `disputed`
+     */
+    public function resolveDisputeAsCancelled(User $actor, Interaction $interaction, string $reason): Interaction
+    {
+        return $this->transitionDisputeAsStaff(
+            $actor,
+            $interaction,
+            InteractionStatus::Cancelled,
+            'cancelled_at',
+            'interaction.dispute_resolved_cancelled',
+            $reason,
+        );
+    }
+
+    /**
+     * Shared core of resolveDisputeAsCompleted()/resolveDisputeAsCancelled().
+     * Re-reads and locks the target row itself (lockForUpdate()) inside the
+     * transaction — never trusting the caller-supplied $interaction
+     * instance — then re-checks isDisputed() against that locked copy
+     * before writing anything, exactly like every other transition method
+     * in this class and the sibling *Service classes' transitionAsStaff()/
+     * transitionAsModerator() helpers.
+     */
+    private function transitionDisputeAsStaff(
+        User $actor,
+        Interaction $interaction,
+        InteractionStatus $outcome,
+        string $outcomeTimestampColumn,
+        string $auditAction,
+        string $reason,
+    ): Interaction {
+        $this->guardActorIsActive($actor);
+        $this->guardActorIsNotParticipant($actor, $interaction);
+
+        Gate::forUser($actor)->authorize('resolveDispute', $interaction);
+
+        return DB::transaction(function () use ($actor, $interaction, $outcome, $outcomeTimestampColumn, $auditAction, $reason) {
+            $locked = Interaction::query()->whereKey($interaction->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isDisputed()) {
+                throw new InteractionException('not_disputed');
+            }
+
+            $before = $locked->only(['status', 'resolved_by', 'resolved_at', 'resolution_reason']);
+
+            $locked->forceFill([
+                'status' => $outcome,
+                $outcomeTimestampColumn => now(),
+                'resolved_by' => $actor->id,
+                'resolved_at' => now(),
+                'resolution_reason' => $reason,
+            ]);
+            $locked->save();
+
+            $after = $locked->only(['status', 'resolved_by', 'resolved_at', 'resolution_reason']);
+
+            $this->auditLog->log($actor, $auditAction, Interaction::class, $locked->id, $before, $after);
+
+            return $locked;
+        });
+    }
+
     private function guardActorIsActive(User $actor): void
     {
         if (! $actor->isActive()) {
             throw new AuthorizationException('Suspended or banned users cannot act on an interaction.');
+        }
+    }
+
+    private function guardActorIsNotParticipant(User $actor, Interaction $interaction): void
+    {
+        if ($actor->id === $interaction->owner_id || $actor->id === $interaction->requester_id) {
+            throw new AuthorizationException('A participant cannot resolve their own interaction dispute.');
         }
     }
 }

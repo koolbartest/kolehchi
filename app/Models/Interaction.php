@@ -15,9 +15,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Phase 14B adds the confirm/cancel/dispute transitions themselves
  * (App\Services\InteractionService::confirm()/cancel()/dispute()) plus
- * the status helper methods below. Staff resolution of a `disputed`
- * Interaction and any Livewire/API surface remain later, separately
- * approved sub-phases (14D/14C) — nothing here anticipates either.
+ * the status helper methods below. Phase 14C adds the participant-facing
+ * "My Interactions" Livewire surface. Phase 14D adds staff resolution of a
+ * `disputed` Interaction — App\Services\InteractionService::
+ * resolveDisputeAsCompleted()/resolveDisputeAsCancelled() — reusing the
+ * existing `completed`/`cancelled` InteractionStatus values (no new enum
+ * case) plus the `resolved_by`/`resolved_at`/`resolution_reason` columns
+ * added by that Phase's own forward-only migration. Deliberately separate
+ * from `dispute_reason` (the participant's complaint, captured at dispute
+ * time) — `resolution_reason` is the staff verdict and never overwrites
+ * it. A resolved Interaction never returns to `active`.
  *
 
  * Deliberately no inverse `hasMany` relation was added to `ContactRequest`
@@ -54,6 +61,9 @@ class Interaction extends Model
         'disputed_at',
         'dispute_reason',
         'cancelled_at',
+        'resolved_by',
+        'resolved_at',
+        'resolution_reason',
     ];
 
     protected function casts(): array
@@ -65,6 +75,7 @@ class Interaction extends Model
             'completed_at' => 'datetime',
             'disputed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'resolved_at' => 'datetime',
         ];
     }
 
@@ -81,6 +92,16 @@ class Interaction extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    /**
+     * Phase 14D — the staff member who resolved this Interaction's dispute,
+     * if any. Naming mirrors TravelerVerification::reviewedBy()'s identical
+     * precedent exactly.
+     */
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
     }
 
     public function isActive(): bool

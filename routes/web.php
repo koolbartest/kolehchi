@@ -5,6 +5,8 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Livewire\Admin\AdvertisementModeration;
 use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
+use App\Http\Livewire\Admin\InteractionDisputeModeration;
+use App\Http\Livewire\Admin\InteractionDisputeReview;
 use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\TravelerVerificationModeration;
 use App\Http\Livewire\Admin\TravelerVerificationReview;
@@ -202,6 +204,19 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     // is never captured as an {travelerVerification} parameter.
     Route::get('/traveler-verifications', TravelerVerificationModeration::class)->name('traveler-verifications');
     Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationReview::class)->name('traveler-verifications.show');
+
+    // Phase 14D — staff dispute resolution. Same pattern as the
+    // traveler-verifications group above: admin.staff is only a coarse
+    // role filter; the real restriction (owner/super_admin, or a
+    // staff member with the explicit resolve-interaction-disputes
+    // permission, and never the Interaction's own owner/requester) is
+    // enforced by InteractionPolicy::viewDisputes()/resolveDispute() in
+    // each Component's mount()/InteractionService call (see their
+    // docblocks). The show route must come after the list route so
+    // "/admin/interaction-disputes" itself is never captured as an
+    // {interaction} parameter.
+    Route::get('/interaction-disputes', InteractionDisputeModeration::class)->name('interaction-disputes');
+    Route::get('/interaction-disputes/{interaction}', InteractionDisputeReview::class)->name('interaction-disputes.show');
 });
 
 // --- PWA offline fallback ---
