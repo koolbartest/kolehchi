@@ -12,6 +12,7 @@ return [
     'nav_my_traveler_verifications' => 'درخواست‌های احرازهویت من',
     'nav_received_contact_requests' => 'درخواست‌های تماس دریافتی',
     'nav_sent_contact_requests' => 'درخواست‌های تماس ارسالی',
+    'nav_my_interactions' => 'تعاملات من',
     'nav_admin_panel' => 'پنل مدیریت',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',

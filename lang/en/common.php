@@ -12,6 +12,7 @@ return [
     'nav_my_traveler_verifications' => 'My verification requests',
     'nav_received_contact_requests' => 'Received contact requests',
     'nav_sent_contact_requests' => 'Sent contact requests',
+    'nav_my_interactions' => 'My interactions',
     'nav_admin_panel' => 'Admin Panel',
     'logout' => 'Log out',
     'welcome' => 'Welcome, :name',

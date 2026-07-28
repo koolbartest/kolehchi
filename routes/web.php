@@ -20,6 +20,7 @@ use App\Http\Livewire\Auth\Register;
 use App\Http\Livewire\Auth\ResetPassword;
 use App\Http\Livewire\ContactRequests\ReceivedRequests;
 use App\Http\Livewire\ContactRequests\SentRequests;
+use App\Http\Livewire\Interactions\MyInteractions;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\Profile\LinkTelegram;
@@ -148,6 +149,15 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // no route-ordering concern like /advertisements/create above.
     Route::get('/contact-requests/received', ReceivedRequests::class)->name('contact-requests.received');
     Route::get('/contact-requests/sent', SentRequests::class)->name('contact-requests.sent');
+
+    // Phase 14C — single unified "My Interactions" page. Ownership/
+    // visibility is entirely enforced by the Component's own query
+    // (where owner_id/requester_id = Auth::id()), same Middleware group as
+    // /contact-requests/received|sent above, no fresh protection added
+    // here. No {interaction} route parameter exists: confirm/cancel/
+    // dispute are Livewire actions, not separate routes, matching
+    // ContactRequest's identical convention.
+    Route::get('/my-interactions', MyInteractions::class)->name('interactions.mine');
 
     // Phase 2 Slice 10C-B — فرم ثبت درخواست احرازهویت مسافر. باید *قبل*
     // از یک Route جزئیات آینده مثل /traveler-verifications/{id} ثبت شود
