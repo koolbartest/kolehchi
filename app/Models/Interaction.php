@@ -8,14 +8,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Phase 14A — domain foundation only. Created automatically the instant a
+ * Phase 14A — domain foundation. Created automatically the instant a
  * ContactRequest transitions to `accepted`
  * (App\Services\ContactRequestService::accept(), same transaction — see
- * that method's and App\Services\InteractionService's docblocks). No
- * confirm/dispute/cancel transition, no admin resolution, and no
- * Livewire/API surface exists yet for this model — those are later,
- * separately approved sub-phases (14B/14C/14D).
+ * that method's and App\Services\InteractionService's docblocks).
  *
+ * Phase 14B adds the confirm/cancel/dispute transitions themselves
+ * (App\Services\InteractionService::confirm()/cancel()/dispute()) plus
+ * the status helper methods below. Staff resolution of a `disputed`
+ * Interaction and any Livewire/API surface remain later, separately
+ * approved sub-phases (14D/14C) — nothing here anticipates either.
+ *
+
  * Deliberately no inverse `hasMany` relation was added to `ContactRequest`
  * or `User` for this Slice — mirroring the exact existing precedent
  * ContactRequest itself set in Phase 13A (no inverse relation to
@@ -77,5 +81,35 @@ class Interaction extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === InteractionStatus::Active;
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->status === InteractionStatus::Completed;
+    }
+
+    public function isDisputed(): bool
+    {
+        return $this->status === InteractionStatus::Disputed;
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === InteractionStatus::Cancelled;
+    }
+
+    public function hasOwnerConfirmed(): bool
+    {
+        return $this->owner_confirmed_at !== null;
+    }
+
+    public function hasRequesterConfirmed(): bool
+    {
+        return $this->requester_confirmed_at !== null;
     }
 }
