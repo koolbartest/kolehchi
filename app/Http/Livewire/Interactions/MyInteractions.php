@@ -2,9 +2,12 @@
 
 namespace App\Http\Livewire\Interactions;
 
+use App\Enums\ReportCategory;
 use App\Exceptions\Interaction\InteractionException;
+use App\Exceptions\Report\ReportException;
 use App\Models\Interaction;
 use App\Services\InteractionService;
+use App\Services\ReportService;
 use App\Support\MaintenanceMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,6 +60,16 @@ use Livewire\WithPagination;
  * privacy docblock), and only owner:id,name / requester:id,name are ever
  * eager-loaded. Staff dispute resolution (Phase 14D) and Interaction
  * expiration are both out of scope and have no code path here.
+ *
+ * Phase 15B-B1 — adds reportInteraction(): any Interaction the current user
+ * is a participant of may be reported regardless of status (active/
+ * completed/disputed/cancelled — unlike dispute(), which only applies to an
+ * `active` row), reusing the exact same per-row array-property pattern as
+ * $disputeReasons/toggleDisputeForm() above, keyed by interaction id rather
+ * than a single component-wide property, since this list page shows many
+ * rows at once. Report is deliberately a distinct concept from dispute (see
+ * App\Models\Interaction::reports()'s own docblock) — reporting never
+ * changes the Interaction's own status/lifecycle.
  */
 class MyInteractions extends Component
 {
@@ -65,6 +78,12 @@ class MyInteractions extends Component
     public array $disputeReasons = [];
 
     public ?int $disputingInteractionId = null;
+
+    public array $reportCategories = [];
+
+    public array $reportExplanations = [];
+
+    public ?int $reportingInteractionId = null;
 
     public function confirm(InteractionService $interactionService, int $interactionId): void
     {
@@ -143,6 +162,44 @@ class MyInteractions extends Component
         $this->disputingInteractionId = null;
 
         session()->flash('interaction_status', __('interactions.dispute_success'));
+    }
+
+    public function toggleReportForm(int $interactionId): void
+    {
+        $this->reportingInteractionId = $this->reportingInteractionId === $interactionId ? null : $interactionId;
+    }
+
+    public function reportInteraction(ReportService $reportService, int $interactionId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $interaction = $this->ownedInteraction($interactionId);
+        $category = ReportCategory::tryFrom((string) ($this->reportCategories[$interactionId] ?? ''));
+
+        if (! $category) {
+            $this->addError('report', __('reports.category_required'));
+
+            return;
+        }
+
+        $explanation = $this->reportExplanations[$interactionId] ?? null;
+
+        try {
+            $reportService->submit(Auth::user(), $interaction, $category, $explanation ?: null);
+        } catch (AuthorizationException) {
+            $this->addError('report', __('reports.not_authorized'));
+
+            return;
+        } catch (ReportException $e) {
+            $this->addError('report', __('reports.'.$e->reason));
+
+            return;
+        }
+
+        unset($this->reportCategories[$interactionId], $this->reportExplanations[$interactionId]);
+        $this->reportingInteractionId = null;
+
+        session()->flash('interaction_status', __('reports.submit_success'));
     }
 
     private function ownedInteraction(int $interactionId): Interaction

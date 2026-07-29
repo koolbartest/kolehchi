@@ -3,8 +3,12 @@
 namespace App\Http\Livewire\ContactRequests;
 
 use App\Exceptions\ContactRequest\ContactRequestException;
+use App\Exceptions\UserBlock\UserBlockException;
 use App\Models\ContactRequest;
+use App\Models\User;
+use App\Models\UserBlock;
 use App\Services\ContactRequestService;
+use App\Services\UserBlockService;
 use App\Support\MaintenanceMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -68,6 +72,17 @@ class SentRequests extends Component
         session()->flash('contact_request_status', __('contact_requests.cancel_success'));
     }
 
+    /**
+     * Phase 15B-B1 — releasedContact() now also independently re-checks
+     * block status (App\Services\ContactRequestService::guardNotBlocked())
+     * and throws ContactRequestException('blocked') if either party has
+     * blocked the other, even for a request accepted long before any block
+     * existed — "never reveal contact details while either direction is
+     * actively blocked" (approved requirement). That reason is caught here
+     * exactly like every other ContactRequestException reason already is
+     * throughout this project — mapped to a safe `contact_requests.blocked`
+     * message, never left uncaught.
+     */
     public function reveal(ContactRequestService $contactRequestService, int $contactRequestId): void
     {
         $contactRequest = ContactRequest::query()
@@ -78,7 +93,57 @@ class SentRequests extends Component
             $this->revealedContacts[$contactRequestId] = $contactRequestService->releasedContact(Auth::user(), $contactRequest);
         } catch (AuthorizationException) {
             $this->addError('contact_request', __('contact_requests.not_authorized'));
+        } catch (ContactRequestException $e) {
+            $this->addError('contact_request', __('contact_requests.'.$e->reason));
         }
+    }
+
+    /**
+     * Phase 15B-B1 — blocks the owner of any request in this list. See
+     * App\Http\Livewire\ContactRequests\ReceivedRequests::blockUser()'s
+     * docblock for the shared design (this is its exact mirror, scoped to
+     * the owner rather than the requester).
+     */
+    public function blockUser(UserBlockService $userBlockService, int $userId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $target = User::findOrFail($userId);
+
+        try {
+            $userBlockService->block(Auth::user(), $target);
+        } catch (AuthorizationException) {
+            $this->addError('block', __('blocks.not_authorized'));
+
+            return;
+        } catch (UserBlockException $e) {
+            $this->addError('block', __('blocks.'.$e->reason));
+
+            return;
+        }
+
+        session()->flash('block_status', __('blocks.block_success'));
+    }
+
+    public function unblockUser(UserBlockService $userBlockService, int $userId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $target = User::findOrFail($userId);
+
+        try {
+            $userBlockService->unblock(Auth::user(), $target);
+        } catch (AuthorizationException) {
+            $this->addError('block', __('blocks.not_authorized'));
+
+            return;
+        } catch (UserBlockException $e) {
+            $this->addError('block', __('blocks.'.$e->reason));
+
+            return;
+        }
+
+        session()->flash('block_status', __('blocks.unblock_success'));
     }
 
     public function render()
@@ -89,7 +154,18 @@ class SentRequests extends Component
             ->latest()
             ->paginate(10);
 
-        return view('livewire.contact-requests.sent-requests', ['contactRequests' => $contactRequests])
-            ->layout('layouts.app');
+        $blockedUserIds = UserBlock::query()
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('blocker_id', Auth::id())->orWhere('blocked_id', Auth::id());
+            })
+            ->get()
+            ->map(fn (UserBlock $block) => $block->blocker_id === Auth::id() ? $block->blocked_id : $block->blocker_id)
+            ->all();
+
+        return view('livewire.contact-requests.sent-requests', [
+            'contactRequests' => $contactRequests,
+            'blockedUserIds' => $blockedUserIds,
+        ])->layout('layouts.app');
     }
 }

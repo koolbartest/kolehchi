@@ -7,7 +7,17 @@
         </p>
     @endif
 
+    @if (session('block_status'))
+        <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 mb-4">
+            {{ session('block_status') }}
+        </p>
+    @endif
+
     @error('contact_request')
+        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+    @enderror
+
+    @error('block')
         <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
@@ -74,6 +84,32 @@
                             @endif
                         </div>
                     @endif
+
+                    <div class="mt-2 flex items-center gap-2 text-sm">
+                        @if(in_array($contactRequest->owner_id, $blockedUserIds))
+                            <span class="text-xs text-gray-500">{{ __('blocks.blocked_status_label') }}</span>
+                            <button
+                                type="button"
+                                wire:click="unblockUser({{ $contactRequest->owner_id }})"
+                                wire:loading.attr="disabled"
+                                wire:target="unblockUser({{ $contactRequest->owner_id }})"
+                                class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                            >
+                                {{ __('blocks.unblock_button') }}
+                            </button>
+                        @else
+                            <button
+                                type="button"
+                                wire:click="blockUser({{ $contactRequest->owner_id }})"
+                                wire:confirm="{{ __('blocks.confirm_message') }}"
+                                wire:loading.attr="disabled"
+                                wire:target="blockUser({{ $contactRequest->owner_id }})"
+                                class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                            >
+                                {{ __('blocks.block_button') }}
+                            </button>
+                        @endif
+                    </div>
                 </div>
             @endforeach
         </div>

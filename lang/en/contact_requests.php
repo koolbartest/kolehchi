@@ -26,6 +26,10 @@ return [
     'duplicate_pending_request' => 'You already have a pending contact request for this advertisement.',
     'not_pending' => 'This contact request can no longer be updated.',
     'expired' => 'This contact request has expired and can no longer be updated.',
+    // Phase 15B-B1 — App\Services\ContactRequestService's guardNotBlocked()
+    // reason (request()/accept()/releasedContact()); never mentions which
+    // direction blocked the other.
+    'blocked' => 'This action is not available between you and this user.',
 
     'received_title' => 'Received Contact Requests',
     'sent_title' => 'Sent Contact Requests',

@@ -35,10 +35,20 @@
             {{ __('advertisements.posted_by', ['name' => $advertisement->user?->name ?? __('advertisements.unknown_owner')]) }}
         </p>
 
+        @if (session('block_status'))
+            <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3 text-sm">
+                {{ session('block_status') }}
+            </p>
+        @endif
+
         @auth
             @if(auth()->user()->hasVerifiedEmail() && auth()->id() !== $advertisement->user_id)
                 <div class="pt-3 border-t">
-                    @if($contactRequestSubmitted)
+                    @if($isOwnerBlocked)
+                        <p class="text-gray-600 bg-gray-50 border border-gray-200 rounded p-3 text-sm">
+                            {{ __('blocks.blocked_status_label') }}
+                        </p>
+                    @elseif($contactRequestSubmitted)
                         <p class="text-green-700 bg-green-50 border border-green-200 rounded p-3">
                             {{ __('contact_requests.success') }}
                         </p>
@@ -63,6 +73,73 @@
                         @enderror
                     @endif
                 </div>
+
+                <div class="pt-3 border-t flex flex-wrap items-center gap-3 text-sm">
+                    @if($isOwnerBlocked)
+                        <button
+                            type="button"
+                            wire:click="unblockOwner"
+                            wire:loading.attr="disabled"
+                            wire:target="unblockOwner"
+                            class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                        >
+                            {{ __('blocks.unblock_button') }}
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            wire:click="blockOwner"
+                            wire:confirm="{{ __('blocks.confirm_message') }}"
+                            wire:loading.attr="disabled"
+                            wire:target="blockOwner"
+                            class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                        >
+                            {{ __('blocks.block_button') }}
+                        </button>
+                    @endif
+
+                    @if($userReportSubmitted)
+                        <span class="text-xs text-green-700">{{ __('reports.submit_success') }}</span>
+                    @else
+                        <button type="button" wire:click="toggleUserReportForm" class="text-xs text-gray-600 underline">
+                            {{ __('reports.report_user_button') }}
+                        </button>
+                    @endif
+
+                    @if($adReportSubmitted)
+                        <span class="text-xs text-green-700">{{ __('reports.submit_success') }}</span>
+                    @else
+                        <button type="button" wire:click="toggleAdReportForm" class="text-xs text-gray-600 underline">
+                            {{ __('reports.report_advertisement_button') }}
+                        </button>
+                    @endif
+                </div>
+
+                @error('block')
+                    <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                @enderror
+
+                @if($showUserReportForm && ! $userReportSubmitted)
+                    @include('livewire.partials.report-form', [
+                        'categoryModel' => 'userReportCategory',
+                        'explanationModel' => 'userReportExplanation',
+                        'submitAction' => 'submitUserReport',
+                        'cancelAction' => 'toggleUserReportForm',
+                        'errorKey' => 'user_report',
+                        'idSuffix' => 'user',
+                    ])
+                @endif
+
+                @if($showAdReportForm && ! $adReportSubmitted)
+                    @include('livewire.partials.report-form', [
+                        'categoryModel' => 'adReportCategory',
+                        'explanationModel' => 'adReportExplanation',
+                        'submitAction' => 'submitAdvertisementReport',
+                        'cancelAction' => 'toggleAdReportForm',
+                        'errorKey' => 'ad_report',
+                        'idSuffix' => 'ad',
+                    ])
+                @endif
             @endif
         @else
             <div class="pt-3 border-t">

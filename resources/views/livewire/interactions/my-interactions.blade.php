@@ -66,6 +66,23 @@
                         </p>
                     @endif
 
+                    <div class="mb-2">
+                        <button type="button" wire:click="toggleReportForm({{ $interaction->id }})" class="text-xs text-gray-600 underline">
+                            {{ __('reports.report_interaction_button') }}
+                        </button>
+                    </div>
+
+                    @if($reportingInteractionId === $interaction->id)
+                        @include('livewire.partials.report-form', [
+                            'categoryModel' => 'reportCategories.'.$interaction->id,
+                            'explanationModel' => 'reportExplanations.'.$interaction->id,
+                            'submitAction' => 'reportInteraction('.$interaction->id.')',
+                            'cancelAction' => 'toggleReportForm('.$interaction->id.')',
+                            'errorKey' => 'report',
+                            'idSuffix' => 'interaction-'.$interaction->id,
+                        ])
+                    @endif
+
                     @if($interaction->isActive())
                         <div class="flex flex-wrap items-center gap-3 text-sm">
                             <button

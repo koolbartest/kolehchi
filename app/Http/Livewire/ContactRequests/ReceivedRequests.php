@@ -3,8 +3,12 @@
 namespace App\Http\Livewire\ContactRequests;
 
 use App\Exceptions\ContactRequest\ContactRequestException;
+use App\Exceptions\UserBlock\UserBlockException;
 use App\Models\ContactRequest;
+use App\Models\User;
+use App\Models\UserBlock;
 use App\Services\ContactRequestService;
+use App\Services\UserBlockService;
 use App\Support\MaintenanceMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -86,6 +90,56 @@ class ReceivedRequests extends Component
         session()->flash('contact_request_status', __('contact_requests.decline_success'));
     }
 
+    /**
+     * Phase 15B-B1 — blocks the requester of any request in this list
+     * (whether pending or historical), targeting a plain $userId rather
+     * than a ContactRequest row, since blocking is a relationship between
+     * two users, not scoped to one request. UserBlockPolicy/UserBlockService
+     * decide the actual legality; this method only resolves the target and
+     * maps the two exceptions they can throw.
+     */
+    public function blockUser(UserBlockService $userBlockService, int $userId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $target = User::findOrFail($userId);
+
+        try {
+            $userBlockService->block(Auth::user(), $target);
+        } catch (AuthorizationException) {
+            $this->addError('block', __('blocks.not_authorized'));
+
+            return;
+        } catch (UserBlockException $e) {
+            $this->addError('block', __('blocks.'.$e->reason));
+
+            return;
+        }
+
+        session()->flash('block_status', __('blocks.block_success'));
+    }
+
+    public function unblockUser(UserBlockService $userBlockService, int $userId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $target = User::findOrFail($userId);
+
+        try {
+            $userBlockService->unblock(Auth::user(), $target);
+        } catch (AuthorizationException) {
+            $this->addError('block', __('blocks.not_authorized'));
+
+            return;
+        } catch (UserBlockException $e) {
+            $this->addError('block', __('blocks.'.$e->reason));
+
+            return;
+        }
+
+        session()->flash('block_status', __('blocks.unblock_success'));
+    }
+
     public function render()
     {
         $contactRequests = ContactRequest::query()
@@ -94,7 +148,21 @@ class ReceivedRequests extends Component
             ->latest()
             ->paginate(10);
 
-        return view('livewire.contact-requests.received-requests', ['contactRequests' => $contactRequests])
-            ->layout('layouts.app');
+        // Display-only hint (same non-authoritative role as
+        // Advertisements\Show::$isOwnerBlocked) — a single query per page
+        // load rather than one isBlocked() call per row.
+        $blockedUserIds = UserBlock::query()
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->where('blocker_id', Auth::id())->orWhere('blocked_id', Auth::id());
+            })
+            ->get()
+            ->map(fn (UserBlock $block) => $block->blocker_id === Auth::id() ? $block->blocked_id : $block->blocker_id)
+            ->all();
+
+        return view('livewire.contact-requests.received-requests', [
+            'contactRequests' => $contactRequests,
+            'blockedUserIds' => $blockedUserIds,
+        ])->layout('layouts.app');
     }
 }
