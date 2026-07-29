@@ -6,16 +6,21 @@ use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
 use App\Models\Interaction;
+use App\Models\Report;
 use App\Models\Setting;
 use App\Models\TravelerVerification;
 use App\Models\User;
+use App\Models\UserBlock;
 use App\Policies\AdvertisementPolicy;
 use App\Policies\AuditLogPolicy;
 use App\Policies\ContactRequestPolicy;
 use App\Policies\InteractionPolicy;
+use App\Policies\ReportPolicy;
 use App\Policies\SettingPolicy;
 use App\Policies\TravelerVerificationPolicy;
+use App\Policies\UserBlockPolicy;
 use App\Policies\UserPolicy;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -36,6 +41,36 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TravelerVerification::class, TravelerVerificationPolicy::class);
         Gate::policy(ContactRequest::class, ContactRequestPolicy::class);
         Gate::policy(Interaction::class, InteractionPolicy::class);
+        Gate::policy(Report::class, ReportPolicy::class);
+        Gate::policy(UserBlock::class, UserBlockPolicy::class);
+
+        // Phase 15B-A — the first polymorphic relation in this project
+        // (App\Models\Report::reportable()). An explicit, non-enforcing
+        // morph map is registered for Advertisement/Interaction so
+        // `reports.reportable_type` stores short, stable aliases instead of
+        // the raw FQCN for those two — a future class rename/move would
+        // otherwise silently break every existing report row against them.
+        //
+        // `User` is deliberately NOT included here, and Relation::morphMap()
+        // (not the stricter enforceMorphMap()) is used: Laravel Sanctum's
+        // own `PersonalAccessToken.tokenable` is also a morphTo relation
+        // targeting User, and getMorphClass() resolves purely from the
+        // target model's own class — irrespective of which relation is
+        // asking. Mapping User here would silently change every new
+        // personal_access_tokens.tokenable_type value from the raw FQCN to
+        // an alias too (breaking any code/tests querying it by
+        // `User::class`), and enforceMorphMap()'s strict mode would instead
+        // throw outright on token creation, since User still wouldn't be a
+        // registered key. A Report against a User target therefore falls
+        // back to storing the raw FQCN for `reportable_type` — functionally
+        // correct (round-trips exactly like any morph map miss already does
+        // by design), just not aliased, and this is the one accepted
+        // deviation from this Phase's approved "aliases, not FQCNs" design
+        // note.
+        Relation::morphMap([
+            'advertisement' => Advertisement::class,
+            'interaction' => Interaction::class,
+        ]);
 
         // رفع اشکال Revision 3 مورد ۶: طبق ROLE_PERMISSION_MATRIX.md ستون
         // Owner و Super Admin در همه ردیف‌ها «✓» (دسترسی کامل) است. قبلاً

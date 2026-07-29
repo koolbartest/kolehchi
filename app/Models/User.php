@@ -7,7 +7,9 @@ use App\Notifications\VerifyEmailNotification;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -72,6 +74,45 @@ class User extends Authenticatable implements MustVerifyEmail
     public function profile(): HasOne
     {
         return $this->hasOne(Profile::class);
+    }
+
+    /**
+     * Phase 15B-A — Reports this user has submitted about others (any
+     * target type). No inverse-side moderation UI/query surface consumes
+     * this yet (Phase 15B-C) — added now purely as the required domain
+     * relationship.
+     */
+    public function reportsSubmitted(): HasMany
+    {
+        return $this->hasMany(Report::class, 'reporter_id');
+    }
+
+    /**
+     * Phase 15B-A — Reports where this user themselves is the reported
+     * target (as opposed to an Advertisement or Interaction they're
+     * connected to). Polymorphic — resolves via the morph map registered in
+     * App\Providers\AppServiceProvider.
+     */
+    public function reportsReceived(): MorphMany
+    {
+        return $this->morphMany(Report::class, 'reportable');
+    }
+
+    /**
+     * Phase 15B-A — UserBlock rows this user created (they are the
+     * blocker). App\Services\UserBlockService is the sole write path.
+     */
+    public function blocksInitiated(): HasMany
+    {
+        return $this->hasMany(UserBlock::class, 'blocker_id');
+    }
+
+    /**
+     * Phase 15B-A — UserBlock rows where this user is the blocked party.
+     */
+    public function blocksReceived(): HasMany
+    {
+        return $this->hasMany(UserBlock::class, 'blocked_id');
     }
 
     /**

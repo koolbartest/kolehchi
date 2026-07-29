@@ -13,6 +13,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\ContactRequestService;
 use App\Services\InteractionService;
+use App\Services\UserBlockService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -1146,5 +1147,206 @@ class ContactRequestServiceTest extends TestCase
         $this->assertNull($fresh->accepted_at);
         $this->assertSame(0, AdminAuditLog::where('action', 'contact_request.accepted')->count());
         $this->assertSame(0, Interaction::count());
+    }
+
+    // ===================================================================
+    // Phase 15B-A — blocking integration
+    // ===================================================================
+
+    private function blockService(): UserBlockService
+    {
+        return app(UserBlockService::class);
+    }
+
+    // -------------------------------------------------------------
+    // request() — bidirectional prevention
+    // -------------------------------------------------------------
+
+    public function test_requester_cannot_create_a_request_when_they_blocked_the_owner(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $advertisement = $this->publishedAdvertisement($owner);
+        $this->blockService()->block($requester, $owner);
+
+        try {
+            $this->service()->request($requester, $advertisement);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('blocked', $e->reason);
+        }
+
+        $this->assertSame(0, ContactRequest::count());
+    }
+
+    public function test_requester_cannot_create_a_request_when_the_owner_blocked_them(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $advertisement = $this->publishedAdvertisement($owner);
+        $this->blockService()->block($owner, $requester);
+
+        try {
+            $this->service()->request($requester, $advertisement);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('blocked', $e->reason);
+        }
+
+        $this->assertSame(0, ContactRequest::count());
+    }
+
+    public function test_unrelated_block_does_not_prevent_a_new_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $unrelated = $this->activeUser();
+        $advertisement = $this->publishedAdvertisement($owner);
+        $this->blockService()->block($requester, $unrelated);
+
+        $contactRequest = $this->service()->request($requester, $advertisement);
+
+        $this->assertSame(ContactRequestStatus::Pending, $contactRequest->status);
+    }
+
+    public function test_unblocking_restores_the_ability_to_create_a_new_request(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $advertisement = $this->publishedAdvertisement($owner);
+        $this->blockService()->block($owner, $requester);
+        $this->blockService()->unblock($owner, $requester);
+
+        $contactRequest = $this->service()->request($requester, $advertisement);
+
+        $this->assertSame(ContactRequestStatus::Pending, $contactRequest->status);
+    }
+
+    // -------------------------------------------------------------
+    // accept() — cannot accept a pending request created before a block
+    // -------------------------------------------------------------
+
+    public function test_owner_cannot_accept_a_pending_request_after_blocking_the_requester(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+        $this->blockService()->block($owner, $requester);
+
+        try {
+            $this->service()->accept($owner, $contactRequest->fresh());
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('blocked', $e->reason);
+        }
+    }
+
+    public function test_owner_cannot_accept_a_pending_request_after_the_requester_blocked_them(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+        $this->blockService()->block($requester, $owner);
+
+        $this->expectException(ContactRequestException::class);
+        $this->service()->accept($owner, $contactRequest->fresh());
+    }
+
+    /**
+     * App\Services\UserBlockService::block() already cancels this exact
+     * pending request the instant the block is created (see
+     * tests/Feature/UserBlock/UserBlockServiceTest.php) — so by the time
+     * accept() is attempted, the row is already `cancelled`, not `pending`.
+     * guardNotBlocked() still runs first inside accept() regardless (see
+     * this class's own docblock) and throws 'blocked' before the
+     * transaction's own 'not_pending' check is ever reached — this test
+     * documents that the two users being blocked is what accept() reports,
+     * even though the row itself is independently no longer pending either.
+     */
+    public function test_pending_request_already_cancelled_by_a_block_cannot_be_accepted(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+        $this->blockService()->block($owner, $requester);
+
+        $this->assertSame(ContactRequestStatus::Cancelled, $contactRequest->fresh()->status);
+
+        try {
+            $this->service()->accept($owner, $contactRequest->fresh());
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('blocked', $e->reason);
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Accepted requests / Interactions are historically intact
+    // -------------------------------------------------------------
+
+    public function test_accepting_before_a_block_leaves_the_acceptance_intact(): void
+    {
+        $owner = $this->activeUser();
+        $requester = $this->activeUser();
+        $contactRequest = $this->pendingContactRequest($owner, $requester);
+        $accepted = $this->service()->accept($owner, $contactRequest);
+
+        $this->blockService()->block($owner, $requester);
+
+        $this->assertSame(ContactRequestStatus::Accepted, $accepted->fresh()->status);
+    }
+
+    // -------------------------------------------------------------
+    // releasedContact() — re-checked at access time
+    // -------------------------------------------------------------
+
+    public function test_released_contact_is_denied_once_the_owner_blocks_the_requester(): void
+    {
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+        $this->blockService()->block($owner, $requester);
+
+        try {
+            $this->service()->releasedContact($requester, $contactRequest);
+            $this->fail('Expected ContactRequestException was not thrown.');
+        } catch (ContactRequestException $e) {
+            $this->assertSame('blocked', $e->reason);
+        }
+    }
+
+    public function test_released_contact_is_denied_once_the_requester_blocks_the_owner(): void
+    {
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+        $this->blockService()->block($requester, $owner);
+
+        $this->expectException(ContactRequestException::class);
+        $this->service()->releasedContact($requester, $contactRequest);
+    }
+
+    /**
+     * Unblocking must not proactively re-expose anything — it simply makes
+     * the next live releasedContact() call succeed normally again, exactly
+     * as if no block had ever existed, honouring the owner's Profile
+     * preference the same way every other releasedContact() test does.
+     */
+    public function test_released_contact_works_again_after_unblocking(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
+        $owner->save();
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+        $this->blockService()->block($owner, $requester);
+        $this->blockService()->unblock($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNotNull($result['phone']);
     }
 }

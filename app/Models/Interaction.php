@@ -6,6 +6,7 @@ use App\Enums\InteractionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Phase 14A — domain foundation. Created automatically the instant a
@@ -92,6 +93,19 @@ class Interaction extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    /**
+     * Phase 15B-A — Reports filed against this interaction (abuse/fraud/
+     * impersonation/harassment/unsafe-behavior/policy-violation between the
+     * two participants) — distinct from a `dispute` (disagreement about the
+     * transaction itself, App\Services\InteractionService::dispute()).
+     * Polymorphic — resolves via the morph map registered in
+     * App\Providers\AppServiceProvider.
+     */
+    public function reports(): MorphMany
+    {
+        return $this->morphMany(Report::class, 'reportable');
     }
 
     /**

@@ -49,12 +49,31 @@ use Illuminate\Support\Facades\Gate;
  * that is still `pending` in the database but whose `expires_at` has
  * already passed — no scheduled sweep exists yet to flip such rows to
  * `expired` (that is explicitly deferred, not part of this Slice).
+ *
+ * Phase 15B-A — request()/accept()/releasedContact() each independently
+ * re-check UserBlockService::isBlocked() between the two users involved,
+ * throwing ContactRequestException('blocked') if either has blocked the
+ * other — the same defense-in-depth idiom as guardActorIsActive(), so a
+ * stale UI (or a Web/Telegram/API caller bypassing any Policy-level check
+ * entirely) can never create/accept a request or read released contact
+ * details between two blocked users. accept()'s check uses
+ * $contactRequest->owner_id/requester_id directly rather than a fresh lock
+ * — safe because those two columns are immutable snapshots set once at
+ * creation (see ContactRequest's own docblock) and never change afterward,
+ * so no race exists for reading them specifically before the transaction
+ * opens. Blocking never affects decline()/cancel() (approved scope) and
+ * never affects an already-`accepted` request or its Interaction.
+ * App\Services\UserBlockService is injected for isBlocked() only — this
+ * class never delegates pending-request cancellation to it or vice versa
+ * (see that class's own docblock for why: injecting each Service into the
+ * other would be a circular dependency Laravel's container cannot resolve).
  */
 class ContactRequestService
 {
     public function __construct(
         private readonly AuditLogService $auditLog,
         private readonly InteractionService $interactions,
+        private readonly UserBlockService $userBlocks,
     ) {
     }
 
@@ -111,6 +130,8 @@ class ContactRequestService
             if (! $lockedAdvertisement->isPubliclyVisible()) {
                 throw new ContactRequestException('advertisement_not_available');
             }
+
+            $this->guardNotBlocked($requester, $lockedAdvertisement->user_id);
 
             $duplicatePendingExists = ContactRequest::query()
                 ->where('advertisement_id', $lockedAdvertisement->id)
@@ -176,6 +197,8 @@ class ContactRequestService
         $this->guardActorIsActive($actor);
 
         Gate::forUser($actor)->authorize('accept', $contactRequest);
+
+        $this->guardNotBlocked($actor, $contactRequest->requester_id);
 
         return DB::transaction(function () use ($actor, $contactRequest) {
             $accepted = $this->transitionPending(
@@ -256,6 +279,8 @@ class ContactRequestService
         $this->guardActorIsActive($actor);
 
         Gate::forUser($actor)->authorize('viewContactDetails', $contactRequest);
+
+        $this->guardNotBlocked($actor, $contactRequest->owner_id);
 
         $owner = User::query()->with('profile')->find($contactRequest->owner_id);
         $profile = $owner?->profile;
@@ -405,6 +430,26 @@ class ContactRequestService
     {
         if (! $actor->isActive()) {
             throw new AuthorizationException('Suspended or banned users cannot request contact.');
+        }
+    }
+
+    /**
+     * Phase 15B-A — independent re-check for every ContactRequest action
+     * that creates a new connection or discloses contact details between
+     * two specific users (see this class's own docblock for exactly which
+     * methods call this and why). A missing $otherUserId (a genuine
+     * check-then-act race — the other user's row was deleted between the
+     * caller resolving it and this check running) is treated as "not
+     * blocked" rather than an error: there is no block to enforce against a
+     * user who no longer exists, and the surrounding method's own
+     * not-found/expired checks are what actually guard that case.
+     */
+    private function guardNotBlocked(User $actor, int $otherUserId): void
+    {
+        $other = User::query()->find($otherUserId);
+
+        if ($other && $this->userBlocks->isBlocked($actor, $other)) {
+            throw new ContactRequestException('blocked');
         }
     }
 }

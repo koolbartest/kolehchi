@@ -42,6 +42,13 @@ class RoleSeeder extends Seeder
             // کاربر است، نه یک تصمیم محتوایی روتین — رجوع به
             // App\Policies\InteractionPolicy::canModerate() برای اجرای واقعی.
             'resolve-interaction-disputes',
+            // Phase 15B-A — گیت دید مدیریتی گزارش‌ها (Report)، طبق همان
+            // الگوی resolve-interaction-disputes/approve-traveler-verifications:
+            // مستقل از نقش Admin — رجوع به App\Policies\ReportPolicy::
+            // canModerate() برای اجرای واقعی. هیچ متد Transition واقعی
+            // (resolve/dismiss) هنوز روی این Permission متکی نیست — فقط
+            // پایه دامنه (Phase 15B-A)؛ چرخه مدیریتی واقعی در Phase 15B-C.
+            'moderate-reports',
         ];
 
         foreach ($permissions as $permission) {
