@@ -7,6 +7,8 @@ use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\InteractionDisputeModeration;
 use App\Http\Livewire\Admin\InteractionDisputeReview;
+use App\Http\Livewire\Admin\ReportModeration;
+use App\Http\Livewire\Admin\ReportReview;
 use App\Http\Livewire\Admin\SettingsManager;
 use App\Http\Livewire\Admin\TravelerVerificationModeration;
 use App\Http\Livewire\Admin\TravelerVerificationReview;
@@ -217,6 +219,16 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     // {interaction} parameter.
     Route::get('/interaction-disputes', InteractionDisputeModeration::class)->name('interaction-disputes');
     Route::get('/interaction-disputes/{interaction}', InteractionDisputeReview::class)->name('interaction-disputes.show');
+
+    // Phase 15B-C — staff Report moderation. Same pattern as the
+    // interaction-disputes group above: admin.staff is only a coarse role
+    // filter; the real restriction (owner/super_admin, or a staff member
+    // with the explicit moderate-reports permission) is enforced by
+    // ReportPolicy::viewAny() in each Component's mount() (see their
+    // docblocks). The show route must come after the list route so
+    // "/admin/reports" itself is never captured as a {report} parameter.
+    Route::get('/reports', ReportModeration::class)->name('reports');
+    Route::get('/reports/{report}', ReportReview::class)->name('reports.show');
 });
 
 // --- PWA offline fallback ---

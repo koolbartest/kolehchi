@@ -53,6 +53,9 @@
             @can('viewDisputes', \App\Models\Interaction::class)
                 <a class="block py-1" href="{{ route('admin.interaction-disputes') }}" @click="sidebarOpen = false">{{ __('admin.nav_interaction_disputes') }}</a>
             @endcan
+            @can('viewAny', \App\Models\Report::class)
+                <a class="block py-1" href="{{ route('admin.reports') }}" @click="sidebarOpen = false">{{ __('admin.nav_reports') }}</a>
+            @endcan
             <a class="block py-1" href="{{ route('admin.settings') }}" @click="sidebarOpen = false">{{ __('admin.nav_settings') }}</a>
             <a class="block py-1" href="{{ route('admin.audit-log') }}" @click="sidebarOpen = false">{{ __('admin.nav_audit_log') }}</a>
             <a class="block py-1" href="{{ route('dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_back_to_site') }}</a>

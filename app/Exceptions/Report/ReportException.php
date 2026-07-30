@@ -24,6 +24,14 @@ use RuntimeException;
  *  - 'explanation_invalid': the optional $explanation exceeded the safe
  *    length limit.
  *
+ * Phase 15B-C — also thrown by ReportService's staff moderation transitions
+ * (markUnderReview()/resolve()/dismiss()):
+ *  - 'not_open': markUnderReview() attempted on a report that is not
+ *    currently `open` (already under_review, or already terminal).
+ *  - 'not_actionable': resolve()/dismiss() attempted on a report that is
+ *    already `resolved` or `dismissed` — a terminal report can never
+ *    transition again, from either method.
+ *
  * Unauthorized-target rejection (self-report; reporting an
  * Advertisement/Interaction the actor has no standing on) is deliberately
  * NOT one of these reasons — that is an authorization decision

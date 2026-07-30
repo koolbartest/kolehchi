@@ -44,6 +44,33 @@ use Illuminate\Support\Facades\Validator;
  *
  * No phone, Telegram username, released contact detail, or identity
  * document is ever read or written by this class.
+ *
+ * Phase 15B-C — adds the staff moderation lifecycle: markUnderReview(),
+ * resolve(), dismiss(). Each independently re-checks
+ * Gate::forUser($actor)->authorize(...) inside this Service (same approved
+ * requirement as submit() — a Web/Telegram/API caller can never bypass
+ * moderation authorization by calling this Service directly), then
+ * DB::transaction + lockForUpdate() re-reads the row fresh before writing,
+ * exactly like every other transition method in this project.
+ * resolve()/dismiss() share a private transitionAsStaff() helper — mirrors
+ * TravelerVerificationService::transitionAsStaff()'s identical shape —
+ * accepting `open` OR `under_review` as the valid source state and
+ * rejecting an already-terminal (resolved/dismissed) report with
+ * 'not_actionable', so a resolved/dismissed report can never transition
+ * again through either method. $resolutionNotes is optional and is
+ * expected to already be validated by the caller (the Livewire review
+ * component, nullable/max:1000) — mirrors
+ * TravelerVerificationService::reject()'s exact staff-authored-reason
+ * convention, not submit()'s own participant-authored validate-inside-the-
+ * Service convention, since the caller here is always trusted staff.
+ *
+ * Audit metadata for these three methods deliberately never includes
+ * $resolutionNotes (or the report's own reporter-authored category/
+ * explanation) — an explicit, approved requirement for this domain,
+ * distinct from InteractionService::resolveDisputeAsCompleted()'s own
+ * precedent of including resolution_reason in its audit entry. Only
+ * status/resolved_by/resolved_at (safe identifiers and timestamps) are
+ * ever recorded.
  */
 class ReportService
 {
@@ -125,6 +152,119 @@ class ReportService
             );
 
             return $report;
+        });
+    }
+
+    /**
+     * Staff-only. The sole path an `open` report may become `under_review`
+     * through. Never applies to a report that is already `under_review` or
+     * already terminal (resolved/dismissed) — both re-attempts throw
+     * 'not_open' rather than silently succeeding.
+     *
+     * @throws AuthorizationException when the actor is inactive or lacks
+     *         the `moderate-reports` permission (and is not owner/super_admin)
+     * @throws ReportException with reason 'not_open' when the report is not
+     *         currently `open`
+     */
+    public function markUnderReview(User $actor, Report $report): Report
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('markUnderReview', $report);
+
+        return DB::transaction(function () use ($actor, $report) {
+            $locked = Report::query()->whereKey($report->id)->lockForUpdate()->first();
+
+            if (! $locked || ! $locked->isOpen()) {
+                throw new ReportException('not_open');
+            }
+
+            $before = $locked->only(['status']);
+
+            $locked->forceFill(['status' => ReportStatus::UnderReview]);
+            $locked->save();
+
+            $after = $locked->only(['status']);
+
+            $this->auditLog->log($actor, 'report.under_review', Report::class, $locked->id, $before, $after);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Staff-only. Resolves an `open` or `under_review` report — see
+     * transitionAsStaff() for the full shared contract (terminal,
+     * non-repeatable, $resolutionNotes pre-validated by the caller, never
+     * audited).
+     *
+     * @throws AuthorizationException when the actor is inactive or lacks
+     *         the `moderate-reports` permission
+     * @throws ReportException with reason 'not_actionable' when the report
+     *         is already `resolved` or `dismissed`
+     */
+    public function resolve(User $actor, Report $report, ?string $resolutionNotes = null): Report
+    {
+        return $this->transitionAsStaff($actor, $report, ReportStatus::Resolved, 'resolve', 'report.resolved', $resolutionNotes);
+    }
+
+    /**
+     * Staff-only. Dismisses an `open` or `under_review` report — see
+     * transitionAsStaff() for the full shared contract.
+     *
+     * @throws AuthorizationException when the actor is inactive or lacks
+     *         the `moderate-reports` permission
+     * @throws ReportException with reason 'not_actionable' when the report
+     *         is already `resolved` or `dismissed`
+     */
+    public function dismiss(User $actor, Report $report, ?string $resolutionNotes = null): Report
+    {
+        return $this->transitionAsStaff($actor, $report, ReportStatus::Dismissed, 'dismiss', 'report.dismissed', $resolutionNotes);
+    }
+
+    /**
+     * Shared core of resolve()/dismiss() — re-reads and locks the target row
+     * itself (lockForUpdate()) inside the transaction, never trusting the
+     * caller-supplied $report instance, and re-checks the row is still
+     * `open` or `under_review` before writing anything — the same
+     * lock-then-recheck idiom every other transition method in this project
+     * uses. Never writes or audits $resolutionNotes' sibling fields
+     * (category/explanation) — only status/resolved_by/resolved_at change.
+     */
+    private function transitionAsStaff(
+        User $actor,
+        Report $report,
+        ReportStatus $outcome,
+        string $ability,
+        string $auditAction,
+        ?string $resolutionNotes,
+    ): Report {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize($ability, $report);
+
+        return DB::transaction(function () use ($actor, $report, $outcome, $auditAction, $resolutionNotes) {
+            $locked = Report::query()->whereKey($report->id)->lockForUpdate()->first();
+
+            if (! $locked || (! $locked->isOpen() && ! $locked->isUnderReview())) {
+                throw new ReportException('not_actionable');
+            }
+
+            $before = $locked->only(['status']);
+
+            $locked->forceFill([
+                'status' => $outcome,
+                'resolved_by' => $actor->id,
+                'resolved_at' => now(),
+                'resolution_notes' => $resolutionNotes,
+            ]);
+            $locked->save();
+
+            $after = $locked->only(['status', 'resolved_by', 'resolved_at']);
+
+            $this->auditLog->log($actor, $auditAction, Report::class, $locked->id, $before, $after);
+
+            return $locked;
         });
     }
 

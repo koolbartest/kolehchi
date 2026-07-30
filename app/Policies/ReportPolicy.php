@@ -60,6 +60,30 @@ class ReportPolicy
         return $actor->id === $report->reporter_id || $this->canModerate($actor);
     }
 
+    /**
+     * Phase 15B-C — the three staff moderation transitions. No participant/
+     * reporter-exclusion rule applies here (unlike
+     * InteractionPolicy::resolveDispute()'s exclusion of the Interaction's
+     * own owner/requester) — deliberately not part of the approved scope
+     * for this domain: a report is a one-sided complaint about a target,
+     * not a two-party dispute a staff member could have a personal stake
+     * in merely by having separately filed one of many reports.
+     */
+    public function markUnderReview(User $actor, Report $report): bool
+    {
+        return $this->canModerate($actor);
+    }
+
+    public function resolve(User $actor, Report $report): bool
+    {
+        return $this->canModerate($actor);
+    }
+
+    public function dismiss(User $actor, Report $report): bool
+    {
+        return $this->canModerate($actor);
+    }
+
     protected function canReportUser(User $actor, User $target): bool
     {
         return $actor->id !== $target->id;
