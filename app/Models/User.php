@@ -116,6 +116,24 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Phase 15C — Reviews this user has written about the other participant
+     * of a completed Interaction. App\Services\ReviewService::submit() is
+     * the sole write path.
+     */
+    public function reviewsWritten(): HasMany
+    {
+        return $this->hasMany(Review::class, 'reviewer_id');
+    }
+
+    /**
+     * Phase 15C — Reviews where this user themselves is the reviewee.
+     */
+    public function reviewsReceived(): HasMany
+    {
+        return $this->hasMany(Review::class, 'reviewee_id');
+    }
+
+    /**
      * شماره تلفن را رمزگشایی و برمی‌گرداند؛ هرگز در Log یا Exception Context
      * قرار نگیرد (طبق SECURITY_PRIVACY_BASELINE.md بخش 3).
      */

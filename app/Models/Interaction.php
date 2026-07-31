@@ -6,6 +6,7 @@ use App\Enums\InteractionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
@@ -116,6 +117,19 @@ class Interaction extends Model
     public function resolvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    /**
+     * Phase 15C — Reviews submitted about this Interaction by either
+     * participant. App\Services\ReviewService::submit() is the sole write
+     * path. Up to two rows are expected and valid per Interaction — one per
+     * participant — enforced by the migration's own composite unique
+     * constraint on (interaction_id, reviewer_id), never a single-row
+     * unique on interaction_id alone.
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 
     public function isActive(): bool

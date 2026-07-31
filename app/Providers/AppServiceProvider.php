@@ -7,6 +7,7 @@ use App\Models\Advertisement;
 use App\Models\ContactRequest;
 use App\Models\Interaction;
 use App\Models\Report;
+use App\Models\Review;
 use App\Models\Setting;
 use App\Models\TravelerVerification;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Policies\AuditLogPolicy;
 use App\Policies\ContactRequestPolicy;
 use App\Policies\InteractionPolicy;
 use App\Policies\ReportPolicy;
+use App\Policies\ReviewPolicy;
 use App\Policies\SettingPolicy;
 use App\Policies\TravelerVerificationPolicy;
 use App\Policies\UserBlockPolicy;
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Interaction::class, InteractionPolicy::class);
         Gate::policy(Report::class, ReportPolicy::class);
         Gate::policy(UserBlock::class, UserBlockPolicy::class);
+        Gate::policy(Review::class, ReviewPolicy::class);
 
         // Phase 15B-A — the first polymorphic relation in this project
         // (App\Models\Report::reportable()). An explicit, non-enforcing
