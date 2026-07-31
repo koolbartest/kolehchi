@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Advertisement;
 use App\Models\Interaction;
 use App\Models\Report;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,9 +15,9 @@ use Illuminate\Database\Eloquent\Model;
  * `view()` exist now (staff moderation visibility, no new UI) so the
  * foundation is ready for Phase 15B-C without another authorization change.
  *
- * `submit()` dispatches by the concrete class of $target — the three
- * approved report targets each carry a different "does this actor have
- * standing to report this" rule:
+ * `submit()` dispatches by the concrete class of $target — the approved
+ * report targets each carry a different "does this actor have standing to
+ * report this" rule:
  *  - User: cannot report yourself (approved requirement).
  *  - Advertisement: cannot report your own listing, and must be able to
  *    legitimately view it in the first place (published, or owner/staff) —
@@ -25,6 +26,18 @@ use Illuminate\Database\Eloquent\Model;
  *  - Interaction: must be a participant (owner or requester) — mirrors
  *    InteractionPolicy::isParticipant() exactly; an outsider has no
  *    standing to report a transaction they were never part of.
+ *  - Review (Phase 15D-A): only the Review's own reviewee — the person the
+ *    Review is about — may report it. Deliberately narrower than
+ *    Interaction's "either participant" rule: a Review has exactly one
+ *    author (reviewer_id) and one subject (reviewee_id), and only the
+ *    subject has a legitimate grievance to raise about content written
+ *    about them. This also structurally satisfies "a user cannot report
+ *    their own Review" (approved requirement) — reviewer_id and
+ *    reviewee_id can never be equal (App\Services\ReviewService::submit()
+ *    always derives them as the two distinct Interaction participants), so
+ *    the reviewer already fails this check by construction, the same way
+ *    canReportUser()'s self-report guard works, without a separate
+ *    explicit reviewer-exclusion branch.
  *
  * canModerate() intentionally does NOT grant `admin` a default pass —
  * mirrors InteractionPolicy::canModerate()/TravelerVerificationPolicy::
@@ -46,6 +59,7 @@ class ReportPolicy
             $target instanceof User => $this->canReportUser($actor, $target),
             $target instanceof Advertisement => $this->canReportAdvertisement($actor, $target),
             $target instanceof Interaction => $this->canReportInteraction($actor, $target),
+            $target instanceof Review => $this->canReportReview($actor, $target),
             default => false,
         };
     }
@@ -101,6 +115,11 @@ class ReportPolicy
     protected function canReportInteraction(User $actor, Interaction $target): bool
     {
         return $actor->id === $target->owner_id || $actor->id === $target->requester_id;
+    }
+
+    protected function canReportReview(User $actor, Review $target): bool
+    {
+        return $actor->id === $target->reviewee_id;
     }
 
     protected function canModerate(User $actor): bool

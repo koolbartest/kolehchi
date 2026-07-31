@@ -6,6 +6,7 @@ use App\Enums\ReviewStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Phase 15C-A — Review domain foundation only. No write path
@@ -67,6 +68,18 @@ class Review extends Model
     public function hiddenBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hidden_by');
+    }
+
+    /**
+     * Phase 15D-A — Reports filed against this Review by its own reviewee
+     * (App\Policies\ReportPolicy::canReportReview() — only the reviewee may
+     * report a Review). Polymorphic — resolves via the morph map registered
+     * in App\Providers\AppServiceProvider. Mirrors
+     * App\Models\Interaction::reports()'s identical shape.
+     */
+    public function reports(): MorphMany
+    {
+        return $this->morphMany(Report::class, 'reportable');
     }
 
     public function isVisible(): bool

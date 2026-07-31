@@ -49,10 +49,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Phase 15B-A — the first polymorphic relation in this project
         // (App\Models\Report::reportable()). An explicit, non-enforcing
-        // morph map is registered for Advertisement/Interaction so
-        // `reports.reportable_type` stores short, stable aliases instead of
-        // the raw FQCN for those two — a future class rename/move would
-        // otherwise silently break every existing report row against them.
+        // morph map is registered for Advertisement/Interaction (and, since
+        // Phase 15D-A, Review) so `reports.reportable_type` stores short,
+        // stable aliases instead of the raw FQCN for those — a future class
+        // rename/move would otherwise silently break every existing report
+        // row against them.
         //
         // `User` is deliberately NOT included here, and Relation::morphMap()
         // (not the stricter enforceMorphMap()) is used: Laravel Sanctum's
@@ -73,6 +74,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'advertisement' => Advertisement::class,
             'interaction' => Interaction::class,
+            'review' => Review::class,
         ]);
 
         // رفع اشکال Revision 3 مورد ۶: طبق ROLE_PERMISSION_MATRIX.md ستون
