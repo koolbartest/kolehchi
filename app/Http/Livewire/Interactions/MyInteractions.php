@@ -6,6 +6,7 @@ use App\Enums\ReportCategory;
 use App\Exceptions\Interaction\InteractionException;
 use App\Exceptions\Report\ReportException;
 use App\Exceptions\Review\ReviewException;
+use App\Http\Concerns\RateLimitsSensitiveActions;
 use App\Models\Interaction;
 use App\Services\InteractionService;
 use App\Services\ReportService;
@@ -101,6 +102,7 @@ use Livewire\WithPagination;
 class MyInteractions extends Component
 {
     use WithPagination;
+    use RateLimitsSensitiveActions;
 
     public array $disputeReasons = [];
 
@@ -202,6 +204,15 @@ class MyInteractions extends Component
         $this->reportingInteractionId = $this->reportingInteractionId === $interactionId ? null : $interactionId;
     }
 
+    /**
+     * Phase 15D-B — rate-limited via App\Http\Concerns\RateLimitsSensitiveActions
+     * using the same 'report:'.$actor->id key and 10-per-60s limit as
+     * App\Http\Livewire\Advertisements\Show::submitAdvertisementReport()/
+     * submitUserReport() — the three Report-submission surfaces
+     * deliberately share one per-user budget rather than three independent
+     * ones, since a spammer could otherwise exhaust rate limiting on one
+     * surface and continue unthrottled on another.
+     */
     public function reportInteraction(ReportService $reportService, int $interactionId): void
     {
         MaintenanceMode::abortIfBlockingCurrentActor();
@@ -216,6 +227,8 @@ class MyInteractions extends Component
         }
 
         $explanation = $this->reportExplanations[$interactionId] ?? null;
+
+        $this->ensureActionIsNotRateLimited('report:'.Auth::id(), 10, 60);
 
         try {
             $reportService->submit(Auth::user(), $interaction, $category, $explanation ?: null);
