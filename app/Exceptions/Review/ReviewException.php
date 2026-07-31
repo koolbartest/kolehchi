@@ -31,10 +31,34 @@ use RuntimeException;
  *  - 'rating_invalid': $rating failed `between:1,5` validation.
  *  - 'body_invalid': the optional $body exceeded the safe length limit.
  *
+ * Also thrown by ReviewService's staff moderation transitions
+ * (hide()/restore()), added in the Review Staff Moderation Slice:
+ *  - 'not_visible': hide() attempted on a Review that is not currently
+ *    `visible` — including a Review that is already `hidden` (hiding an
+ *    already-hidden Review fails safely rather than silently re-applying),
+ *    and the check-then-act race where the row no longer exists by the time
+ *    the lock was acquired (folded into this same reason, not a separate
+ *    'not_found' — mirrors ReportService::transitionAsStaff()'s identical
+ *    "row missing or wrong state, same reason" idiom, since a Review row is
+ *    never deleted in this project).
+ *  - 'not_hidden': restore() attempted on a Review that is not currently
+ *    `hidden` (i.e. already `visible`, or the row no longer exists) — the
+ *    same "restoring a visible Review fails safely" requirement.
+ *  - 'hidden_reason_invalid': hide()'s $reason failed `required|max:1000`
+ *    validation. Unlike Report's staff-authored $resolutionNotes (validated
+ *    only in the Livewire component, since "the caller is always trusted
+ *    staff") or TravelerVerificationService::reject()'s identical
+ *    caller-validates convention, hide()'s reason is validated *inside*
+ *    ReviewService itself — a deliberate deviation, because "hide action
+ *    with required moderation reason" is an approved authoritative business
+ *    rule for this domain, not merely UI polish, so it must hold even if a
+ *    future non-UI caller (API, Telegram) ever calls hide() directly.
+ *
  * Unauthorized-actor rejection (not an Interaction participant; staff
- * attempting to submit on behalf of a participant) is deliberately NOT one
- * of these reasons — that is an authorization decision (ReviewPolicy plus
- * ReviewService's own independent participant guard, see that class's
+ * attempting to submit on behalf of a participant; a non-staff actor
+ * attempting to hide/restore) is deliberately NOT one of these reasons —
+ * that is an authorization decision (ReviewPolicy plus, for submit() only,
+ * ReviewService's own independent participant guard — see that class's
  * docblock for why both exist), and throws
  * Illuminate\Auth\Access\AuthorizationException instead, consistent with how
  * every other Policy/Service pairing in this project already draws this

@@ -38,4 +38,22 @@ class ReviewFactory extends Factory
             'status' => ReviewStatus::Visible,
         ];
     }
+
+    /**
+     * Phase 15C — Review Staff Moderation. Simulates what
+     * App\Services\ReviewService::hide() itself would produce, mirroring
+     * ReportFactory::resolved()/dismissed()'s identical "simulated staff
+     * transition" convention — a `hidden` fixture must carry the full
+     * hidden_by/hidden_at/hidden_reason triple, not just the status flip,
+     * since ReviewService::restore() asserts against all three.
+     */
+    public function hidden(): static
+    {
+        return $this->state(fn () => [
+            'status' => ReviewStatus::Hidden,
+            'hidden_by' => User::factory(),
+            'hidden_at' => now(),
+            'hidden_reason' => 'Simulated staff moderation for testing.',
+        ]);
+    }
 }

@@ -49,6 +49,15 @@ class RoleSeeder extends Seeder
             // (resolve/dismiss) هنوز روی این Permission متکی نیست — فقط
             // پایه دامنه (Phase 15B-A)؛ چرخه مدیریتی واقعی در Phase 15B-C.
             'moderate-reports',
+            // Phase 15C — Review Staff Moderation. Same pattern as
+            // moderate-reports/resolve-interaction-disputes/
+            // approve-traveler-verifications: independent of the Admin
+            // role — see App\Policies\ReviewPolicy::canModerate() for the
+            // real enforcement. No transition method relied on this
+            // permission before this Slice (Review Domain and Submission
+            // only had submit(), gated by participant standing, not this
+            // permission at all).
+            'moderate-reviews',
         ];
 
         foreach ($permissions as $permission) {
