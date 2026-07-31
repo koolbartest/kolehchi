@@ -11,6 +11,10 @@
         <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
+    @error('review')
+        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+    @enderror
+
     @if($interactions->isEmpty())
         <p class="text-gray-500">{{ __('interactions.empty') }}</p>
     @else
@@ -151,6 +155,81 @@
                                         {{ __('interactions.dispute_form_cancel_button') }}
                                     </button>
                                 </div>
+                            </div>
+                        @endif
+                    @endif
+
+                    @if($interaction->isCompleted())
+                        @php($myReview = $interaction->reviews->first())
+
+                        @if($myReview)
+                            <div class="mt-3 pt-3 border-t text-sm" wire:key="review-summary-{{ $interaction->id }}">
+                                <p class="text-gray-500 text-xs mb-1">{{ __('reviews.your_review_label') }}</p>
+                                <p class="font-semibold">{{ __('reviews.rating_summary', ['rating' => $myReview->rating]) }}</p>
+                                @if($myReview->body)
+                                    <p class="text-sm text-gray-700 mt-1 whitespace-pre-line">{{ $myReview->body }}</p>
+                                @endif
+                                <p class="text-xs text-gray-500 mt-1">{{ __('reviews.submitted_at_label') }}: {{ $myReview->created_at->format('Y-m-d') }}</p>
+                            </div>
+                        @else
+                            <div class="mt-3 pt-3 border-t">
+                                <button type="button" wire:click="toggleReviewForm({{ $interaction->id }})" class="text-xs text-gray-600 underline">
+                                    {{ __('reviews.open_button') }}
+                                </button>
+
+                                @if($reviewingInteractionId === $interaction->id)
+                                    <div class="mt-3 space-y-2" wire:key="review-form-{{ $interaction->id }}">
+                                        <div>
+                                            <label for="review-rating-{{ $interaction->id }}" class="block text-sm font-medium mb-1">
+                                                {{ __('reviews.rating_label') }}
+                                            </label>
+                                            <select
+                                                id="review-rating-{{ $interaction->id }}"
+                                                wire:model="reviewRatings.{{ $interaction->id }}"
+                                                class="border rounded p-2 w-full sm:w-auto text-sm"
+                                            >
+                                                <option value="">{{ __('reviews.rating_placeholder') }}</option>
+                                                @for($i = 1; $i <= 5; $i++)
+                                                    <option value="{{ $i }}">{{ $i }}</option>
+                                                @endfor
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label for="review-body-{{ $interaction->id }}" class="block text-sm font-medium mb-1">
+                                                {{ __('reviews.body_label') }}
+                                            </label>
+                                            <textarea
+                                                id="review-body-{{ $interaction->id }}"
+                                                wire:model="reviewBodies.{{ $interaction->id }}"
+                                                rows="3"
+                                                maxlength="2000"
+                                                class="border rounded p-2 w-full text-sm"
+                                                placeholder="{{ __('reviews.body_placeholder') }}"
+                                            ></textarea>
+                                        </div>
+
+                                        <div class="flex items-center gap-3 text-sm">
+                                            <button
+                                                type="button"
+                                                wire:click="submitReview({{ $interaction->id }})"
+                                                wire:loading.attr="disabled"
+                                                wire:target="submitReview({{ $interaction->id }})"
+                                                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <span wire:loading.remove wire:target="submitReview({{ $interaction->id }})">{{ __('reviews.submit_button') }}</span>
+                                                <span wire:loading wire:target="submitReview({{ $interaction->id }})">...</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                wire:click="toggleReviewForm({{ $interaction->id }})"
+                                                class="border border-gray-300 rounded p-2 px-4 text-sm"
+                                            >
+                                                {{ __('reviews.cancel_button') }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
                         @endif
                     @endif

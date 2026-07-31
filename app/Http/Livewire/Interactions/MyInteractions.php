@@ -5,9 +5,11 @@ namespace App\Http\Livewire\Interactions;
 use App\Enums\ReportCategory;
 use App\Exceptions\Interaction\InteractionException;
 use App\Exceptions\Report\ReportException;
+use App\Exceptions\Review\ReviewException;
 use App\Models\Interaction;
 use App\Services\InteractionService;
 use App\Services\ReportService;
+use App\Services\ReviewService;
 use App\Support\MaintenanceMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,6 +72,31 @@ use Livewire\WithPagination;
  * rows at once. Report is deliberately a distinct concept from dispute (see
  * App\Models\Interaction::reports()'s own docblock) — reporting never
  * changes the Interaction's own status/lifecycle.
+ *
+ * Phase 15C — adds submitReview(): the participant-facing entry point for
+ * App\Services\ReviewService::submit(), the final required Phase 15C Slice.
+ * Reuses the exact same per-row array-property/toggle pattern as
+ * $disputeReasons/$reportCategories above ($reviewRatings/$reviewBodies,
+ * keyed by interaction id) and ownedInteraction() for the same row-scoping
+ * guarantee — an id belonging to another user's Interaction 404s before
+ * ReviewService is ever reached, so "outsiders and staff cannot submit on
+ * behalf of users" holds even under a crafted direct call, on top of
+ * ReviewService's own independent Gate + guardActorIsParticipant() checks
+ * (see that Service's docblock). submitReview() decides nothing about
+ * rating/body validity, completion state, or duplicate submission — those
+ * are entirely ReviewService's job; this method only re-scopes the target
+ * row, calls submit(), and maps AuthorizationException/ReviewException to a
+ * safe, localized message, exactly like confirm()/cancel()/dispute()/
+ * reportInteraction() above.
+ *
+ * render() eager-loads `reviews`, scoped to `where('reviewer_id',
+ * Auth::id())` — never the counterpart's own Review — so each participant
+ * only ever sees their own submitted Review in this context (approved
+ * requirement). A non-empty result there is what the view uses to decide
+ * "already submitted" (render a safe summary, never the form again) vs.
+ * "not yet submitted" (render the form, only once the Interaction is
+ * `completed` — InteractionStatus::Completed, never `active`/`disputed`/
+ * `cancelled`).
  */
 class MyInteractions extends Component
 {
@@ -84,6 +111,12 @@ class MyInteractions extends Component
     public array $reportExplanations = [];
 
     public ?int $reportingInteractionId = null;
+
+    public array $reviewRatings = [];
+
+    public array $reviewBodies = [];
+
+    public ?int $reviewingInteractionId = null;
 
     public function confirm(InteractionService $interactionService, int $interactionId): void
     {
@@ -202,6 +235,54 @@ class MyInteractions extends Component
         session()->flash('interaction_status', __('reports.submit_success'));
     }
 
+    /**
+     * Toggles the inline Review form open/closed — pure UI state, not a
+     * state-changing action, mirroring toggleDisputeForm()/
+     * toggleReportForm()'s identical reasoning for why this does not call
+     * MaintenanceMode::abortIfBlockingCurrentActor().
+     */
+    public function toggleReviewForm(int $interactionId): void
+    {
+        $this->reviewingInteractionId = $this->reviewingInteractionId === $interactionId ? null : $interactionId;
+    }
+
+    /**
+     * $rating is cast to int from the raw wire:model-bound select value (an
+     * empty/unselected option casts to 0) and passed straight to
+     * ReviewService::submit() without any range pre-check here — an
+     * out-of-range value is rejected by that Service's own validation
+     * ('rating_invalid'), never duplicated in this Component (approved
+     * requirement: "do not duplicate business logic in Livewire"). Same for
+     * $body's max-length — ReviewService::submit() is the sole source of
+     * truth; the textarea's `maxlength="2000"` attribute in the view is
+     * client-side UX only, not enforcement.
+     */
+    public function submitReview(ReviewService $reviewService, int $interactionId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $interaction = $this->ownedInteraction($interactionId);
+        $rating = (int) ($this->reviewRatings[$interactionId] ?? 0);
+        $body = $this->reviewBodies[$interactionId] ?? null;
+
+        try {
+            $reviewService->submit(Auth::user(), $interaction, $rating, $body ?: null);
+        } catch (AuthorizationException) {
+            $this->addError('review', __('reviews.not_authorized'));
+
+            return;
+        } catch (ReviewException $e) {
+            $this->addError('review', __('reviews.'.$e->reason));
+
+            return;
+        }
+
+        unset($this->reviewRatings[$interactionId], $this->reviewBodies[$interactionId]);
+        $this->reviewingInteractionId = null;
+
+        session()->flash('interaction_status', __('reviews.submit_success'));
+    }
+
     private function ownedInteraction(int $interactionId): Interaction
     {
         return $this->scopedToCurrentUser()->findOrFail($interactionId);
@@ -221,6 +302,7 @@ class MyInteractions extends Component
                 'contactRequest.advertisement:id,title',
                 'owner:id,name',
                 'requester:id,name',
+                'reviews' => fn ($query) => $query->where('reviewer_id', Auth::id()),
             ])
             ->latest()
             ->paginate(10);
