@@ -20,6 +20,7 @@ return [
     'cancel_button' => 'Cancel',
 
     'your_review_label' => 'Your review',
+    'review_about_you_label' => 'Review about you',
     'rating_summary' => ':rating / 5',
     'submitted_at_label' => 'Submitted on',
 

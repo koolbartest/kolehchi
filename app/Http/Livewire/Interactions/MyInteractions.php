@@ -8,6 +8,7 @@ use App\Exceptions\Report\ReportException;
 use App\Exceptions\Review\ReviewException;
 use App\Http\Concerns\RateLimitsSensitiveActions;
 use App\Models\Interaction;
+use App\Models\Review;
 use App\Services\InteractionService;
 use App\Services\ReportService;
 use App\Services\ReviewService;
@@ -98,6 +99,19 @@ use Livewire\WithPagination;
  * "not yet submitted" (render the form, only once the Interaction is
  * `completed` — InteractionStatus::Completed, never `active`/`disputed`/
  * `cancelled`).
+ *
+ * Phase 15D-C — adds reportReview(): the participant-facing entry point for
+ * reporting a Review received about them, wiring up the Review-target
+ * reportability App\Services\ReportService/App\Policies\ReportPolicy
+ * already supported since Phase 15D-A but had no UI caller for. render()
+ * additionally eager-loads `receivedReviews`, scoped to `where('reviewee_id',
+ * Auth::id())` (see App\Models\Interaction::receivedReviews()'s own docblock
+ * for why this is a second relation rather than an alias) — a non-empty
+ * result there is both what the view renders as "a review was written about
+ * you" and, by construction, the only Review a participant can ever pass to
+ * reportReview() without hitting reviewAboutCurrentUser()'s 404 guard, so
+ * the reviewer never sees (or can successfully invoke) a Report control for
+ * their own authored Review, and neither can an outsider.
  */
 class MyInteractions extends Component
 {
@@ -119,6 +133,12 @@ class MyInteractions extends Component
     public array $reviewBodies = [];
 
     public ?int $reviewingInteractionId = null;
+
+    public array $reviewReportCategories = [];
+
+    public array $reviewReportExplanations = [];
+
+    public ?int $reportingReviewId = null;
 
     public function confirm(InteractionService $interactionService, int $interactionId): void
     {
@@ -296,9 +316,75 @@ class MyInteractions extends Component
         session()->flash('interaction_status', __('reviews.submit_success'));
     }
 
+    /**
+     * Toggles the inline Report form for a Review received by the current
+     * user open/closed — pure UI state, mirroring toggleReportForm()/
+     * toggleReviewForm()'s identical reasoning for why this does not call
+     * MaintenanceMode::abortIfBlockingCurrentActor().
+     */
+    public function toggleReviewReportForm(int $reviewId): void
+    {
+        $this->reportingReviewId = $this->reportingReviewId === $reviewId ? null : $reviewId;
+    }
+
+    /**
+     * Phase 15D-C — the participant-facing entry point for reporting a
+     * Review, reusing the exact same ReportService::submit()/ReportPolicy/
+     * exception-mapping/rate-limit machinery as reportInteraction() above,
+     * including the same shared 'report:'.$actor->id rate-limit budget.
+     *
+     * reviewAboutCurrentUser() (not ownedInteraction()) is what scopes this
+     * action: it re-reads the Review row itself, constrained to
+     * `reviewee_id = Auth::id()`, before ReportService/ReportPolicy is ever
+     * reached — a review the caller did not receive (including their own
+     * authored Review, where they are the reviewer, not the reviewee) 404s
+     * here exactly like ownedInteraction() already does for every other
+     * action in this class, on top of ReportPolicy::canReportReview()'s own
+     * independent `reviewee_id` check inside ReportService::submit().
+     */
+    public function reportReview(ReportService $reportService, int $reviewId): void
+    {
+        MaintenanceMode::abortIfBlockingCurrentActor();
+
+        $review = $this->reviewAboutCurrentUser($reviewId);
+        $category = ReportCategory::tryFrom((string) ($this->reviewReportCategories[$reviewId] ?? ''));
+
+        if (! $category) {
+            $this->addError('review_report', __('reports.category_required'));
+
+            return;
+        }
+
+        $explanation = $this->reviewReportExplanations[$reviewId] ?? null;
+
+        $this->ensureActionIsNotRateLimited('report:'.Auth::id(), 10, 60);
+
+        try {
+            $reportService->submit(Auth::user(), $review, $category, $explanation ?: null);
+        } catch (AuthorizationException) {
+            $this->addError('review_report', __('reports.not_authorized'));
+
+            return;
+        } catch (ReportException $e) {
+            $this->addError('review_report', __('reports.'.$e->reason));
+
+            return;
+        }
+
+        unset($this->reviewReportCategories[$reviewId], $this->reviewReportExplanations[$reviewId]);
+        $this->reportingReviewId = null;
+
+        session()->flash('interaction_status', __('reports.submit_success'));
+    }
+
     private function ownedInteraction(int $interactionId): Interaction
     {
         return $this->scopedToCurrentUser()->findOrFail($interactionId);
+    }
+
+    private function reviewAboutCurrentUser(int $reviewId): Review
+    {
+        return Review::query()->where('reviewee_id', Auth::id())->findOrFail($reviewId);
     }
 
     private function scopedToCurrentUser(): Builder
@@ -316,6 +402,7 @@ class MyInteractions extends Component
                 'owner:id,name',
                 'requester:id,name',
                 'reviews' => fn ($query) => $query->where('reviewer_id', Auth::id()),
+                'receivedReviews' => fn ($query) => $query->where('reviewee_id', Auth::id()),
             ])
             ->latest()
             ->paginate(10);

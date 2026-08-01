@@ -19,6 +19,7 @@ return [
     'cancel_button' => 'انصراف',
 
     'your_review_label' => 'نظر شما',
+    'review_about_you_label' => 'نظر درباره شما',
     'rating_summary' => ':rating از ۵',
     'submitted_at_label' => 'تاریخ ثبت',
 

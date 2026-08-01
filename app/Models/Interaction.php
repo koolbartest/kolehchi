@@ -132,6 +132,21 @@ class Interaction extends Model
         return $this->hasMany(Review::class);
     }
 
+    /**
+     * Phase 15D-C — a second relation identical to reviews() above, pointing
+     * at the same table. Eloquent's with() has no aliasing support for plain
+     * (non-aggregate) relations, so App\Http\Livewire\Interactions\
+     * MyInteractions::render()'s two different eager-load constraints — the
+     * current user's own authored review (reviewer_id) vs. a review written
+     * about them (reviewee_id) — need two distinct relation names to coexist
+     * in one with([...]) call. The constraint itself is always supplied by
+     * the caller; this relation is unconstrained on its own.
+     */
+    public function receivedReviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
     public function isActive(): bool
     {
         return $this->status === InteractionStatus::Active;

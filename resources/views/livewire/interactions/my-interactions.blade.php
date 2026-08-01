@@ -232,6 +232,36 @@
                                 @endif
                             </div>
                         @endif
+
+                        @php($receivedReview = $interaction->receivedReviews->first())
+
+                        @if($receivedReview)
+                            <div class="mt-3 pt-3 border-t text-sm" wire:key="received-review-{{ $interaction->id }}">
+                                <p class="text-gray-500 text-xs mb-1">{{ __('reviews.review_about_you_label') }}</p>
+                                <p class="font-semibold">{{ __('reviews.rating_summary', ['rating' => $receivedReview->rating]) }}</p>
+                                @if($receivedReview->body)
+                                    <p class="text-sm text-gray-700 mt-1 whitespace-pre-line">{{ $receivedReview->body }}</p>
+                                @endif
+                                <p class="text-xs text-gray-500 mt-1">{{ __('reviews.submitted_at_label') }}: {{ $receivedReview->created_at->format('Y-m-d') }}</p>
+
+                                <div class="mt-2">
+                                    <button type="button" wire:click="toggleReviewReportForm({{ $receivedReview->id }})" class="text-xs text-gray-600 underline">
+                                        {{ __('reports.report_review_button') }}
+                                    </button>
+                                </div>
+
+                                @if($reportingReviewId === $receivedReview->id)
+                                    @include('livewire.partials.report-form', [
+                                        'categoryModel' => 'reviewReportCategories.'.$receivedReview->id,
+                                        'explanationModel' => 'reviewReportExplanations.'.$receivedReview->id,
+                                        'submitAction' => 'reportReview('.$receivedReview->id.')',
+                                        'cancelAction' => 'toggleReviewReportForm('.$receivedReview->id.')',
+                                        'errorKey' => 'review_report',
+                                        'idSuffix' => 'review-'.$receivedReview->id,
+                                    ])
+                                @endif
+                            </div>
+                        @endif
                     @endif
                 </div>
             @endforeach

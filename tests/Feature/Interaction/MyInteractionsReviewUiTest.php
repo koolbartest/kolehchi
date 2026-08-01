@@ -316,7 +316,19 @@ class MyInteractionsReviewUiTest extends TestCase
     // Each participant sees only their own Review
     // -----------------------------------------------------------------
 
-    public function test_participant_does_not_see_the_other_participants_review(): void
+    /**
+     * Phase 15D-C superseded the original Phase 15C behavior this test
+     * documented (the reviewee never saw the counterpart's review about
+     * them at all): reporting a Review requires the reviewee to be able to
+     * see it first, so App\Http\Livewire\Interactions\MyInteractions::
+     * render() now eager-loads it for them (see
+     * App\Models\Interaction::receivedReviews()). The reviewer's own
+     * "leave a review" prompt for their own not-yet-submitted review is
+     * unaffected and still renders alongside it — see
+     * tests/Feature/Report/ReviewReportUiTest.php for the full Report-control
+     * coverage this now enables.
+     */
+    public function test_participant_now_sees_the_other_participants_review_about_them(): void
     {
         $owner = $this->activeUser();
         $requester = $this->activeUser();
@@ -329,7 +341,7 @@ class MyInteractionsReviewUiTest extends TestCase
         ]);
 
         Livewire::actingAs($owner)->test(MyInteractions::class)
-            ->assertDontSee('A private opinion only the requester wrote.')
+            ->assertSee('A private opinion only the requester wrote.')
             ->assertSeeHtml('wire:click="toggleReviewForm('.$interaction->id.')"');
     }
 

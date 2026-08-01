@@ -22,6 +22,7 @@ return [
     'report_advertisement_button' => 'گزارش این آگهی',
     'report_user_button' => 'گزارش این کاربر',
     'report_interaction_button' => 'گزارش',
+    'report_review_button' => 'گزارش این نظر',
     'submit_button' => 'ثبت گزارش',
     'cancel_button' => 'انصراف',
 

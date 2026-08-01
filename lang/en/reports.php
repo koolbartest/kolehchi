@@ -26,6 +26,7 @@ return [
     'report_advertisement_button' => 'Report this advertisement',
     'report_user_button' => 'Report this user',
     'report_interaction_button' => 'Report',
+    'report_review_button' => 'Report this review',
     'submit_button' => 'Submit report',
     'cancel_button' => 'Cancel',
 
