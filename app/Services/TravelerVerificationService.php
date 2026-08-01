@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyTravelerVerificationApplicantJob;
 use App\Models\Advertisement;
 use App\Models\TravelerVerification;
 use App\Models\User;
@@ -78,10 +79,18 @@ class TravelerVerificationService
             throw new RuntimeException('Only a pending traveler verification can be approved.');
         }
 
-        return $this->transitionAsStaff($actor, $verification, 'traveler_verification.approved', [
+        $verification = $this->transitionAsStaff($actor, $verification, 'traveler_verification.approved', [
             'status' => TravelerVerification::STATUS_APPROVED,
             'rejection_reason' => null,
         ]);
+
+        // Phase 16C: personal Telegram DM to the applicant, dispatched only
+        // after transitionAsStaff()'s own transaction has already committed.
+        // See App\Jobs\NotifyTravelerVerificationApplicantJob's own docblock
+        // for the full fail-open/uniqueness/privacy guarantees.
+        NotifyTravelerVerificationApplicantJob::dispatch($verification->id, 'approved');
+
+        return $verification;
     }
 
     public function reject(User $actor, TravelerVerification $verification, ?string $reason = null): TravelerVerification
@@ -94,10 +103,14 @@ class TravelerVerificationService
             throw new RuntimeException('Only a pending traveler verification can be rejected.');
         }
 
-        return $this->transitionAsStaff($actor, $verification, 'traveler_verification.rejected', [
+        $verification = $this->transitionAsStaff($actor, $verification, 'traveler_verification.rejected', [
             'status' => TravelerVerification::STATUS_REJECTED,
             'rejection_reason' => $reason,
         ]);
+
+        NotifyTravelerVerificationApplicantJob::dispatch($verification->id, 'rejected');
+
+        return $verification;
     }
 
     /**

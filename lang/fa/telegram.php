@@ -21,6 +21,13 @@ return [
     'notify_ad_rejected' => "آگهی شما «:title» تأیید نشد.\nدلیل: :reason",
     'notify_ad_rejected_no_reason' => 'دلیلی ارائه نشده است.',
 
+    // اعلان شخصی نتیجه بازبینی (Phase 16C) — فقط برای متقاضی، هرگز Staff؛
+    // هرگز شامل هویت بازبین، یادداشت داخلی، اطلاعات پاسپورت/مدرک، یا شناسه
+    // داخلی.
+    'notify_verification_approved' => 'خبر خوب! درخواست Registered Traveler شما (:origin ← :destination) تأیید شد.',
+    'notify_verification_rejected' => "درخواست Registered Traveler شما (:origin ← :destination) تأیید نشد.\nدلیل: :reason",
+    'notify_verification_rejected_no_reason' => 'دلیلی ارائه نشده است.',
+
     // /pendingads، /pendingverifications (Slice 11F-1) — فقط Staff، فقط خواندنی
     'staff_not_authorized' => 'شما اجازه استفاده از این دستور را ندارید.',
     'staff_pendingads_empty' => 'در حال حاضر هیچ آگهی‌ای در انتظار بازبینی نیست.',

@@ -21,6 +21,13 @@ return [
     'notify_ad_rejected' => "Your advertisement \":title\" was not approved.\nReason: :reason",
     'notify_ad_rejected_no_reason' => 'No reason was provided.',
 
+    // Personal moderation-result notification (Phase 16C) — sent only to
+    // the applicant, never staff; never includes the reviewer identity,
+    // internal notes, passport/document data, or any internal id.
+    'notify_verification_approved' => 'Good news! Your Registered Traveler request (:origin → :destination) has been approved.',
+    'notify_verification_rejected' => "Your Registered Traveler request (:origin → :destination) was not approved.\nReason: :reason",
+    'notify_verification_rejected_no_reason' => 'No reason was provided.',
+
     // /pendingads, /pendingverifications (Slice 11F-1) — Staff-only, read-only
     'staff_not_authorized' => 'You are not authorized to use this command.',
     'staff_pendingads_empty' => 'No advertisements are pending review right now.',
