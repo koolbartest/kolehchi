@@ -94,6 +94,22 @@ return [
     'post_not_authorized' => 'Your account is not currently allowed to post advertisements. Please check your account status and try again.',
     'post_invalid_draft' => 'Something is wrong with this draft. Please /cancel it and start over with /post.',
 
+    // /myads, /canceladvertisement, /confirmcancel, /abortcancel (Phase 16D)
+    // — owner-only Advertisement cancellation flow
+    'myads_title' => 'Your cancellable listings:',
+    'myads_empty' => 'You have no advertisements that can currently be cancelled.',
+    'myads_item' => "#:id (:type) :title [:status]",
+    'myads_footer' => 'Reply /canceladvertisement <id> to start cancelling one of the listings above.',
+    'cancel_invalid_id' => 'Please provide a valid advertisement id, e.g. /canceladvertisement 42.',
+    'cancel_not_found' => 'No cancellable advertisement was found with that id.',
+    'cancel_confirm_prompt' => 'Are you sure you want to cancel ":title"? Reply /confirmcancel to proceed, or /abortcancel to keep it.',
+    'cancel_confirm_in_progress' => 'Your previous request is still being processed. Please wait a moment and try /confirmcancel again.',
+    'cancel_nothing_pending' => 'You have no pending cancellation to confirm. Use /myads to see your cancellable listings.',
+    'cancel_not_authorized' => 'You are not able to cancel this advertisement.',
+    'cancel_not_cancelable' => 'This advertisement can no longer be cancelled.',
+    'cancel_aborted' => 'Cancellation aborted. Your advertisement was not changed.',
+    'cancel_success' => 'Your advertisement ":title" has been cancelled.',
+
     // /verify (Slice 11D-2) — conversation prompts
     'verify_blocked_by_ad_draft' => 'You have an unfinished advertisement draft in progress. Finish it with /confirm, or discard it with /cancel, before starting /verify.',
     'post_blocked_by_verify_draft' => 'You have an unfinished Registered Traveler request in progress. Finish it with /confirmverification, or discard it with /cancelverification, before starting /post.',

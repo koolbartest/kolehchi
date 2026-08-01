@@ -94,6 +94,22 @@ return [
     'post_not_authorized' => 'حساب شما در حال حاضر اجازه ثبت آگهی ندارد. لطفاً وضعیت حساب خود را بررسی کنید و دوباره تلاش کنید.',
     'post_invalid_draft' => 'مشکلی در این Draft وجود دارد. لطفاً آن را با /cancel لغو کنید و با /post دوباره شروع کنید.',
 
+    // /myads، /canceladvertisement، /confirmcancel، /abortcancel (Phase 16D)
+    // — گردش‌کار لغو آگهی، فقط برای مالک
+    'myads_title' => 'آگهی‌های قابل‌لغو شما:',
+    'myads_empty' => 'در حال حاضر هیچ آگهی‌ای ندارید که قابل لغو باشد.',
+    'myads_item' => "#:id (:type) :title [:status]",
+    'myads_footer' => 'برای شروع لغو یکی از آگهی‌های بالا، /canceladvertisement <id> بفرستید.',
+    'cancel_invalid_id' => 'لطفاً شناسه معتبر آگهی را وارد کنید، مثلاً /canceladvertisement 42.',
+    'cancel_not_found' => 'هیچ آگهی قابل‌لغوی با این شناسه پیدا نشد.',
+    'cancel_confirm_prompt' => 'آیا مطمئنید می‌خواهید «:title» را لغو کنید؟ برای ادامه /confirmcancel، یا برای انصراف /abortcancel بفرستید.',
+    'cancel_confirm_in_progress' => 'درخواست قبلی شما هنوز در حال پردازش است. لطفاً کمی صبر کنید و دوباره /confirmcancel بزنید.',
+    'cancel_nothing_pending' => 'هیچ لغو در انتظار تأییدی ندارید. برای دیدن آگهی‌های قابل‌لغو خود /myads بزنید.',
+    'cancel_not_authorized' => 'شما اجازه لغو این آگهی را ندارید.',
+    'cancel_not_cancelable' => 'این آگهی دیگر قابل لغو نیست.',
+    'cancel_aborted' => 'لغو منصرف شد. آگهی شما تغییری نکرد.',
+    'cancel_success' => 'آگهی «:title» شما لغو شد.',
+
     // /verify (Slice 11D-2) — پرسش‌های مکالمه
     'verify_blocked_by_ad_draft' => 'شما یک Draft آگهی ناتمام دارید. قبل از شروع /verify، آن را با /confirm تکمیل یا با /cancel لغو کنید.',
     'post_blocked_by_verify_draft' => 'شما یک درخواست Registered Traveler ناتمام دارید. قبل از شروع /post، آن را با /confirmverification تکمیل یا با /cancelverification لغو کنید.',

@@ -3,6 +3,7 @@
 namespace App\Services\Telegram;
 
 use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
+use App\Services\Telegram\Commands\CancelAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\MyStatusCommandHandler;
 use App\Services\Telegram\Commands\PostAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\StaffModerationCommandHandler;
@@ -100,6 +101,19 @@ use Illuminate\Support\Str;
  * `/staffrejectverification`, the Registered Traveler counterpart of
  * `/staffapprovead`/`/staffrejectad` above; same $argument pass-through,
  * same "router does not interpret it" rule.
+ *
+ * Phase 16D — added `/myads`, `/canceladvertisement`, `/confirmcancel`, and
+ * `/abortcancel`, the owner-only Advertisement cancellation flow — all four
+ * routed to CancelAdvertisementCommandHandler, with `/canceladvertisement`
+ * passing $argument through unparsed (same convention as
+ * `/cancelverification`/`/staffapprovead`) and the other three taking none.
+ * Deliberately not folded into the AdvertisementDraftStore mutual-exclusion
+ * invariant above (startAdvertisementDraft()/startVerificationDraft()/
+ * routeStepInput()) — a pending cancellation confirmation is tracked in its
+ * own separate AdvertisementCancellationStore, not a draft, and this flow
+ * is entirely slash-command-driven (never falls through to
+ * routeStepInput()'s plain-text handling), so it cannot collide with either
+ * existing draft type.
  */
 class TelegramCommandRouter
 {
@@ -108,6 +122,7 @@ class TelegramCommandRouter
         private readonly BrowseAdvertisementsCommandHandler $browseHandler,
         private readonly MyStatusCommandHandler $myStatusHandler,
         private readonly PostAdvertisementCommandHandler $postAdvertisementHandler,
+        private readonly CancelAdvertisementCommandHandler $cancelAdvertisementHandler,
         private readonly TravelerVerificationCommandHandler $verificationHandler,
         private readonly StaffModerationCommandHandler $staffModerationHandler,
         private readonly AdvertisementDraftStore $advertisementDrafts,
@@ -146,6 +161,10 @@ class TelegramCommandRouter
             '/post' => $this->startAdvertisementDraft($chatId, $telegramUserId),
             '/cancel' => $this->postAdvertisementHandler->cancel($chatId, $telegramUserId),
             '/confirm' => $this->postAdvertisementHandler->confirm($chatId, $telegramUserId),
+            '/myads' => $this->cancelAdvertisementHandler->list($chatId, $telegramUserId),
+            '/canceladvertisement' => $this->cancelAdvertisementHandler->request($chatId, $telegramUserId, $argument),
+            '/confirmcancel' => $this->cancelAdvertisementHandler->confirm($chatId, $telegramUserId),
+            '/abortcancel' => $this->cancelAdvertisementHandler->abort($chatId, $telegramUserId),
             '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
             '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId, $argument),
             '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),

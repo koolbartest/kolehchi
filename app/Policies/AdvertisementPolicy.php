@@ -89,6 +89,22 @@ class AdvertisementPolicy
     }
 
     /**
+     * Phase 16D — narrow, owner-only withdrawal ability. Deliberately NOT
+     * canModerate() (unlike archive() above, whose staff-only semantics
+     * this Phase leaves entirely unchanged) — mirrors update()'s exact
+     * ownership + canManageListings() bar: only the advertisement's own
+     * owner, and only while their own account is Active + email-verified,
+     * the same standing already required to create/edit a listing at all.
+     * Staff do not gain access through this ability even if they also
+     * canModerate() — a staff member acting on someone else's
+     * advertisement must still go through archive(), never this method.
+     */
+    public function cancel(User $actor, Advertisement $advertisement): bool
+    {
+        return $actor->id === $advertisement->user_id && $actor->canManageListings();
+    }
+
+    /**
      * Phase 2 Slice 3 — Ability جدید مصرف‌شده توسط AdvertisementQueryService:
      * آیا actor مجاز است در یک Query داخلی/مدیریتی به آگهی‌هایی با هر
      * Status ای (نه فقط published) و متعلق به هر Owner ای دسترسی داشته

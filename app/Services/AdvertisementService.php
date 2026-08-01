@@ -348,6 +348,66 @@ class AdvertisementService
     }
 
     /**
+     * Phase 16D — narrow, owner-only withdrawal path. Deliberately separate
+     * from archive() above (staff-only, canModerate()-gated, unchanged by
+     * this Phase): reachable only by the advertisement's own owner
+     * (AdvertisementPolicy::cancel()), from pending_review or published
+     * only — the two states a listing is still "alive" from its owner's
+     * own perspective; suspended/rejected/expired/already-archived are all
+     * either already outside the owner's control or already terminal, and
+     * are rejected here rather than silently no-op'd. Lands on the exact
+     * same STATUS_ARCHIVED terminal state archive() already uses — no
+     * hard delete, no new status value, no migration — so Website, API,
+     * and Telegram (Phase 16D) may all reuse this one dedicated operation
+     * without archive()'s own staff semantics ever changing.
+     *
+     * Never touches approved_by/approved_at (unlike transitionAsModerator(),
+     * which every staff-driven transition in this class reuses) — those
+     * columns already carry the documented meaning "last moderator action"
+     * (see transitionAsModerator()'s own docblock), and a self-service
+     * owner cancellation is not one; mirrors
+     * TravelerVerificationService::cancel()'s identical choice to only
+     * stamp its own reviewed_by/reviewed_at columns for a staff-initiated
+     * cancel, never an owner-initiated one.
+     *
+     * Row-locked inside its own transaction (re-reads the current status
+     * fresh before checking eligibility) so a genuine concurrent/duplicate
+     * cancellation attempt — including a retried Telegram update already
+     * deduped upstream, or a plain double-tap — safely re-checks against
+     * the now-possibly-already-archived row and throws instead of a silent
+     * double-transition or a duplicate audit entry.
+     *
+     * @throws AuthorizationException when the actor is inactive, not the
+     *         owner, or otherwise fails canManageListings()
+     * @throws RuntimeException when the advertisement is no longer in a
+     *         cancellable state (pending_review or published)
+     */
+    public function cancelByOwner(User $actor, Advertisement $advertisement): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('cancel', $advertisement);
+
+        return DB::transaction(function () use ($actor, $advertisement) {
+            $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
+
+            if (! $locked || (! $locked->isPendingReview() && ! $locked->isPublished())) {
+                throw new RuntimeException('Only a pending_review or published advertisement can be cancelled by its owner.');
+            }
+
+            $before = $locked->only(['status']);
+
+            $locked->forceFill(['status' => Advertisement::STATUS_ARCHIVED])->save();
+
+            $after = $locked->only(['status']);
+
+            $this->auditLog->log($actor, 'advertisement.cancelled_by_owner', Advertisement::class, $locked->id, $before, $after);
+
+            return $locked;
+        });
+    }
+
+    /**
      * Phase 12A — the only path an unattended scheduled sweep (see
      * App\Console\Commands\ExpireAdvertisementsCommand) is ever allowed to
      * transition a published Advertisement to expired through. Deliberately

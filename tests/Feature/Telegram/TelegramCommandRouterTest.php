@@ -485,4 +485,58 @@ class TelegramCommandRouterTest extends TestCase
 
         Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
     }
+
+    // -----------------------------------------------------------------
+    // Phase 16D — Advertisement cancellation command routing
+    // -----------------------------------------------------------------
+
+    public function test_myads_dispatches_to_cancel_advertisement_handler_list(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/myads'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.myads_empty'));
+    }
+
+    public function test_canceladvertisement_argument_is_passed_through(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/canceladvertisement not-a-number'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.cancel_invalid_id'));
+    }
+
+    public function test_confirmcancel_dispatches_to_cancel_advertisement_handler_confirm(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/confirmcancel'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.cancel_nothing_pending'));
+    }
+
+    public function test_abortcancel_dispatches_to_cancel_advertisement_handler_abort(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/abortcancel'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.cancel_nothing_pending'));
+    }
+
+    public function test_existing_commands_still_dispatch_correctly_after_adding_cancellation_commands(): void
+    {
+        Http::fake();
+        $this->linkedUser(100);
+
+        $this->router()->handle($this->update(1, 100, '/mystatus'));
+
+        Http::assertSent(fn ($request) => $request['text'] === __('telegram.mystatus_empty'));
+    }
 }

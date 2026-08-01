@@ -161,6 +161,65 @@ class AdvertisementPolicyTest extends TestCase
         $this->assertFalse($this->policy()->approve($admin, $advertisement));
     }
 
+    // -----------------------------------------------------------------
+    // cancel() — Phase 16D, narrow owner-only ability, archive() unchanged
+    // -----------------------------------------------------------------
+
+    public function test_owner_can_cancel_own_advertisement(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('user');
+        $advertisement = Advertisement::factory()->for($owner)->create();
+
+        $this->assertTrue($this->policy()->cancel($owner, $advertisement));
+    }
+
+    public function test_suspended_owner_cannot_cancel_own_advertisement(): void
+    {
+        $owner = User::factory()->suspended()->create();
+        $owner->assignRole('user');
+        $advertisement = Advertisement::factory()->for($owner)->create();
+
+        $this->assertFalse($this->policy()->cancel($owner, $advertisement));
+    }
+
+    public function test_unverified_owner_cannot_cancel_own_advertisement(): void
+    {
+        $owner = User::factory()->unverified()->create();
+        $owner->assignRole('user');
+        $advertisement = Advertisement::factory()->for($owner)->create();
+
+        $this->assertFalse($this->policy()->cancel($owner, $advertisement));
+    }
+
+    public function test_non_owner_regular_user_cannot_cancel(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('user');
+        $other = User::factory()->create();
+        $other->assignRole('user');
+        $advertisement = Advertisement::factory()->for($owner)->create();
+
+        $this->assertFalse($this->policy()->cancel($other, $advertisement));
+    }
+
+    /**
+     * The narrow point of Phase 16D: unlike archive() (canModerate()-gated,
+     * unchanged), staff standing alone grants no access through cancel() —
+     * a staff member acting on someone else's advertisement must still go
+     * through archive(), never this owner-only ability.
+     */
+    public function test_admin_cannot_cancel_another_users_advertisement_through_this_ability(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('user');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->for($owner)->create();
+
+        $this->assertFalse($this->policy()->cancel($admin, $advertisement));
+    }
+
     public function test_view_any_is_public(): void
     {
         $this->assertTrue($this->policy()->viewAny(null));

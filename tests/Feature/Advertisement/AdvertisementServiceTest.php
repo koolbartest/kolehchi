@@ -393,6 +393,106 @@ class AdvertisementServiceTest extends TestCase
         $this->service()->archive($admin, $advertisement);
     }
 
+    // -----------------------------------------------------------------
+    // cancelByOwner() — Phase 16D, narrow owner-only withdrawal
+    // -----------------------------------------------------------------
+
+    public function test_owner_can_cancel_a_pending_review_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        $cancelled = $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_ARCHIVED, $cancelled->status);
+    }
+
+    public function test_owner_can_cancel_a_published_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $cancelled = $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_ARCHIVED, $cancelled->status);
+    }
+
+    public function test_cancel_by_owner_never_touches_approved_by_or_approved_at(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $this->assertNull($advertisement->approved_by);
+
+        $cancelled = $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->assertNull($cancelled->approved_by);
+        $this->assertNull($cancelled->approved_at);
+    }
+
+    public function test_non_owner_cannot_cancel_via_cancel_by_owner(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $other = $this->makeUser();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->cancelByOwner($other, $advertisement);
+    }
+
+    public function test_admin_cannot_cancel_another_users_advertisement_via_cancel_by_owner(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->cancelByOwner($admin, $advertisement);
+    }
+
+    public function test_cancel_by_owner_fails_for_a_suspended_advertisement(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $this->service()->suspend($admin, $advertisement);
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->cancelByOwner($user, $advertisement->fresh());
+    }
+
+    public function test_cancel_by_owner_fails_when_already_archived(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->cancelByOwner($user, $advertisement->fresh());
+    }
+
+    public function test_cancel_by_owner_writes_an_audit_log_entry(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.cancelled_by_owner')->where('subject_id', $advertisement->id)->count()
+        );
+    }
+
+    public function test_cancel_by_owner_does_not_hard_delete(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+
+        $this->service()->cancelByOwner($user, $advertisement);
+
+        $this->assertDatabaseHas('advertisements', ['id' => $advertisement->id, 'status' => Advertisement::STATUS_ARCHIVED]);
+    }
+
     public function test_moderator_without_permission_cannot_approve(): void
     {
         $user = $this->makeUser();
