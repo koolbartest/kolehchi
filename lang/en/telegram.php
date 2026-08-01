@@ -14,6 +14,13 @@ return [
     // Automatic publish broadcast (Slice 11E-1)
     'publish_item' => "New listing published!\n#:id (:type) :title\n:origin → :destination",
 
+    // Personal moderation-result notification (Phase 16B) — sent only to
+    // the advertisement's own owner, never the public group/channel; never
+    // includes the moderator identity, internal notes, or any internal id.
+    'notify_ad_approved' => 'Good news! Your advertisement ":title" has been approved and published.',
+    'notify_ad_rejected' => "Your advertisement \":title\" was not approved.\nReason: :reason",
+    'notify_ad_rejected_no_reason' => 'No reason was provided.',
+
     // /pendingads, /pendingverifications (Slice 11F-1) — Staff-only, read-only
     'staff_not_authorized' => 'You are not authorized to use this command.',
     'staff_pendingads_empty' => 'No advertisements are pending review right now.',

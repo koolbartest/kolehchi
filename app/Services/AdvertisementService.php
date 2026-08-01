@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyAdvertisementOwnerJob;
 use App\Models\Advertisement;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
@@ -240,6 +241,14 @@ class AdvertisementService
 
         $this->publishTravelerModeratorEvent($advertisement, 'traveler_approved');
 
+        // Phase 16B: personal Telegram DM to the owner, independent of
+        // publishTravelerModeratorEvent()'s public-broadcast concept above
+        // — dispatched for every approved type, not just traveler, and
+        // after transitionAsModerator()'s own transaction has already
+        // committed. See App\Jobs\NotifyAdvertisementOwnerJob's own
+        // docblock for the full fail-open/uniqueness/privacy guarantees.
+        NotifyAdvertisementOwnerJob::dispatch($advertisement->id, 'approved');
+
         return $advertisement;
     }
 
@@ -253,10 +262,14 @@ class AdvertisementService
             throw new RuntimeException('Only a pending_review advertisement can be rejected.');
         }
 
-        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.rejected', [
+        $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.rejected', [
             'status' => Advertisement::STATUS_REJECTED,
             'rejection_reason' => $reason,
         ]);
+
+        NotifyAdvertisementOwnerJob::dispatch($advertisement->id, 'rejected');
+
+        return $advertisement;
     }
 
     /**

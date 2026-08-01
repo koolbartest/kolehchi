@@ -14,6 +14,13 @@ return [
     // انتشار خودکار آگهی (Slice 11E-1)
     'publish_item' => "آگهی جدید منتشر شد!\n#:id (:type) :title\n:origin ← :destination",
 
+    // اعلان شخصی نتیجه بازبینی (Phase 16B) — فقط برای مالک آگهی، هرگز به
+    // گروه/کانال عمومی؛ هرگز شامل هویت مدیر بازبینی، یادداشت داخلی، یا هیچ
+    // شناسه داخلی نمی‌شود.
+    'notify_ad_approved' => 'خبر خوب! آگهی شما «:title» تأیید و منتشر شد.',
+    'notify_ad_rejected' => "آگهی شما «:title» تأیید نشد.\nدلیل: :reason",
+    'notify_ad_rejected_no_reason' => 'دلیلی ارائه نشده است.',
+
     // /pendingads، /pendingverifications (Slice 11F-1) — فقط Staff، فقط خواندنی
     'staff_not_authorized' => 'شما اجازه استفاده از این دستور را ندارید.',
     'staff_pendingads_empty' => 'در حال حاضر هیچ آگهی‌ای در انتظار بازبینی نیست.',
