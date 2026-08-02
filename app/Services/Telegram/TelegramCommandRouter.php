@@ -4,6 +4,7 @@ namespace App\Services\Telegram;
 
 use App\Services\Telegram\Commands\BrowseAdvertisementsCommandHandler;
 use App\Services\Telegram\Commands\CancelAdvertisementCommandHandler;
+use App\Services\Telegram\Commands\EditAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\MyStatusCommandHandler;
 use App\Services\Telegram\Commands\PostAdvertisementCommandHandler;
 use App\Services\Telegram\Commands\StaffModerationCommandHandler;
@@ -71,6 +72,20 @@ use Illuminate\Support\Str;
  * internally (each still independently resolves the actor and checks only
  * its own store, exactly as before).
  *
+ * Phase 16E — added `/editads`, `/editad`, `/confirmedit`, and `/abortedit`,
+ * the owner-only Advertisement editing flow, routed to
+ * EditAdvertisementCommandHandler. `/editad` carries $argument through
+ * unparsed (same convention as `/canceladvertisement`). Because
+ * EditAdvertisementCommandHandler's session, like the two existing drafts,
+ * also consumes plain-text step input, it joins the exact same three-way
+ * mutual-exclusion invariant this router already enforces for the other
+ * two: startEditSession() below refuses to start an edit session while
+ * either other draft type is active, startAdvertisementDraft()/
+ * startVerificationDraft() are extended to refuse starting *their* draft
+ * while an edit session is active, and routeStepInput() gains a third
+ * Cache::get() check. At most one of the three is ever active per
+ * telegram_user_id at a time.
+ *
  * Phase 2 Slice 11D-3 — added `/confirmverification`, routed to
  * TravelerVerificationCommandHandler::confirm() — the only path that ever
  * calls TravelerVerificationService::register() from Telegram.
@@ -123,9 +138,11 @@ class TelegramCommandRouter
         private readonly MyStatusCommandHandler $myStatusHandler,
         private readonly PostAdvertisementCommandHandler $postAdvertisementHandler,
         private readonly CancelAdvertisementCommandHandler $cancelAdvertisementHandler,
+        private readonly EditAdvertisementCommandHandler $editAdvertisementHandler,
         private readonly TravelerVerificationCommandHandler $verificationHandler,
         private readonly StaffModerationCommandHandler $staffModerationHandler,
         private readonly AdvertisementDraftStore $advertisementDrafts,
+        private readonly AdvertisementEditStore $editSessions,
         private readonly TravelerVerificationDraftStore $verificationDrafts,
         private readonly TelegramClient $telegram,
     ) {
@@ -165,6 +182,10 @@ class TelegramCommandRouter
             '/canceladvertisement' => $this->cancelAdvertisementHandler->request($chatId, $telegramUserId, $argument),
             '/confirmcancel' => $this->cancelAdvertisementHandler->confirm($chatId, $telegramUserId),
             '/abortcancel' => $this->cancelAdvertisementHandler->abort($chatId, $telegramUserId),
+            '/editads' => $this->editAdvertisementHandler->list($chatId, $telegramUserId),
+            '/editad' => $this->startEditSession($chatId, $telegramUserId, $argument),
+            '/confirmedit' => $this->editAdvertisementHandler->confirm($chatId, $telegramUserId),
+            '/abortedit' => $this->editAdvertisementHandler->abort($chatId, $telegramUserId),
             '/verify' => $this->startVerificationDraft($chatId, $telegramUserId),
             '/cancelverification' => $this->verificationHandler->cancel($chatId, $telegramUserId, $argument),
             '/confirmverification' => $this->verificationHandler->confirm($chatId, $telegramUserId),
@@ -180,14 +201,20 @@ class TelegramCommandRouter
 
     /**
      * Gate before PostAdvertisementCommandHandler::start(): refuses to even
-     * call it while a Registered Traveler draft is active for this
-     * telegram_user_id. PostAdvertisementCommandHandler is not told why —
-     * it simply isn't invoked.
+     * call it while a Registered Traveler draft or an Advertisement edit
+     * session is active for this telegram_user_id. PostAdvertisementCommandHandler
+     * is not told why — it simply isn't invoked.
      */
     private function startAdvertisementDraft(int $chatId, int $telegramUserId): void
     {
         if ($this->verificationDrafts->get($telegramUserId) !== null) {
             $this->telegram->sendMessage($chatId, __('telegram.post_blocked_by_verify_draft'));
+
+            return;
+        }
+
+        if ($this->editSessions->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.post_blocked_by_edit_draft'));
 
             return;
         }
@@ -206,7 +233,35 @@ class TelegramCommandRouter
             return;
         }
 
+        if ($this->editSessions->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.verify_blocked_by_edit_draft'));
+
+            return;
+        }
+
         $this->verificationHandler->start($chatId, $telegramUserId);
+    }
+
+    /**
+     * Symmetric gate before EditAdvertisementCommandHandler::start() — see
+     * the class docblock's Phase 16E note for the three-way invariant this
+     * completes.
+     */
+    private function startEditSession(int $chatId, int $telegramUserId, string $argument): void
+    {
+        if ($this->advertisementDrafts->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.edit_blocked_by_ad_draft'));
+
+            return;
+        }
+
+        if ($this->verificationDrafts->get($telegramUserId) !== null) {
+            $this->telegram->sendMessage($chatId, __('telegram.edit_blocked_by_verify_draft'));
+
+            return;
+        }
+
+        $this->editAdvertisementHandler->start($chatId, $telegramUserId, $argument);
     }
 
     /**
@@ -250,6 +305,12 @@ class TelegramCommandRouter
     {
         if ($this->advertisementDrafts->get($telegramUserId) !== null) {
             $this->postAdvertisementHandler->handleStepInput($chatId, $telegramUserId, $text);
+
+            return;
+        }
+
+        if ($this->editSessions->get($telegramUserId) !== null) {
+            $this->editAdvertisementHandler->handleStepInput($chatId, $telegramUserId, $text);
 
             return;
         }
