@@ -66,6 +66,17 @@ return [
     'advertisements_col_status' => 'Status',
     'advertisements_col_route' => 'Route',
     'advertisements_col_owner' => 'Owner',
+    'advertisements_col_telegram' => 'Telegram',
+
+    // Phase 17A — display-only Telegram publication panel (no config/schema changes)
+    'advertisements_telegram_empty' => 'Not published to Telegram.',
+    'advertisements_telegram_destination_group' => 'Group',
+    'advertisements_telegram_destination_channel' => 'Channel',
+    'advertisements_telegram_status_sent' => 'Active',
+    'advertisements_telegram_status_retracted' => 'Retracted',
+    'advertisements_telegram_sent_at' => 'Sent',
+    'advertisements_telegram_retracted_at' => 'Retracted at',
+    'advertisements_telegram_message_id' => 'Message',
     'approve' => 'Approve',
     'reject' => 'Reject',
     'reject_reason_label' => 'Rejection reason',

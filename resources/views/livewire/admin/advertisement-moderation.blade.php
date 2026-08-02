@@ -75,6 +75,7 @@
                         <th class="p-2 text-right">{{ __('admin.advertisements_col_status') }}</th>
                         <th class="p-2 text-right">{{ __('admin.advertisements_col_route') }}</th>
                         <th class="p-2 text-right">{{ __('admin.advertisements_col_owner') }}</th>
+                        <th class="p-2 text-right">{{ __('admin.advertisements_col_telegram') }}</th>
                         <th class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
@@ -97,6 +98,9 @@
                             <td class="p-2">
                                 <div>{{ $advertisement->user?->name ?? __('advertisements.unknown_owner') }}</div>
                                 <div class="text-xs text-gray-500 break-all">{{ $advertisement->user?->email }}</div>
+                            </td>
+                            <td class="p-2">
+                                @include('livewire.admin.partials.advertisement-telegram-publications', ['advertisement' => $advertisement])
                             </td>
                             <td class="p-2">
                                 @include('livewire.admin.partials.advertisement-moderation-actions', ['advertisement' => $advertisement])
@@ -134,6 +138,11 @@
                     @if($advertisement->rejection_reason)
                         <p class="text-xs text-red-600 mt-1">{{ $advertisement->rejection_reason }}</p>
                     @endif
+
+                    <div class="mt-3 pt-3 border-t">
+                        <p class="text-xs font-semibold text-gray-600 mb-1">{{ __('admin.advertisements_col_telegram') }}</p>
+                        @include('livewire.admin.partials.advertisement-telegram-publications', ['advertisement' => $advertisement])
+                    </div>
 
                     <div class="mt-3 pt-3 border-t">
                         @include('livewire.admin.partials.advertisement-moderation-actions', ['advertisement' => $advertisement])

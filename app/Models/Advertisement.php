@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -183,6 +184,20 @@ class Advertisement extends Model
     public function reports(): MorphMany
     {
         return $this->morphMany(Report::class, 'reportable');
+    }
+
+    /**
+     * Phase 17A — every Telegram broadcast row this advertisement ever
+     * accumulated (see App\Models\AdvertisementTelegramPublication's own
+     * docblock for why more than one row per advertisement is normal: one
+     * per destination, and a new row per publish-worthy event over the
+     * advertisement's lifetime). Ordered newest-first purely for display
+     * (App\Http\Livewire\Admin\AdvertisementModeration) — no caller relies
+     * on this ordering for any business rule.
+     */
+    public function telegramPublications(): HasMany
+    {
+        return $this->hasMany(AdvertisementTelegramPublication::class)->latest();
     }
 
     public function isPendingReview(): bool

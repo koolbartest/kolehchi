@@ -37,6 +37,15 @@ use Livewire\WithPagination;
  * دقیقاً مثل UserManagement، خود Service با app() فراخوانی می‌شود (نه
  * Method Injection کنار یک آرگومان Scalar از wire:click) تا از هرگونه
  * ابهام ترتیب پارامتر جلوگیری شود.
+ *
+ * Phase 17A — render() now eager-loads telegramPublications() alongside
+ * user, purely for the display-only Telegram publication panel added to
+ * the view (resources/views/livewire/admin/partials/
+ * advertisement-telegram-publications.blade.php). No new property, no new
+ * action method, no write path — this Component still only ever reads
+ * App\Models\AdvertisementTelegramPublication rows that
+ * App\Jobs\PublishAdvertisementToTelegramJob/
+ * RetractAdvertisementTelegramPublicationsJob already wrote.
  */
 class AdvertisementModeration extends Component
 {
@@ -172,7 +181,7 @@ class AdvertisementModeration extends Component
             'keyword' => $this->keyword,
         ]);
 
-        $results = $advertisements->query($actor, $filters)->with('user')->paginate(15);
+        $results = $advertisements->query($actor, $filters)->with(['user', 'telegramPublications'])->paginate(15);
 
         return view('livewire.admin.advertisement-moderation', ['advertisements' => $results])
             ->layout('layouts.admin');

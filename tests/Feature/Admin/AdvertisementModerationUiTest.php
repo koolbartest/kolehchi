@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Http\Livewire\Admin\AdvertisementModeration;
 use App\Models\Advertisement;
+use App\Models\AdvertisementTelegramPublication;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -470,5 +471,107 @@ class AdvertisementModerationUiTest extends TestCase
         $source = file_get_contents(app_path('Http/Livewire/Admin/AdvertisementModeration.php'));
 
         $this->assertStringNotContainsString('$meta_json', $source);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 17A — display-only Telegram publication panel
+    // -----------------------------------------------------------------
+
+    public function test_an_active_telegram_publication_is_shown(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertSee(__('admin.advertisements_telegram_destination_group'))
+            ->assertSee(__('admin.advertisements_telegram_status_sent'))
+            ->assertSee('#4531')
+            ->assertDontSee(__('admin.advertisements_telegram_empty'));
+    }
+
+    public function test_a_retracted_telegram_publication_shows_its_retracted_at_timestamp(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'channel',
+            'event' => 'published',
+            'chat_id' => -1002,
+            'telegram_message_id' => 4567,
+            'status' => AdvertisementTelegramPublication::STATUS_RETRACTED,
+            'retracted_at' => now(),
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertSee(__('admin.advertisements_telegram_destination_channel'))
+            ->assertSee(__('admin.advertisements_telegram_status_retracted'))
+            ->assertSee(__('admin.advertisements_telegram_retracted_at'))
+            ->assertSee('#4567');
+    }
+
+    public function test_an_advertisement_with_no_publications_shows_the_empty_state(): void
+    {
+        $admin = $this->makeAdmin();
+        Advertisement::factory()->published()->create();
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertSee(__('admin.advertisements_telegram_empty'));
+    }
+
+    public function test_multiple_publication_rows_for_one_advertisement_are_all_shown(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 111,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'channel',
+            'event' => 'published',
+            'chat_id' => -1002,
+            'telegram_message_id' => 222,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertSee('#111')
+            ->assertSee('#222');
+    }
+
+    /**
+     * The internal Telegram chat_id (a semi-sensitive routing identifier,
+     * distinct from the message id) must never reach this staff-facing
+     * view — only destination label/status/timestamps/message id.
+     */
+    public function test_the_raw_chat_id_is_never_displayed(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1009999,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertDontSee('-1009999');
     }
 }

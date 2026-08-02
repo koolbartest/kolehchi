@@ -66,6 +66,17 @@ return [
     'advertisements_col_status' => 'وضعیت',
     'advertisements_col_route' => 'مسیر',
     'advertisements_col_owner' => 'کاربر',
+    'advertisements_col_telegram' => 'تلگرام',
+
+    // Phase 17A — پنل فقط‌نمایشی انتشار تلگرام (بدون تغییر Config/Schema)
+    'advertisements_telegram_empty' => 'در تلگرام منتشر نشده است.',
+    'advertisements_telegram_destination_group' => 'گروه',
+    'advertisements_telegram_destination_channel' => 'کانال',
+    'advertisements_telegram_status_sent' => 'فعال',
+    'advertisements_telegram_status_retracted' => 'حذف‌شده',
+    'advertisements_telegram_sent_at' => 'ارسال',
+    'advertisements_telegram_retracted_at' => 'زمان حذف',
+    'advertisements_telegram_message_id' => 'پیام',
     'approve' => 'تأیید',
     'reject' => 'رد',
     'reject_reason_label' => 'دلیل رد',
