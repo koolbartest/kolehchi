@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Http\Resources\AdvertisementResource;
 use App\Models\Advertisement;
+use App\Models\AdvertisementTelegramPublication;
 use App\Services\Telegram\TelegramClient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -43,6 +44,14 @@ use Illuminate\Support\Facades\Log;
  * (TelegramClient::sendMessage() throwing) is different: that propagates
  * normally so Laravel's queue retries it up to $tries times, with
  * failed() logging only after every retry is exhausted.
+ *
+ * Phase 16F-A — on a real accepted send (`ok:true` with a message_id), this
+ * job now also records one App\Models\AdvertisementTelegramPublication row
+ * — the only durable place chat_id/message_id are ever persisted, required
+ * for App\Jobs\RetractAdvertisementTelegramPublicationsJob to later delete
+ * this exact message. An `ok:false` response still returns before that
+ * point (nothing was actually sent, nothing to record); an unexpected
+ * `ok:true` with no message_id is likewise not recorded (see handle()).
  */
 class PublishAdvertisementToTelegramJob implements ShouldQueue, ShouldQueueAfterCommit, ShouldBeUnique
 {
@@ -116,6 +125,29 @@ class PublishAdvertisementToTelegramJob implements ShouldQueue, ShouldQueueAfter
             Log::warning('Telegram advertisement broadcast was not accepted by Telegram.', [
                 'advertisement_id' => $this->advertisementId,
                 'destination' => $this->destination,
+            ]);
+
+            return;
+        }
+
+        // Phase 16F-A — the only durable record of which chat_id/message_id
+        // this specific broadcast actually landed at, required for
+        // App\Jobs\RetractAdvertisementTelegramPublicationsJob to ever
+        // delete it later. Only written when Telegram actually handed back
+        // a real message_id (an `ok:true` with a missing message_id would
+        // be an unprecedented/malformed Telegram response — nothing to
+        // record, nothing retractable, so it is silently skipped rather
+        // than persisting a row this project could never act on).
+        $messageId = $result['result']['message_id'] ?? null;
+
+        if ($messageId !== null) {
+            AdvertisementTelegramPublication::create([
+                'advertisement_id' => $this->advertisementId,
+                'destination' => $this->destination,
+                'event' => $this->event,
+                'chat_id' => $chatId,
+                'telegram_message_id' => $messageId,
+                'status' => AdvertisementTelegramPublication::STATUS_SENT,
             ]);
         }
     }

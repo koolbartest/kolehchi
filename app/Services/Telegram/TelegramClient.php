@@ -28,6 +28,22 @@ class TelegramClient
         ]);
     }
 
+    /**
+     * Phase 16F-A — used by App\Jobs\RetractAdvertisementTelegramPublicationsJob
+     * to delete a specific previously-sent message. A `ok:false` response
+     * (message already deleted, too old to delete, chat no longer
+     * accessible, etc.) is a normal, successful Telegram answer, not a
+     * failure — same documented contract as getChatMember() above; the
+     * caller decides what an `ok:false` deletion means.
+     */
+    public function deleteMessage(int $chatId, int $messageId): array
+    {
+        return $this->call('deleteMessage', [
+            'chat_id' => $chatId,
+            'message_id' => $messageId,
+        ]);
+    }
+
     public function setWebhook(string $url, string $secretToken): array
     {
         return $this->call('setWebhook', [

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\NotifyAdvertisementOwnerJob;
+use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
 use App\Models\Advertisement;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
@@ -269,6 +270,15 @@ class AdvertisementService
 
         NotifyAdvertisementOwnerJob::dispatch($advertisement->id, 'rejected');
 
+        // Phase 16F-A: a pending_review advertisement is never itself
+        // published, but it may have been *previously* published (a
+        // published traveler ad that a material edit reverted to
+        // pending_review — see Advertisement::booted() — can still reach
+        // reject() from there). Dispatched unconditionally rather than
+        // pre-checked here: the job's own query is what decides whether
+        // there is anything to retract, see its docblock.
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
         return $advertisement;
     }
 
@@ -286,10 +296,17 @@ class AdvertisementService
             throw new RuntimeException('Only a published advertisement can be suspended.');
         }
 
-        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.suspended', [
+        $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.suspended', [
             'status' => Advertisement::STATUS_SUSPENDED,
             'rejection_reason' => $reason,
         ]);
+
+        // Phase 16F-A: suspend() is the "staff hide" deactivation path —
+        // the precondition above guarantees this advertisement was
+        // published immediately before this call.
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
+        return $advertisement;
     }
 
     /**
@@ -342,9 +359,18 @@ class AdvertisementService
             throw new RuntimeException('Advertisement is already archived.');
         }
 
-        return $this->transitionAsModerator($actor, $advertisement, 'advertisement.archived', [
+        $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.archived', [
             'status' => Advertisement::STATUS_ARCHIVED,
         ]);
+
+        // Phase 16F-A: archive() is reachable from published (and from
+        // suspended, already retracted by suspend() above — the job is a
+        // safe no-op for a second dispatch since its own query only ever
+        // acts on still-`sent` rows) — dispatched unconditionally, same
+        // reasoning as reject() above.
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
+        return $advertisement;
     }
 
     /**
@@ -388,7 +414,7 @@ class AdvertisementService
 
         Gate::forUser($actor)->authorize('cancel', $advertisement);
 
-        return DB::transaction(function () use ($actor, $advertisement) {
+        $advertisement = DB::transaction(function () use ($actor, $advertisement) {
             $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
 
             if (! $locked || (! $locked->isPendingReview() && ! $locked->isPublished())) {
@@ -405,6 +431,14 @@ class AdvertisementService
 
             return $locked;
         });
+
+        // Phase 16F-A: owner cancellation is one of the covered
+        // deactivation paths — dispatched unconditionally after commit
+        // (this method's own transaction has already returned above), same
+        // reasoning as reject()/archive().
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
+        return $advertisement;
     }
 
     /**
@@ -444,7 +478,7 @@ class AdvertisementService
      */
     public function expireDueForSystemSweep(Advertisement $advertisement): ?Advertisement
     {
-        return DB::transaction(function () use ($advertisement) {
+        $result = DB::transaction(function () use ($advertisement) {
             $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
 
             if (! $locked || ! $locked->isDueForExpiration()) {
@@ -461,6 +495,16 @@ class AdvertisementService
 
             return $locked;
         });
+
+        // Phase 16F-A: automatic expiry is one of the covered deactivation
+        // paths — only dispatched when a real transition actually happened
+        // (null means the sweep found nothing eligible for this row, e.g. a
+        // concurrent run already expired it — nothing new to retract).
+        if ($result !== null) {
+            RetractAdvertisementTelegramPublicationsJob::dispatch($result->id);
+        }
+
+        return $result;
     }
 
     /**
