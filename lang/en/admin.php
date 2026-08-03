@@ -93,6 +93,10 @@ return [
     'confirm_restore' => 'Are you sure you want to restore this advertisement?',
     'confirm_archive' => 'Are you sure you want to archive this advertisement?',
 
+    // Phase 17D — manual Telegram retract/retry (cleanup-only, inactive advertisements only)
+    'advertisements_telegram_retract_action' => 'Retract from Telegram',
+    'confirm_telegram_retract' => 'Are you sure you want to retract this advertisement\'s Telegram publication(s)? This cannot be undone.',
+
     'traveler_verifications_title' => 'Traveler Verification Review',
     'traveler_verifications_status_filter_label' => 'Status filter',
     'traveler_verifications_all_statuses' => 'All statuses',

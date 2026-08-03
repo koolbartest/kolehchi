@@ -39,13 +39,17 @@ use Livewire\WithPagination;
  * ابهام ترتیب پارامتر جلوگیری شود.
  *
  * Phase 17A — render() now eager-loads telegramPublications() alongside
- * user, purely for the display-only Telegram publication panel added to
- * the view (resources/views/livewire/admin/partials/
- * advertisement-telegram-publications.blade.php). No new property, no new
- * action method, no write path — this Component still only ever reads
- * App\Models\AdvertisementTelegramPublication rows that
- * App\Jobs\PublishAdvertisementToTelegramJob/
- * RetractAdvertisementTelegramPublicationsJob already wrote.
+ * user, for the Telegram publication panel added to the view
+ * (resources/views/livewire/admin/partials/
+ * advertisement-telegram-publications.blade.php).
+ *
+ * Phase 17D — that panel is no longer purely display-only: retractTelegramPublications()
+ * below is its one action method, following the exact same
+ * findOrFail()+delegate-to-Service shape as approve()/reject()/suspend()/
+ * restore()/archive() above. Authorization and eligibility are decided
+ * entirely by AdvertisementService::retractTelegramPublicationsManually()
+ * (and, beneath it, AdvertisementPolicy::retractTelegramPublication()) —
+ * never here.
  */
 class AdvertisementModeration extends Component
 {
@@ -138,6 +142,20 @@ class AdvertisementModeration extends Component
         $advertisement = Advertisement::findOrFail($advertisementId);
 
         app(AdvertisementService::class)->archive(Auth::user(), $advertisement);
+    }
+
+    /**
+     * Phase 17D — manual, staff-triggered Telegram retraction/retry.
+     * Exactly the same shape as every other action above: no decision
+     * made here, entirely delegated to AdvertisementService::
+     * retractTelegramPublicationsManually() (which itself re-checks
+     * authorization and eligibility independently).
+     */
+    public function retractTelegramPublications(int $advertisementId): void
+    {
+        $advertisement = Advertisement::findOrFail($advertisementId);
+
+        app(AdvertisementService::class)->retractTelegramPublicationsManually(Auth::user(), $advertisement);
     }
 
     /**

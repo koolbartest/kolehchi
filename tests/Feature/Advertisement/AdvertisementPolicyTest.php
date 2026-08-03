@@ -246,4 +246,81 @@ class AdvertisementPolicyTest extends TestCase
 
         $this->assertTrue($this->policy()->view($owner, $advertisement));
     }
+
+    // -----------------------------------------------------------------
+    // retractTelegramPublication() — Phase 17D, cleanup-only staff ability
+    // -----------------------------------------------------------------
+
+    public function test_admin_can_retract_telegram_publication_for_an_archived_advertisement(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $this->assertTrue($this->policy()->retractTelegramPublication($admin, $advertisement));
+    }
+
+    public function test_admin_cannot_retract_telegram_publication_for_a_published_advertisement(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->published()->create();
+
+        $this->assertFalse($this->policy()->retractTelegramPublication($admin, $advertisement));
+    }
+
+    public function test_super_admin_cannot_retract_telegram_publication_for_a_published_advertisement(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+        $advertisement = Advertisement::factory()->published()->create();
+
+        $this->assertFalse($this->policy()->retractTelegramPublication($superAdmin, $advertisement));
+    }
+
+    public function test_regular_user_cannot_retract_telegram_publication(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('user');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_REJECTED]);
+
+        $this->assertFalse($this->policy()->retractTelegramPublication($user, $advertisement));
+    }
+
+    public function test_moderator_without_permission_cannot_retract_telegram_publication(): void
+    {
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_SUSPENDED]);
+
+        $this->assertFalse($this->policy()->retractTelegramPublication($moderator, $advertisement));
+    }
+
+    public function test_moderator_with_manage_advertisements_permission_can_retract_telegram_publication(): void
+    {
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $moderator->givePermissionTo('manage-advertisements');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_EXPIRED]);
+
+        $this->assertTrue($this->policy()->retractTelegramPublication($moderator, $advertisement));
+    }
+
+    public function test_suspended_admin_cannot_retract_telegram_publication(): void
+    {
+        $admin = User::factory()->suspended()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        $this->assertFalse($this->policy()->retractTelegramPublication($admin, $advertisement));
+    }
+
+    public function test_admin_can_retract_telegram_publication_for_a_pending_review_advertisement(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_PENDING_REVIEW]);
+
+        $this->assertTrue($this->policy()->retractTelegramPublication($admin, $advertisement));
+    }
 }

@@ -93,6 +93,10 @@ return [
     'confirm_restore' => 'آیا از بازگردانی این آگهی مطمئن هستید؟',
     'confirm_archive' => 'آیا از بایگانی این آگهی مطمئن هستید؟',
 
+    // Phase 17D — حذف/تلاش مجدد دستی از تلگرام (فقط پاک‌سازی، فقط آگهی‌های غیرفعال)
+    'advertisements_telegram_retract_action' => 'حذف از تلگرام',
+    'confirm_telegram_retract' => 'آیا مطمئنید می‌خواهید انتشار(های) این آگهی در تلگرام حذف شود؟ این عمل قابل بازگشت نیست.',
+
     'traveler_verifications_title' => 'بررسی مسافر ثبت‌نام‌شده',
     'traveler_verifications_status_filter_label' => 'فیلتر وضعیت',
     'traveler_verifications_all_statuses' => 'همه وضعیت‌ها',

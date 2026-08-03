@@ -89,6 +89,33 @@ class AdvertisementPolicy
     }
 
     /**
+     * Phase 17D — staff-only manual Telegram retraction/retry. Deliberately
+     * cleanup-only, unlike every other staff ability above: this is the
+     * first Telegram action ever allowed independent of an automatic
+     * status transition (see App\Services\AdvertisementService::
+     * retractTelegramPublicationsManually()), so the explicit product
+     * decision was to make it strictly narrower than the existing
+     * automatic paths, never broader — staff can never use it to pull a
+     * still-published advertisement's Telegram presence while the
+     * Website itself still shows it as live. The isPublished() guard is
+     * enforced here (authorization layer), not only hidden in the admin
+     * view, so Gate::authorize() itself throws for a published
+     * advertisement regardless of how this ability is ever invoked.
+     * "Has at least one still-`sent` publication to act on" is
+     * deliberately NOT checked here — that is a matter of whether there is
+     * anything *to do*, not whether the actor is *allowed*, and is instead
+     * the Service's own precondition (see that method's docblock for why).
+     */
+    public function retractTelegramPublication(User $actor, Advertisement $advertisement): bool
+    {
+        if ($advertisement->isPublished()) {
+            return false;
+        }
+
+        return $this->canModerate($actor);
+    }
+
+    /**
      * Phase 16D — narrow, owner-only withdrawal ability. Deliberately NOT
      * canModerate() (unlike archive() above, whose staff-only semantics
      * this Phase leaves entirely unchanged) — mirrors update()'s exact

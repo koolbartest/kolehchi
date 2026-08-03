@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\NotifyAdvertisementOwnerJob;
 use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
 use App\Models\Advertisement;
+use App\Models\AdvertisementTelegramPublication;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
 use Carbon\CarbonImmutable;
@@ -410,6 +411,66 @@ class AdvertisementService
         RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
 
         return $advertisement;
+    }
+
+    /**
+     * Phase 17D — manual, staff-triggered Telegram retraction/retry,
+     * cleanup-only. Unlike every other RetractAdvertisementTelegramPublicationsJob
+     * call site in this class, this one is not gated behind any Website
+     * status transition at all — it is a direct action an authorized staff
+     * member takes on an already-inactive advertisement. Two independent
+     * eligibility checks, deliberately kept separate:
+     *
+     * 1. "Is the actor allowed to do this to this advertisement at all" —
+     *    AdvertisementPolicy::retractTelegramPublication(), which itself
+     *    refuses a still-published advertisement (see that method's
+     *    docblock for the explicit product decision behind this). Enforced
+     *    via Gate::authorize() here, exactly like every other ability in
+     *    this class — never only in the admin view.
+     * 2. "Is there actually anything to retract" — a plain existence check
+     *    against AdvertisementTelegramPublication rather than a Policy
+     *    concern (an inactive advertisement with zero still-`sent` rows is
+     *    not an authorization failure, just nothing to do). No audit entry
+     *    is written and RetractAdvertisementTelegramPublicationsJob is
+     *    never dispatched when this is false — mirrors
+     *    expireDueForSystemSweep()'s "safe no-op, not an exception" shape
+     *    for the identical reason: a stale button click (the underlying
+     *    state already changed since the page was rendered) must never
+     *    produce a false audit trail entry claiming a retraction was
+     *    requested when nothing was actually eligible.
+     *
+     * Reuses the exact same job every automatic path already uses — no new
+     * job, no new status, no new column. Idempotent by construction,
+     * inherited entirely from that job's own still-`sent`-only query and
+     * ShouldBeUnique dedup: a repeated click, including one that races
+     * another staff member's click on the same advertisement, either finds
+     * rows left to act on (safe to reprocess) or finds none (this method's
+     * own existence check already returns false, so the second call never
+     * even reaches the dispatch).
+     *
+     * @return bool true if a retraction was actually requested (audited +
+     *              dispatched), false if there was nothing eligible.
+     */
+    public function retractTelegramPublicationsManually(User $actor, Advertisement $advertisement): bool
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('retractTelegramPublication', $advertisement);
+
+        $hasSentPublication = AdvertisementTelegramPublication::query()
+            ->where('advertisement_id', $advertisement->id)
+            ->where('status', AdvertisementTelegramPublication::STATUS_SENT)
+            ->exists();
+
+        if (! $hasSentPublication) {
+            return false;
+        }
+
+        $this->auditLog->log($actor, 'advertisement.telegram_retraction_requested', Advertisement::class, $advertisement->id, null, null);
+
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
+        return true;
     }
 
     /**

@@ -4,8 +4,10 @@ namespace Tests\Feature\Advertisement;
 
 use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Jobs\PublishAdvertisementToTelegramJob;
+use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
 use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
+use App\Models\AdvertisementTelegramPublication;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AdvertisementService;
@@ -70,6 +72,18 @@ class AdvertisementServiceTest extends TestCase
         $admin->assignRole('admin');
 
         return $admin;
+    }
+
+    private function sentPublication(Advertisement $advertisement, array $overrides = []): AdvertisementTelegramPublication
+    {
+        return AdvertisementTelegramPublication::create($overrides + [
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
     }
 
     // -----------------------------------------------------------------
@@ -897,6 +911,154 @@ class AdvertisementServiceTest extends TestCase
         $this->service()->archive($admin, $archiveCandidate);
 
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 17D — retractTelegramPublicationsManually(): manual,
+    // cleanup-only staff Telegram retraction/retry. Reuses the exact same
+    // RetractAdvertisementTelegramPublicationsJob every automatic path
+    // already uses; the job's own execution behavior (deletion mechanics,
+    // idempotency, sensitive-data handling) is already covered exhaustively
+    // in tests/Feature/Jobs/RetractAdvertisementTelegramPublicationsJobTest.php
+    // — these tests only cover this method's own authorization/eligibility
+    // gating and dispatch/audit wiring.
+    // -----------------------------------------------------------------
+
+    public function test_admin_can_manually_retract_an_inactive_advertisements_telegram_publication(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $result = $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+
+        $this->assertTrue($result);
+        Queue::assertPushed(fn (RetractAdvertisementTelegramPublicationsJob $job) => $job->advertisementId === $advertisement->id);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.telegram_retraction_requested')->where('subject_id', $advertisement->id)->count()
+        );
+    }
+
+    public function test_manual_retraction_is_refused_for_a_still_published_advertisement(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $this->expectException(AuthorizationException::class);
+
+        try {
+            $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+        } finally {
+            Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
+            $this->assertSame(0, AdminAuditLog::where('action', 'advertisement.telegram_retraction_requested')->count());
+        }
+    }
+
+    public function test_manual_retraction_with_nothing_eligible_returns_false_and_writes_no_audit_entry(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        // No publication rows at all for this advertisement.
+        Queue::fake();
+
+        $result = $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+
+        $this->assertFalse($result);
+        Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
+        $this->assertSame(0, AdminAuditLog::where('action', 'advertisement.telegram_retraction_requested')->count());
+    }
+
+    public function test_manual_retraction_ignores_an_already_retracted_publication(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        $this->sentPublication($advertisement, ['status' => AdvertisementTelegramPublication::STATUS_RETRACTED, 'retracted_at' => now()]);
+        Queue::fake();
+
+        $result = $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+
+        $this->assertFalse($result);
+        Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
+    }
+
+    /**
+     * A repeated manual click — the second one arriving after the first
+     * has already run its course (simulated here by the row already being
+     * `retracted`, exactly what RetractAdvertisementTelegramPublicationsJob
+     * itself would have left behind) — must be a safe no-op: no second
+     * dispatch, no second audit entry.
+     */
+    public function test_repeated_manual_retraction_after_the_publication_is_already_retracted_is_idempotent(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        $publication = $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $first = $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+        $publication->forceFill(['status' => AdvertisementTelegramPublication::STATUS_RETRACTED, 'retracted_at' => now()])->save();
+        $second = $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+
+        $this->assertTrue($first);
+        $this->assertFalse($second);
+        Queue::assertPushed(RetractAdvertisementTelegramPublicationsJob::class, 1);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.telegram_retraction_requested')->where('subject_id', $advertisement->id)->count()
+        );
+    }
+
+    public function test_regular_user_cannot_manually_retract_telegram_publications(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_REJECTED]);
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->retractTelegramPublicationsManually($user, $advertisement);
+    }
+
+    public function test_suspended_admin_cannot_manually_retract_telegram_publications(): void
+    {
+        $admin = User::factory()->suspended()->create();
+        $admin->assignRole('admin');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_SUSPENDED]);
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->retractTelegramPublicationsManually($admin, $advertisement);
+    }
+
+    public function test_moderator_without_permission_cannot_manually_retract_telegram_publications(): void
+    {
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_EXPIRED]);
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $this->expectException(AuthorizationException::class);
+        $this->service()->retractTelegramPublicationsManually($moderator, $advertisement);
+    }
+
+    public function test_moderator_with_manage_advertisements_permission_can_manually_retract_telegram_publications(): void
+    {
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $moderator->givePermissionTo('manage-advertisements');
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_EXPIRED]);
+        $this->sentPublication($advertisement);
+        Queue::fake();
+
+        $result = $this->service()->retractTelegramPublicationsManually($moderator, $advertisement);
+
+        $this->assertTrue($result);
     }
 
     // -----------------------------------------------------------------

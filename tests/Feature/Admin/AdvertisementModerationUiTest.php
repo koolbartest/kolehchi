@@ -3,11 +3,14 @@
 namespace Tests\Feature\Admin;
 
 use App\Http\Livewire\Admin\AdvertisementModeration;
+use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
+use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\AdvertisementTelegramPublication;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
@@ -573,5 +576,117 @@ class AdvertisementModerationUiTest extends TestCase
 
         Livewire::actingAs($admin)->test(AdvertisementModeration::class)
             ->assertDontSee('-1009999');
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 17D — manual Telegram retract/retry (cleanup-only)
+    // -----------------------------------------------------------------
+
+    public function test_retract_button_is_shown_for_an_inactive_advertisement_with_a_sent_publication(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertSee(__('admin.advertisements_telegram_retract_action'));
+    }
+
+    public function test_retract_button_is_not_shown_for_a_still_published_advertisement(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertDontSee(__('admin.advertisements_telegram_retract_action'));
+    }
+
+    public function test_retract_button_is_not_shown_when_nothing_is_eligible(): void
+    {
+        $admin = $this->makeAdmin();
+        Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->assertDontSee(__('admin.advertisements_telegram_retract_action'));
+    }
+
+    public function test_admin_can_manually_retract_telegram_publications_for_an_inactive_advertisement(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+        Queue::fake();
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->call('retractTelegramPublications', $advertisement->id);
+
+        Queue::assertPushed(fn (RetractAdvertisementTelegramPublicationsJob $job) => $job->advertisementId === $advertisement->id);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.telegram_retraction_requested')->where('subject_id', $advertisement->id)->count()
+        );
+    }
+
+    public function test_manually_retracting_a_still_published_advertisement_is_denied(): void
+    {
+        $admin = $this->makeAdmin();
+        $advertisement = Advertisement::factory()->published()->create();
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+        Queue::fake();
+
+        Livewire::actingAs($admin)->test(AdvertisementModeration::class)
+            ->call('retractTelegramPublications', $advertisement->id)
+            ->assertForbidden();
+
+        Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
+    }
+
+    public function test_moderator_without_permission_cannot_manually_retract_via_the_component(): void
+    {
+        $moderator = $this->makeModeratorWithoutPermission();
+        $advertisement = Advertisement::factory()->create(['status' => Advertisement::STATUS_ARCHIVED]);
+        AdvertisementTelegramPublication::create([
+            'advertisement_id' => $advertisement->id,
+            'destination' => 'group',
+            'event' => 'published',
+            'chat_id' => -1001,
+            'telegram_message_id' => 4531,
+            'status' => AdvertisementTelegramPublication::STATUS_SENT,
+        ]);
+
+        // A moderator without the manage-advertisements permission cannot
+        // even mount this component (viewAnyStatus() denies it first) —
+        // confirms the action-level ability is never the only thing
+        // standing between this moderator and the page.
+        $this->actingAs($moderator)->get('/admin/advertisements')->assertForbidden();
     }
 }
