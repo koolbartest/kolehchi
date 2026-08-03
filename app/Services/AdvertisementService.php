@@ -140,6 +140,23 @@ class AdvertisementService
      * Model (Advertisement::booted()) اجرا می‌شود؛ این متد فقط
      * Authorization + محدودسازی فیلد + Audit را اضافه می‌کند، نه اینکه
      * آن قید را دوباره پیاده‌سازی کند.
+     *
+     * Phase 17C-2 — when that model-level auto-revert actually fires
+     * (published traveler → pending_review), every previously-sent Telegram
+     * publication for this advertisement is now retracted too, via the
+     * same RetractAdvertisementTelegramPublicationsJob every other
+     * deactivating transition already uses (see $revertedFromPublished
+     * below). This closes the gap the Phase 16F-A report documented and
+     * Phase 17C explicitly deferred. Nothing is published again until a
+     * moderator calls approve() — which already dispatches a fresh publish
+     * job via publishModeratorEvent(), unconditionally, on every approval —
+     * so the "no republish until re-approved, fresh publish after" behavior
+     * requires no new code here beyond the retraction dispatch itself.
+     * cargo/companion are structurally unaffected: MATERIAL_FIELDS never
+     * includes `status`, so $advertisement->wasChanged('status') after this
+     * fill()/save() can only ever be true because of exactly this
+     * traveler-only booted() side effect (see that method) — never for any
+     * other reason, and never for cargo/companion (which never revert).
      */
     public function update(User $actor, Advertisement $advertisement, array $data): Advertisement
     {
@@ -149,7 +166,9 @@ class AdvertisementService
 
         $changes = $this->onlyMaterialFields($data);
 
-        return DB::transaction(function () use ($actor, $advertisement, $changes) {
+        $revertedFromPublished = false;
+
+        $advertisement = DB::transaction(function () use ($actor, $advertisement, $changes, &$revertedFromPublished) {
             $trackedKeys = array_merge(array_keys($changes), ['status', 'expires_at']);
             $before = $advertisement->only($trackedKeys);
 
@@ -164,6 +183,12 @@ class AdvertisementService
 
             $advertisement->fill($changes);
             $advertisement->save();
+
+            // Phase 17C-2 — captured immediately after this specific
+            // save(), before the expires_at recompute below performs a
+            // *second* save() (which would reset wasChanged()'s window and
+            // lose this signal if read any later than here).
+            $revertedFromPublished = $wasPublished && $advertisement->wasChanged('status');
 
             // Phase 12B-2: recompute only when the ad *was* published
             // immediately before this edit AND travel_date is what
@@ -208,6 +233,15 @@ class AdvertisementService
 
             return $advertisement;
         });
+
+        // Phase 17C-2 — dispatched after commit, same convention as every
+        // other RetractAdvertisementTelegramPublicationsJob call site in
+        // this class.
+        if ($revertedFromPublished) {
+            RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+        }
+
+        return $advertisement;
     }
 
     public function approve(User $actor, Advertisement $advertisement): Advertisement

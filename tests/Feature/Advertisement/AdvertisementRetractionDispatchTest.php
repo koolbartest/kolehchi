@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Advertisement;
 
+use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
 use App\Models\Advertisement;
 use App\Models\User;
@@ -202,7 +203,12 @@ class AdvertisementRetractionDispatchTest extends TestCase
         Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
     }
 
-    public function test_editing_a_published_traveler_advertisement_that_reverts_to_pending_review_does_not_dispatch_retraction(): void
+    /**
+     * Phase 17C-2 — previously this asserted the opposite (no retraction),
+     * a deliberate Phase 16F-A scope boundary at the time. Phase 17C-2
+     * closes that gap: see AdvertisementService::update()'s docblock.
+     */
+    public function test_editing_a_published_traveler_advertisement_that_reverts_to_pending_review_dispatches_retraction(): void
     {
         $owner = $this->makeUser();
         $advertisement = $this->publishedAdvertisement($owner, ['type' => Advertisement::TYPE_TRAVELER]);
@@ -211,12 +217,25 @@ class AdvertisementRetractionDispatchTest extends TestCase
         $this->service()->update($owner, $advertisement, ['title' => 'Updated title']);
 
         // Confirms the material-edit reversion actually happened (the
-        // scenario this test is guarding), then confirms it still did not
-        // trigger a retraction — an explicit, deliberate Phase 16F-A scope
-        // boundary; see RetractAdvertisementTelegramPublicationsJob's
-        // docblock.
+        // scenario this test is guarding), then confirms it now also
+        // triggers a retraction of every previously-sent Telegram
+        // publication for this advertisement.
         $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $advertisement->fresh()->status);
-        Queue::assertNotPushed(RetractAdvertisementTelegramPublicationsJob::class);
+        $this->assertRetractionDispatchedFor($advertisement);
+    }
+
+    public function test_editing_a_published_traveler_advertisement_that_reverts_to_pending_review_does_not_dispatch_a_publish_job(): void
+    {
+        $owner = $this->makeUser();
+        $advertisement = $this->publishedAdvertisement($owner, ['type' => Advertisement::TYPE_TRAVELER]);
+        Queue::fake();
+
+        $this->service()->update($owner, $advertisement, ['title' => 'Updated title']);
+
+        // No republish until a moderator re-approves — approve() already
+        // dispatches its own fresh publish job unconditionally; update()
+        // must never do so itself.
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     // -----------------------------------------------------------------
