@@ -21,9 +21,9 @@ return [
     'active_users' => 'Active Users',
     'suspended_users' => 'Suspended',
     'banned_users' => 'Banned',
-    'pending_listings' => 'Pending Listings (Phase 2)',
-    'pending_verifications' => 'Pending Verifications (Phase 3)',
-    'open_reports' => 'Open Reports (Phase 5)',
+    'pending_listings' => 'Pending Listings',
+    'pending_verifications' => 'Pending Verifications',
+    'open_reports' => 'Open Reports',
 
     'users_title' => 'User Management',
     'search_placeholder' => 'Search name or email',

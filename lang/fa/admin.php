@@ -21,9 +21,9 @@ return [
     'active_users' => 'کاربران فعال',
     'suspended_users' => 'تعلیق‌شده',
     'banned_users' => 'مسدودشده',
-    'pending_listings' => 'آگهی pending (Phase 2)',
-    'pending_verifications' => 'Verification pending (Phase 3)',
-    'open_reports' => 'Reports باز (Phase 5)',
+    'pending_listings' => 'آگهی‌های در انتظار بررسی',
+    'pending_verifications' => 'احرازهویت‌های در انتظار بررسی',
+    'open_reports' => 'گزارش‌های باز',
 
     'users_title' => 'مدیریت کاربران',
     'search_placeholder' => 'جست‌وجو نام یا ایمیل',
