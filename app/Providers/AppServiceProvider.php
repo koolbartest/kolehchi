@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -136,5 +137,20 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->isProduction()) {
             URL::forceScheme('https');
         }
+
+        // Phase 18E — every other Livewire component in this project is
+        // wired via an explicit `Route::get(..., SomeComponent::class)`
+        // (full-page components), never the `<livewire:.../>` Blade tag —
+        // so this is the first component that needs Livewire's tag-name
+        // discovery to work at all. That discovery defaults to resolving
+        // `<livewire:foo.bar>` against the `App\Livewire` namespace, not
+        // this project's actual `App\Http\Livewire` convention (no
+        // published config/livewire.php overrides that default). Rather
+        // than move PlacementSlot out of the namespace every other
+        // component in this project lives in, its kebab-case tag alias is
+        // registered explicitly here — the officially supported way to
+        // point a `<livewire:.../>` tag at a class outside the default
+        // namespace.
+        Livewire::component('commercial-advertisements.placement-slot', \App\Http\Livewire\CommercialAdvertisements\PlacementSlot::class);
     }
 }

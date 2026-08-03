@@ -5,6 +5,11 @@
 
     <h1 class="text-xl font-bold my-4">{{ $advertisement->title }}</h1>
 
+    {{-- Phase 18E — listing-type-matched sponsor placement slot (cargo_listing/traveler_listing/companion_listing); renders nothing when no ad is currently eligible --}}
+    <div class="mb-4">
+        <livewire:commercial-advertisements.placement-slot :placement="$advertisement->type.'_listing'" />
+    </div>
+
     <div class="bg-white border rounded-lg p-4 space-y-2">
         <div class="text-xs text-brand-red font-bold">
             {{ __('advertisements.type_'.$advertisement->type) }}

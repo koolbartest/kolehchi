@@ -61,3 +61,20 @@ Schedule::command('koolbar:expire-advertisements')->daily()->withoutOverlapping(
 | Requires the server cron to execute `php artisan schedule:run`.
 */
 Schedule::command('koolbar:expire-contact-requests')->daily()->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Commercial Advertisement (sponsor placement) expiration sweep
+|--------------------------------------------------------------------------
+| Runs daily to expire active CommercialAdvertisement records whose
+| ends_at has passed. See
+| App\Console\Commands\ExpireCommercialAdvertisementsCommand and
+| App\Services\CommercialAdvertisementService::expireDueForSystemSweep().
+| withoutOverlapping() prevents a slow run from overlapping the next
+| scheduled tick; CommercialAdvertisementService::
+| expireDueForSystemSweep()'s own row-level lockForUpdate() is the
+| correctness guarantee for a manual run racing the scheduled one — same
+| convention as the Advertisement/Contact Request sweeps above.
+| Requires the server cron to execute `php artisan schedule:run`.
+*/
+Schedule::command('koolbar:expire-commercial-advertisements')->daily()->withoutOverlapping();

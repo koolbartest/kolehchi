@@ -43,6 +43,11 @@
         </div>
     </form>
 
+    {{-- Phase 18E — search banner sponsor placement slot; renders nothing when no ad is currently eligible --}}
+    <div class="mb-6">
+        <livewire:commercial-advertisements.placement-slot placement="search_banner" />
+    </div>
+
     @if($advertisements->isEmpty())
         <p class="text-gray-500">{{ __('advertisements.no_results') }}</p>
     @else

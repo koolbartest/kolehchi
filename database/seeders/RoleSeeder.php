@@ -58,6 +58,16 @@ class RoleSeeder extends Seeder
             // only had submit(), gated by participant standing, not this
             // permission at all).
             'moderate-reviews',
+            // Phase 18B — Commercial Advertisement (sponsor placement)
+            // staff management. Same pattern as manage-advertisements:
+            // independent of the Admin role — see
+            // App\Policies\CommercialAdvertisementPolicy::canModerate() for
+            // the real enforcement. Unlike manage-advertisements, every
+            // ability in that Policy (not just moderation actions) is
+            // gated behind this one permission for Moderator, since this
+            // domain has no owner-facing path at all for a Moderator to
+            // already have weaker default access to.
+            'manage-commercial-ads',
         ];
 
         foreach ($permissions as $permission) {

@@ -59,6 +59,9 @@
             @can('viewAny', \App\Models\Review::class)
                 <a class="block py-1" href="{{ route('admin.reviews') }}" @click="sidebarOpen = false">{{ __('admin.nav_reviews') }}</a>
             @endcan
+            @can('viewAny', \App\Models\CommercialAdvertisement::class)
+                <a class="block py-1" href="{{ route('admin.commercial-advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_commercial_advertisements') }}</a>
+            @endcan
             <a class="block py-1" href="{{ route('admin.settings') }}" @click="sidebarOpen = false">{{ __('admin.nav_settings') }}</a>
             <a class="block py-1" href="{{ route('admin.audit-log') }}" @click="sidebarOpen = false">{{ __('admin.nav_audit_log') }}</a>
             <a class="block py-1" href="{{ route('dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_back_to_site') }}</a>

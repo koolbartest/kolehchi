@@ -13,6 +13,12 @@
     <p class="text-gray-600 mb-6">
         {{ __('common.app_tagline') }}
     </p>
+
+    {{-- Phase 18E — home banner sponsor placement slot; renders nothing when no ad is currently eligible --}}
+    <div class="w-full max-w-md mb-6">
+        <livewire:commercial-advertisements.placement-slot placement="home_banner" />
+    </div>
+
     <div class="flex gap-3">
         <a href="{{ route('login') }}" class="bg-brand-red text-white px-4 py-2 rounded" wire:navigate>{{ __('common.login_button') }}</a>
         <a href="{{ route('register') }}" class="border border-brand-red text-brand-red px-4 py-2 rounded" wire:navigate>{{ __('common.register_button') }}</a>

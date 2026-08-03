@@ -4,6 +4,9 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Livewire\Admin\AdvertisementModeration;
 use App\Http\Livewire\Admin\AuditLogViewer;
+use App\Http\Livewire\Admin\CommercialAdvertisementCreate;
+use App\Http\Livewire\Admin\CommercialAdvertisementEdit;
+use App\Http\Livewire\Admin\CommercialAdvertisementManagement;
 use App\Http\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Http\Livewire\Admin\InteractionDisputeModeration;
 use App\Http\Livewire\Admin\InteractionDisputeReview;
@@ -241,6 +244,23 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     // captured as a {review} parameter.
     Route::get('/reviews', ReviewModeration::class)->name('reviews');
     Route::get('/reviews/{review}', ReviewReview::class)->name('reviews.show');
+
+    // Phase 18C — staff-only Commercial Advertisement (sponsor placement)
+    // management. Same pattern as the reviews group above: admin.staff is
+    // only a coarse role filter; the real restriction (owner/super_admin,
+    // or a staff member with the explicit manage-commercial-ads
+    // permission) is enforced by CommercialAdvertisementPolicy in each
+    // Component's mount() (see their docblocks). /create is registered
+    // before /{commercialAdvertisement}/edit for the same reason
+    // documented above the public /advertisements/create route: they sit
+    // on the same path prefix and registration order (not Middleware)
+    // decides match priority — though here the two routes also differ in
+    // segment count (2 vs 3), so there is no actual ambiguity risk,
+    // registration order is kept purely for readability/consistency with
+    // every other admin group above.
+    Route::get('/commercial-advertisements', CommercialAdvertisementManagement::class)->name('commercial-advertisements');
+    Route::get('/commercial-advertisements/create', CommercialAdvertisementCreate::class)->name('commercial-advertisements.create');
+    Route::get('/commercial-advertisements/{commercialAdvertisement}/edit', CommercialAdvertisementEdit::class)->name('commercial-advertisements.edit');
 });
 
 // --- PWA offline fallback ---
