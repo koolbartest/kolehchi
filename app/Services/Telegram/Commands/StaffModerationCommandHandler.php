@@ -76,12 +76,12 @@ use RuntimeException;
  * transition (isPendingReview()), authorization (Gate::authorize('approve'
  * |'reject', ...) inside the Service, not duplicated here), the audit log
  * entry, and — for approve() only — the Slice 11E-2 Telegram publish call
- * (publishTravelerModeratorEvent()). This class only maps
+ * (publishModeratorEvent(), renamed in Phase 17C-1). This class only maps
  * AuthorizationException/RuntimeException to a safe chat message, exactly
  * like PostAdvertisementCommandHandler::confirm() already does for
  * AdvertisementService::create(). reject() is never capable of publishing
  * (transitionAsModerator() only sets status=rejected, never published, and
- * publishTravelerModeratorEvent() is only ever called from approve()) —
+ * publishModeratorEvent() is only ever called from approve()/restore()) —
  * this is a property of AdvertisementService itself, not something this
  * class enforces or could accidentally break.
  *

@@ -692,9 +692,14 @@ class AdvertisementServiceTest extends TestCase
 
     // -----------------------------------------------------------------
     // Phase 2 Slice 11E-2 — AdvertisementPublisher wiring via approve()/
-    // restore(). Distinct event names (traveler_approved/traveler_restored)
-    // from create()'s "published" event, dispatched only from these two
+    // restore(). Distinct event names (traveler_approved/restored) from
+    // create()'s "published" event, dispatched only from these two
     // moderator actions — never from reject/suspend/archive.
+    //
+    // Phase 17C-1 — restore()'s publish is no longer traveler-only (see
+    // AdvertisementService::publishModeratorEvent()'s docblock); approve()
+    // remains traveler-only in practice since cargo/companion never enter
+    // pending_review.
     // -----------------------------------------------------------------
 
     public function test_approving_a_pending_review_traveler_dispatches_a_publish_job_per_destination(): void
@@ -788,13 +793,21 @@ class AdvertisementServiceTest extends TestCase
         Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
         Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
             && $job->destination === 'group'
-            && $job->event === 'traveler_restored');
+            && $job->event === 'restored');
         Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
             && $job->destination === 'channel'
-            && $job->event === 'traveler_restored');
+            && $job->event === 'restored');
     }
 
-    public function test_restoring_a_suspended_cargo_advertisement_dispatches_no_publish_job(): void
+    /**
+     * Phase 17C-1 — previously this asserted the opposite (no publish job
+     * at all for a restored cargo advertisement), which was the bug this
+     * Slice fixes: suspend() has no type restriction, so a published
+     * cargo/companion ad could be suspended (retracted from Telegram) and
+     * then restored on the Website without ever being re-published — see
+     * AdvertisementService::publishModeratorEvent()'s docblock.
+     */
+    public function test_restoring_a_suspended_cargo_advertisement_dispatches_a_publish_job_per_destination(): void
     {
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
@@ -803,6 +816,46 @@ class AdvertisementServiceTest extends TestCase
 
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->restore($admin, $advertisement);
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'group'
+            && $job->event === 'restored');
+        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
+            && $job->destination === 'channel'
+            && $job->event === 'restored');
+    }
+
+    /**
+     * Phase 17C-1 — companion is the third type; confirms the fix is not
+     * accidentally traveler/cargo-specific.
+     */
+    public function test_restoring_a_suspended_companion_advertisement_dispatches_a_publish_job_per_destination(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_COMPANION));
+        $admin = $this->makeAdmin();
+        $this->service()->suspend($admin, $advertisement);
+
+        Queue::fake();
+        Setting::set('telegram_publish_enabled', true);
+
+        $this->service()->restore($admin, $advertisement);
+
+        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+    }
+
+    public function test_restoring_a_suspended_advertisement_dispatches_no_publish_job_when_the_feature_setting_is_at_its_seeded_default(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+        $this->service()->suspend($admin, $advertisement);
+
+        Queue::fake();
+        $this->seed(\Database\Seeders\SettingsSeeder::class);
 
         $this->service()->restore($admin, $advertisement);
 

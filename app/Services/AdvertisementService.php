@@ -240,10 +240,10 @@ class AdvertisementService
             'expires_at' => $this->calculateExpiresAt($advertisement, $publishedAt),
         ]);
 
-        $this->publishTravelerModeratorEvent($advertisement, 'traveler_approved');
+        $this->publishModeratorEvent($advertisement, 'traveler_approved');
 
         // Phase 16B: personal Telegram DM to the owner, independent of
-        // publishTravelerModeratorEvent()'s public-broadcast concept above
+        // publishModeratorEvent()'s public-broadcast concept above
         // — dispatched for every approved type, not just traveler, and
         // after transitionAsModerator()'s own transaction has already
         // committed. See App\Jobs\NotifyAdvertisementOwnerJob's own
@@ -311,6 +311,11 @@ class AdvertisementService
 
     /**
      * بازگرداندن یک آگهی suspended به published — جفت متقارن suspend().
+     *
+     * Phase 17C-1 — the resulting Telegram broadcast event is now the
+     * type-agnostic 'restored' (previously 'traveler_restored', which was
+     * misleading once publishModeratorEvent() stopped being traveler-only
+     * — see that method's docblock).
      */
     public function restore(User $actor, Advertisement $advertisement): Advertisement
     {
@@ -335,7 +340,7 @@ class AdvertisementService
             'expires_at' => $this->calculateExpiresAt($advertisement, now()),
         ]);
 
-        $this->publishTravelerModeratorEvent($advertisement, 'traveler_restored');
+        $this->publishModeratorEvent($advertisement, 'restored');
 
         return $advertisement;
     }
@@ -726,23 +731,22 @@ class AdvertisementService
      * is a no-op safety net here, not the mechanism doing the work (unlike
      * in create(), where the dispatch happens *inside* the transaction).
      *
-     * Scoped to type===traveler + isPublished() only: approve() is only
-     * ever reachable for traveler ads in practice (cargo/companion never
-     * enter pending_review — see create()), and restore() is reachable
-     * for any type (suspend() accepts all three), so this guard is what
-     * keeps a cargo/companion restore from firing a "traveler_restored"
-     * event. The isPublished() check is redundant today (both callers
-     * only reach this line when the resulting status is already
-     * published) but kept as an explicit guard so a future change to
-     * approve()/restore() can never silently start publishing a
+     * Phase 17C-1 — no longer gated on type === TRAVELER (renamed from
+     * publishTravelerModeratorEvent() to reflect that). The gate was
+     * harmless for approve() (cargo/companion can never reach it — they
+     * never enter pending_review, see create()) but was silently wrong for
+     * restore(): suspend() has no type restriction, so a published
+     * cargo/companion ad could be suspended (retracted from Telegram via
+     * RetractAdvertisementTelegramPublicationsJob) and then restored on the
+     * Website without ever being re-published — a permanent, unintended
+     * loss of its Telegram presence. Removing the gate changes zero
+     * observed behavior for approve() and fixes restore() for every type.
+     * The isPublished() check is kept as an explicit guard so a future
+     * change to approve()/restore() can never silently start publishing a
      * non-published outcome.
      */
-    private function publishTravelerModeratorEvent(Advertisement $advertisement, string $event): void
+    private function publishModeratorEvent(Advertisement $advertisement, string $event): void
     {
-        if ($advertisement->type !== Advertisement::TYPE_TRAVELER) {
-            return;
-        }
-
         if (! $advertisement->isPublished()) {
             return;
         }
