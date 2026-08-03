@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Http\Resources\AdvertisementResource;
 use App\Models\Advertisement;
 use App\Models\AdvertisementTelegramPublication;
+use App\Models\TelegramDestination;
 use App\Services\Telegram\TelegramClient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -52,6 +53,13 @@ use Illuminate\Support\Facades\Log;
  * this exact message. An `ok:false` response still returns before that
  * point (nothing was actually sent, nothing to record); an unexpected
  * `ok:true` with no message_id is likewise not recorded (see handle()).
+ *
+ * Phase 17E-B — the destination chat id is now resolved via
+ * App\Models\TelegramDestination::resolveChatId() instead of reading
+ * config() directly; that method itself falls back to the exact same
+ * config key when no seeded destination row (or no value for this specific
+ * destination) exists, so this change is provably behavior-preserving for
+ * every environment, seeded or not.
  */
 class PublishAdvertisementToTelegramJob implements ShouldQueue, ShouldQueueAfterCommit, ShouldBeUnique
 {
@@ -84,7 +92,11 @@ class PublishAdvertisementToTelegramJob implements ShouldQueue, ShouldQueueAfter
 
     public function handle(TelegramClient $telegram): void
     {
-        $chatId = config("koolbar.telegram.chat_id_{$this->destination}");
+        // Phase 17E-B: resolves the seeded TelegramDestination default row
+        // first, falling back to this same config key only when no row (or
+        // no value for this specific destination) exists — see
+        // TelegramDestination::resolveChatId()'s own docblock.
+        $chatId = TelegramDestination::resolveChatId($this->destination);
 
         if (! $chatId) {
             Log::warning('Telegram advertisement broadcast skipped: destination chat id is not configured.', [

@@ -30,6 +30,13 @@ use App\Models\Setting;
  * open. This keeps the two destinations fully independent: if only one of
  * the two is configured, that one still gets published; nothing about the
  * other missing destination is decided or short-circuited here.
+ *
+ * Phase 17E-B — reviewed, not changed. This class never reads a chat id
+ * itself (only the destination *label*, 'group'/'channel'); the actual
+ * chat id resolution — now via App\Models\TelegramDestination::
+ * resolveChatId(), with a config() fallback — happens independently inside
+ * each PublishAdvertisementToTelegramJob at execution time, exactly as it
+ * already did before this Phase. No code here needed to change.
  */
 class AdvertisementPublisher
 {

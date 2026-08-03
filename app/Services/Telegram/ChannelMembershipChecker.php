@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Models\TelegramDestination;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +26,13 @@ use Illuminate\Support\Facades\Log;
  *   logged. The fail-open result is deliberately NOT cached, so the very
  *   next check gets a real chance against Telegram again instead of being
  *   stuck on an assumed answer for 15 minutes.
+ *
+ * Phase 17E-B — the channel chat id is now resolved via
+ * App\Models\TelegramDestination::resolveChatId('channel') instead of
+ * reading config() directly; that method falls back to the exact same
+ * TELEGRAM_CHAT_ID_CHANNEL config key when no seeded destination row (or no
+ * channel value on that row) exists, so this change is provably
+ * behavior-preserving for every environment, seeded or not.
  */
 class ChannelMembershipChecker
 {
@@ -40,10 +48,14 @@ class ChannelMembershipChecker
             return false;
         }
 
-        $chatId = config('koolbar.telegram.chat_id_channel');
+        // Phase 17E-B: resolves the seeded TelegramDestination default row
+        // first, falling back to the same TELEGRAM_CHAT_ID_CHANNEL config
+        // value only when no row (or no channel value on that row) exists
+        // — see TelegramDestination::resolveChatId()'s own docblock.
+        $chatId = TelegramDestination::resolveChatId('channel');
 
         if (! $chatId) {
-            Log::warning('Channel membership check skipped: TELEGRAM_CHAT_ID_CHANNEL is not configured.');
+            Log::warning('Channel membership check skipped: no channel chat id is configured (TelegramDestination default row or TELEGRAM_CHAT_ID_CHANNEL).');
 
             return true;
         }

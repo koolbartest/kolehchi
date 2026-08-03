@@ -5,6 +5,7 @@ namespace Tests\Feature\Jobs;
 use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\Advertisement;
 use App\Models\Setting;
+use App\Models\TelegramDestination;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
 use App\Services\Telegram\TelegramClient;
@@ -67,6 +68,49 @@ class PublishAdvertisementToTelegramJobTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['chat_id'] === -1001);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 17E-B — resolves via the seeded TelegramDestination default
+    // row when present, falling back to config exactly as before when it
+    // is not (proving the rest of this file's config-only tests above
+    // still exercise the unchanged fallback path with zero test changes).
+    // -----------------------------------------------------------------
+
+    public function test_uses_the_seeded_default_destinations_chat_id_over_config(): void
+    {
+        Http::fake();
+        config(['koolbar.telegram.chat_id_group' => '-9999']);
+        TelegramDestination::create([
+            'code' => 'default',
+            'label' => 'Default',
+            'chat_id_group' => '-1001',
+            'chat_id_channel' => null,
+            'is_default' => true,
+        ]);
+        $advertisement = $this->publishedAdvertisement();
+
+        $this->job($advertisement->id, 'group')->handle(app(TelegramClient::class));
+
+        Http::assertSent(fn ($request) => $request['chat_id'] === -1001);
+    }
+
+    public function test_falls_back_to_config_for_a_destination_missing_on_the_default_row(): void
+    {
+        Http::fake();
+        config(['koolbar.telegram.chat_id_channel' => '-2002']);
+        TelegramDestination::create([
+            'code' => 'default',
+            'label' => 'Default',
+            'chat_id_group' => '-1001',
+            'chat_id_channel' => null,
+            'is_default' => true,
+        ]);
+        $advertisement = $this->publishedAdvertisement();
+
+        $this->job($advertisement->id, 'channel')->handle(app(TelegramClient::class));
+
+        Http::assertSent(fn ($request) => $request['chat_id'] === -2002);
     }
 
     // -----------------------------------------------------------------
