@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Policies\UserPolicy;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -251,6 +252,63 @@ class UserStatusTransitionTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/v1/me')
             ->assertStatus(401);
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 20 Hardening، مورد 11.3: suspend()/ban()/reactivate() باید
+    // ردیف را با lockForUpdate() تازه بخوانند و Authorization را دوباره
+    // روی آن بررسی کنند، نه فقط روی نسخه‌ای که Gate::authorize() بیرون
+    // از Transaction دیده است. برخلاف AdvertisementService/
+    // TravelerVerificationService (که یک نمونه Model را از Caller
+    // می‌گیرند)، این متدها همیشه با شناسه عددی (int $userId) صدا زده
+    // می‌شوند و هر بار خودشان User::findOrFail() تازه انجام می‌دهند —
+    // پس دو فراخوانی متوالی در یک تست هرگز روی داده Stale کار نمی‌کنند.
+    // مسابقه واقعی اینجا بین دو Connection/Request هم‌زمان است، نه بین
+    // دو فراخوانی متوالی؛ برای شبیه‌سازی قطعی آن (بدون نیاز به دو
+    // Connection واقعی)، از رویداد Eloquent «retrieved» برای درج یک
+    // نوشتن رقیب دقیقاً بین خواندن اول (Gate::authorize بیرون از
+    // Transaction) و خواندن دوم (lockForUpdate داخل آن) استفاده می‌شود —
+    // همان تکنیکی که ExpireSuspensionsCommandTest برای شبیه‌سازی مسابقه
+    // با Sweep به کار می‌برد.
+    // ---------------------------------------------------------------
+
+    public function test_a_concurrent_ban_between_authorization_and_the_row_lock_prevents_a_stale_suspend(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $target = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $target->assignRole('user');
+
+        $mutated = false;
+
+        User::retrieved(function (User $model) use ($target, &$mutated) {
+            if (! $mutated && $model->is($target)) {
+                $mutated = true;
+
+                // شبیه‌سازی یک Ban هم‌زمان که دقیقاً بین Gate::authorize()
+                // اولیه (بیرون از Transaction) و lockForUpdate() داخل آن
+                // رخ می‌دهد.
+                DB::table('users')->where('id', $target->id)->update([
+                    'status' => User::STATUS_BANNED,
+                ]);
+            }
+        });
+
+        try {
+            Livewire::actingAs($admin)
+                ->test(UserManagement::class)
+                ->call('suspend', $target->id, 'stale suspend attempt')
+                ->assertForbidden();
+
+            $this->assertSame(
+                User::STATUS_BANNED,
+                $target->fresh()->status,
+                'یک Ban هم‌زمان نباید توسط یک Suspend با داده Stale بازنویسی شود.'
+            );
+        } finally {
+            User::flushEventListeners();
+        }
     }
 
     // ---------------------------------------------------------------

@@ -67,10 +67,22 @@ class UserManagement extends Component
         Gate::authorize('suspend', $target);
 
         $actor = Auth::user();
-        $before = ['status' => $target->status, 'suspended_until' => $target->suspended_until];
 
-        DB::transaction(function () use ($target, $actor, $before, $reason) {
-            $target->forceFill([
+        // Phase 20 hardening (مورد 11.3): بین این Gate::authorize() بیرون
+        // از Transaction (روی نسخه Unlocked) و نوشتن واقعی، ردیف می‌تواند
+        // توسط اقدام دیگری (مثلاً ExpireSuspensionsCommand، یا یک ban()
+        // هم‌زمان از یک Tab دیگر) تغییر کند. ردیف اکنون با lockForUpdate()
+        // تازه خوانده و همان Authorization دوباره روی نسخه Locked اجرا
+        // می‌شود — دقیقاً همان الگوی transitionAsModerator()/
+        // transitionAsStaff() در AdvertisementService/TravelerVerificationService.
+        DB::transaction(function () use ($userId, $actor, $reason) {
+            $locked = User::query()->whereKey($userId)->lockForUpdate()->first();
+
+            abort_unless($locked && Gate::forUser($actor)->allows('suspend', $locked), 403);
+
+            $before = ['status' => $locked->status, 'suspended_until' => $locked->suspended_until];
+
+            $locked->forceFill([
                 'status' => User::STATUS_SUSPENDED,
                 'suspended_until' => now()->addDays(7),
             ])->save();
@@ -80,15 +92,15 @@ class UserManagement extends Component
             // فوراً دسترسی API/وب را قطع نمی‌کرد. رجوع به الگوی مشابه در
             // App\Models\User::revokeAllTokensAndOtherSessions() که همین
             // الان برای تغییر/بازنشانی Password استفاده می‌شود.
-            $target->revokeAllTokensAndOtherSessions();
+            $locked->revokeAllTokensAndOtherSessions();
 
             app(AuditLogService::class)->log(
                 $actor,
                 'user.suspend',
                 User::class,
-                $target->id,
+                $locked->id,
                 $before,
-                ['status' => $target->status, 'suspended_until' => $target->suspended_until, 'reason' => $reason],
+                ['status' => $locked->status, 'suspended_until' => $locked->suspended_until, 'reason' => $reason],
                 request(),
             );
         });
@@ -106,27 +118,37 @@ class UserManagement extends Component
         Gate::authorize('ban', $target);
 
         $actor = Auth::user();
-        $before = ['status' => $target->status, 'suspended_until' => $target->suspended_until];
 
         // رفع اشکال Revision 4 مورد ۵: «Ban مقدار suspended_until را پاک
         // کند» — Ban یک وضعیت دائمی و برتر از Suspend است؛ اگر کاربری
         // که از قبل Suspend موقت بود اکنون Ban شود، suspended_until باقی‌
         // مانده از Suspend قبلی باید پاک شود، وگرنه رکورد گمراه‌کننده
         // می‌ماند (کاربر Banned اما با یک تاریخ پایان Suspend در گذشته).
-        DB::transaction(function () use ($target, $actor, $before, $reason) {
-            $target->forceFill(['status' => User::STATUS_BANNED, 'suspended_until' => null])->save();
+        //
+        // Phase 20 hardening (مورد 11.3): همان توضیح lockForUpdate() که در
+        // suspend() بالا آمد — بدون آن، یک ExpireSuspensionsCommand هم‌زمان
+        // که این ردیف را پیش از این Ban بارگذاری کرده، می‌توانست بعد از
+        // Commit این Ban، آن را بی‌سروصدا به Active برگرداند.
+        DB::transaction(function () use ($userId, $actor, $reason) {
+            $locked = User::query()->whereKey($userId)->lockForUpdate()->first();
+
+            abort_unless($locked && Gate::forUser($actor)->allows('ban', $locked), 403);
+
+            $before = ['status' => $locked->status, 'suspended_until' => $locked->suspended_until];
+
+            $locked->forceFill(['status' => User::STATUS_BANNED, 'suspended_until' => null])->save();
 
             // Phase 20 hardening (مورد ۴B): رجوع به توضیح مشابه در suspend()
             // بالا — Ban هم باید فوراً Token/Session موجود را باطل کند.
-            $target->revokeAllTokensAndOtherSessions();
+            $locked->revokeAllTokensAndOtherSessions();
 
             app(AuditLogService::class)->log(
                 $actor,
                 'user.ban',
                 User::class,
-                $target->id,
+                $locked->id,
                 $before,
-                ['status' => $target->status, 'suspended_until' => null, 'reason' => $reason],
+                ['status' => $locked->status, 'suspended_until' => null, 'reason' => $reason],
                 request(),
             );
         });
@@ -138,18 +160,25 @@ class UserManagement extends Component
         Gate::authorize('reactivate', $target);
 
         $actor = Auth::user();
-        $before = ['status' => $target->status];
 
-        DB::transaction(function () use ($target, $actor, $before) {
-            $target->forceFill(['status' => User::STATUS_ACTIVE, 'suspended_until' => null])->save();
+        // Phase 20 hardening (مورد 11.3): همان توضیح lockForUpdate() که در
+        // suspend()/ban() بالا آمد.
+        DB::transaction(function () use ($userId, $actor) {
+            $locked = User::query()->whereKey($userId)->lockForUpdate()->first();
+
+            abort_unless($locked && Gate::forUser($actor)->allows('reactivate', $locked), 403);
+
+            $before = ['status' => $locked->status];
+
+            $locked->forceFill(['status' => User::STATUS_ACTIVE, 'suspended_until' => null])->save();
 
             app(AuditLogService::class)->log(
                 $actor,
                 'user.reactivate',
                 User::class,
-                $target->id,
+                $locked->id,
                 $before,
-                ['status' => $target->status],
+                ['status' => $locked->status],
                 request(),
             );
         });

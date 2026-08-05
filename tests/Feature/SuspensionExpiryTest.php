@@ -6,6 +6,7 @@ use App\Models\AdminAuditLog;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -177,5 +178,56 @@ class SuspensionExpiryTest extends TestCase
         ]);
 
         $this->artisan('koolbar:expire-suspensions')->assertSuccessful();
+    }
+
+    /**
+     * Phase 20 Hardening، مورد 11.3: قبلاً این دستور همه ردیف‌های مطابق را
+     * یک‌جا با get() (Unlocked) می‌خواند و بدون Re-check مستقیم می‌نوشت.
+     * این تست دقیقاً همان مسابقه مستند در گزارش Hardening را شبیه‌سازی
+     * می‌کند: کاربری که هنوز در نتیجه Query اولیه (Batch) این دستور
+     * suspended دیده می‌شود، اما درست قبل از این‌که این دستور ردیف او را
+     * قفل کند، توسط یک اقدام دیگر (اینجا: یک Ban) به وضعیت دیگری تغییر
+     * می‌کند. رویداد Eloquent «retrieved» برای درج این نوشتن رقیب دقیقاً
+     * در همان شکاف زمانی (بین Query دسته‌ای و lockForUpdate() ردیف‌به‌ردیف)
+     * استفاده شده — بدون نیاز به دو Connection واقعی که SQLite این پروژه
+     * برای تست از آن پشتیبانی نمی‌کند.
+     */
+    public function test_scheduler_command_does_not_revert_a_ban_applied_between_the_batch_read_and_the_row_lock(): void
+    {
+        $expired = User::factory()->create([
+            'status' => User::STATUS_SUSPENDED,
+            'suspended_until' => now()->subDay(),
+        ]);
+
+        $mutated = false;
+
+        User::retrieved(function (User $model) use ($expired, &$mutated) {
+            if (! $mutated && $model->is($expired)) {
+                $mutated = true;
+
+                // شبیه‌سازی یک Ban هم‌زمان که دقیقاً بین خواندن اولیه این
+                // دستور (Batch Query) و قفل ردیف‌به‌ردیف آن رخ می‌دهد.
+                DB::table('users')->where('id', $expired->id)->update([
+                    'status' => User::STATUS_BANNED,
+                    'suspended_until' => null,
+                ]);
+            }
+        });
+
+        try {
+            $this->artisan('koolbar:expire-suspensions')->assertSuccessful();
+
+            $this->assertSame(
+                User::STATUS_BANNED,
+                $expired->fresh()->status,
+                'یک Ban هم‌زمان نباید توسط این جاروب به Active برگردانده شود.'
+            );
+            $this->assertDatabaseMissing('admin_audit_logs', [
+                'action' => 'user.suspension_auto_expired',
+                'subject_id' => $expired->id,
+            ]);
+        } finally {
+            User::flushEventListeners();
+        }
     }
 }
