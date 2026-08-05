@@ -30,6 +30,7 @@ use App\Http\Livewire\Auth\ResetPassword;
 use App\Http\Livewire\ContactRequests\ReceivedRequests;
 use App\Http\Livewire\ContactRequests\SentRequests;
 use App\Http\Livewire\Interactions\MyInteractions;
+use App\Http\Livewire\Landing;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\Profile\LinkTelegram;
@@ -49,7 +50,20 @@ use Illuminate\Support\Facades\Route;
 | در این فایل تعریف نمی‌شود (طبق محدوده قطعی Phase 1).
 */
 
-Route::view('/', 'welcome')->name('home');
+// Sprint 21A — production landing page. Read-only: reuses
+// AdvertisementQueryService::publicQuery() for its recent-listings
+// preview, the same entry point Advertisements\Browse uses (see
+// App\Http\Livewire\Landing docblock) — no new query/visibility logic.
+Route::get('/', Landing::class)->name('home');
+
+// Sprint 21A — Privacy/Terms placeholders linked from the landing page
+// footer. Static content only, matching the existing /offline pattern;
+// no route parameters, no auth, no business logic. Real legal copy is
+// still open per ARCHITECTURAL_KNOWLEDGE.md §6/§7 — these intentionally
+// say "not published yet" rather than presenting placeholder text as
+// the genuine policy.
+Route::view('/privacy', 'privacy')->name('privacy');
+Route::view('/terms', 'terms')->name('terms');
 
 // --- Phase 2 Slice 5 — فهرست/جزئیات عمومی آگهی (بدون auth، طبق همان قید
 // AdvertisementPolicy::viewAny()/view() که API عمومی Slice 3 هم استفاده
