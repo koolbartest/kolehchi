@@ -273,7 +273,11 @@ class AdvertisementService
             'published_at' => $publishedAt,
             'rejection_reason' => null,
             'expires_at' => $this->calculateExpiresAt($advertisement, $publishedAt),
-        ]);
+        ], function (Advertisement $locked): void {
+            if (! $locked->isPendingReview()) {
+                throw new RuntimeException('Only a pending_review advertisement can be approved.');
+            }
+        });
 
         $this->publishModeratorEvent($advertisement, 'traveler_approved');
 
@@ -301,7 +305,11 @@ class AdvertisementService
         $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.rejected', [
             'status' => Advertisement::STATUS_REJECTED,
             'rejection_reason' => $reason,
-        ]);
+        ], function (Advertisement $locked): void {
+            if (! $locked->isPendingReview()) {
+                throw new RuntimeException('Only a pending_review advertisement can be rejected.');
+            }
+        });
 
         NotifyAdvertisementOwnerJob::dispatch($advertisement->id, 'rejected');
 
@@ -334,7 +342,11 @@ class AdvertisementService
         $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.suspended', [
             'status' => Advertisement::STATUS_SUSPENDED,
             'rejection_reason' => $reason,
-        ]);
+        ], function (Advertisement $locked): void {
+            if (! $locked->isPublished()) {
+                throw new RuntimeException('Only a published advertisement can be suspended.');
+            }
+        });
 
         // Phase 16F-A: suspend() is the "staff hide" deactivation path —
         // the precondition above guarantees this advertisement was
@@ -373,7 +385,11 @@ class AdvertisementService
             'status' => Advertisement::STATUS_PUBLISHED,
             'rejection_reason' => null,
             'expires_at' => $this->calculateExpiresAt($advertisement, now()),
-        ]);
+        ], function (Advertisement $locked): void {
+            if (! $locked->isSuspended()) {
+                throw new RuntimeException('Only a suspended advertisement can be restored.');
+            }
+        });
 
         $this->publishModeratorEvent($advertisement, 'restored');
 
@@ -401,7 +417,15 @@ class AdvertisementService
 
         $advertisement = $this->transitionAsModerator($actor, $advertisement, 'advertisement.archived', [
             'status' => Advertisement::STATUS_ARCHIVED,
-        ]);
+        ], function (Advertisement $locked): void {
+            if ($locked->isPendingReview()) {
+                throw new RuntimeException('A pending_review advertisement must be approved or rejected before it can be archived.');
+            }
+
+            if ($locked->isArchived()) {
+                throw new RuntimeException('Advertisement is already archived.');
+            }
+        });
 
         // Phase 16F-A: archive() is reachable from published (and from
         // suspended, already retracted by suspend() above — the job is a
@@ -795,23 +819,45 @@ class AdvertisementService
      * نکرده؛ رجوع به گزارش پایانی این Slice برای این تصمیم و محدودیت
      * شناخته‌شده آن (نام ستون‌ها همچنان «approved» باقی می‌ماند حتی برای
      * reject/suspend/restore/archive).
+     *
+     * Phase 20 hardening (مورد 11.1) — قبلاً پیش‌شرط هر اقدام (مثلاً
+     * isPendingReview() در approve()) فقط یک‌بار، روی نسخه Unlocked
+     * $advertisement که Caller از قبل در اختیار داشت، بررسی می‌شد و این
+     * متد بدون هیچ Lock/Re-check دیگری مستقیم می‌نوشت. دو تصمیم مدیریتی
+     * هم‌زمان روی همان ردیف (مثلاً یک Staff از پنل وب approve و هم‌زمان
+     * Staff دیگری از تلگرام reject) هر دو می‌توانستند از پیش‌شرط عبور
+     * کنند و دومی بی‌سروصدا نتیجه اولی را Overwrite کند (Audit Log هم
+     * ناهم‌خوان می‌شد). اکنون این متد ردیف را با lockForUpdate() تازه
+     * می‌خواند و $preconditionCheck (همان شرطی که Caller از قبل بیرون
+     * از Transaction بررسی کرده) را دوباره روی نسخه Locked اجرا می‌کند —
+     * دقیقاً همان الگوی موجود در cancelByOwner()/expireDueForSystemSweep()
+     * در همین کلاس. Caller دومی که در صف Lock منتظر مانده، بعد از commit
+     * اولی، همان RuntimeException آشنا را می‌گیرد (نه یک نوشتن خاموش).
      */
-    private function transitionAsModerator(User $actor, Advertisement $advertisement, string $action, array $attributes): Advertisement
+    private function transitionAsModerator(User $actor, Advertisement $advertisement, string $action, array $attributes, \Closure $preconditionCheck): Advertisement
     {
-        return DB::transaction(function () use ($actor, $advertisement, $action, $attributes) {
-            $trackedKeys = array_merge(array_keys($attributes), ['approved_by', 'approved_at']);
-            $before = $advertisement->only($trackedKeys);
+        return DB::transaction(function () use ($actor, $advertisement, $action, $attributes, $preconditionCheck) {
+            $locked = Advertisement::query()->whereKey($advertisement->id)->lockForUpdate()->first();
 
-            $advertisement->forceFill($attributes + [
+            if (! $locked) {
+                throw new RuntimeException('Advertisement no longer exists.');
+            }
+
+            $preconditionCheck($locked);
+
+            $trackedKeys = array_merge(array_keys($attributes), ['approved_by', 'approved_at']);
+            $before = $locked->only($trackedKeys);
+
+            $locked->forceFill($attributes + [
                 'approved_by' => $actor->id,
                 'approved_at' => now(),
             ])->save();
 
-            $after = $advertisement->only($trackedKeys);
+            $after = $locked->only($trackedKeys);
 
-            $this->auditLog->log($actor, $action, Advertisement::class, $advertisement->id, $before, $after);
+            $this->auditLog->log($actor, $action, Advertisement::class, $locked->id, $before, $after);
 
-            return $advertisement;
+            return $locked;
         });
     }
 

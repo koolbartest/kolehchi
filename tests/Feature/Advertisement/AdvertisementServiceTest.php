@@ -358,7 +358,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
         $admin = $this->makeAdmin();
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         $restored = $this->service()->restore($admin, $advertisement);
 
@@ -405,6 +405,82 @@ class AdvertisementServiceTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->service()->archive($admin, $advertisement);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 20 Hardening، مورد 11.1 — transitionAsModerator() باید ردیف
+    // را با lockForUpdate() تازه بخواند و پیش‌شرط را دوباره روی آن بررسی
+    // کند، نه روی نسخه Unlocked ای که Caller از قبل در اختیار داشت. دو
+    // متغیر PHP جدا برای همان یک ردیف دقیقاً همان چیزی را شبیه‌سازی
+    // می‌کند که دو درخواست هم‌زمان واقعی (مثلاً پنل ادمین وب و دستور
+    // Staff تلگرام) تجربه می‌کنند: هر دو قبل از هر نوشتنی، ردیف را در
+    // وضعیت یکسان خوانده‌اند.
+    // -----------------------------------------------------------------
+
+    public function test_a_stale_reject_after_another_moderator_already_approved_fails_instead_of_silently_overwriting(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+        $admin = $this->makeAdmin();
+
+        // دو کپی مستقل از همان ردیف — هر دو هنوز pending_review را
+        // می‌بینند، دقیقاً مثل دو درخواست هم‌زمان که هر دو قبل از هر
+        // Commit ای صفحه/دستور خود را بارگذاری کرده‌اند.
+        $forApprovingModerator = Advertisement::find($advertisement->id);
+        $forRejectingModerator = Advertisement::find($advertisement->id);
+
+        $this->service()->approve($admin, $forApprovingModerator);
+
+        // Moderator دوم همچنان نسخه Stale (pending_review) خودش را در
+        // دست دارد. پیش از رفع اشکال 11.1، transitionAsModerator() مستقیم
+        // همان نسخه را می‌نوشت و تصمیم Approve را بی‌سروصدا Overwrite
+        // می‌کرد. اکنون باید با همان پیام آشنای پیش‌شرط رد شود.
+        try {
+            $this->service()->reject($admin, $forRejectingModerator, 'stale rejection attempt');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Only a pending_review advertisement can be rejected.', $e->getMessage());
+        }
+
+        $this->assertSame(
+            Advertisement::STATUS_PUBLISHED,
+            $advertisement->fresh()->status,
+            'The first (approve) decision must win — the stale reject must not overwrite it.'
+        );
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'advertisement.approved',
+            'subject_id' => $advertisement->id,
+        ]);
+        $this->assertDatabaseMissing('admin_audit_logs', [
+            'action' => 'advertisement.rejected',
+            'subject_id' => $advertisement->id,
+        ]);
+    }
+
+    public function test_a_second_stale_suspend_attempt_after_another_moderator_already_suspended_fails_cleanly(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
+        $admin = $this->makeAdmin();
+
+        $forFirstModerator = Advertisement::find($advertisement->id);
+        $forSecondModerator = Advertisement::find($advertisement->id);
+
+        $this->service()->suspend($admin, $forFirstModerator, 'first report');
+
+        try {
+            $this->service()->suspend($admin, $forSecondModerator, 'second, later report');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Only a published advertisement can be suspended.', $e->getMessage());
+        }
+
+        $this->assertSame(Advertisement::STATUS_SUSPENDED, $advertisement->fresh()->status);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'advertisement.suspended')->where('subject_id', $advertisement->id)->count(),
+            'A stale duplicate suspend attempt must not create a second audit log entry.'
+        );
     }
 
     // -----------------------------------------------------------------
@@ -540,7 +616,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
         $admin = $this->makeAdmin();
-        $this->service()->approve($admin, $advertisement);
+        $advertisement = $this->service()->approve($admin, $advertisement);
         $this->assertSame(Advertisement::STATUS_PUBLISHED, $advertisement->fresh()->status);
 
         $suspended = $this->service()->suspend($admin, $advertisement, 'policy violation');
@@ -796,8 +872,8 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
         $admin = $this->makeAdmin();
-        $this->service()->approve($admin, $advertisement);
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->approve($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
@@ -826,7 +902,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
         $admin = $this->makeAdmin();
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
@@ -851,7 +927,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_COMPANION));
         $admin = $this->makeAdmin();
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
@@ -866,7 +942,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
         $admin = $this->makeAdmin();
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         Queue::fake();
         $this->seed(\Database\Seeders\SettingsSeeder::class);
@@ -1416,7 +1492,7 @@ class AdvertisementServiceTest extends TestCase
         $admin = $this->makeAdmin();
         $data = array_merge($this->baseData(Advertisement::TYPE_CARGO), ['travel_date' => null]);
         $advertisement = $this->service()->create($user, $data);
-        $this->service()->suspend($admin, $advertisement);
+        $advertisement = $this->service()->suspend($admin, $advertisement);
 
         // Force a stale/incorrect value directly, simulating a long
         // suspension window during which the originally-computed
@@ -1435,7 +1511,7 @@ class AdvertisementServiceTest extends TestCase
         $user = $this->makeUser();
         $data = array_merge($this->baseData(Advertisement::TYPE_TRAVELER), ['travel_date' => '2026-08-10']);
         $advertisement = $this->service()->create($user, $data);
-        $this->service()->approve($this->makeAdmin(), $advertisement);
+        $advertisement = $this->service()->approve($this->makeAdmin(), $advertisement);
 
         $updated = $this->service()->update($user, $advertisement, ['travel_date' => '2026-09-20']);
 
