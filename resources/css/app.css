@@ -9,7 +9,47 @@
     --color-brand-red: #C8102E;
     --color-brand-red-dark: #9E0B22;
     --color-brand-white: #FFFFFF;
+
+    /* توکن‌های رنگ معنایی (Sprint 21A — پایه سیستم رنگ). این متغیرها امروز
+       فقط مقدار حالت روشن دارند؛ جفت مقدار حالت تیره در فاز Dark Mode
+       (21P) بدون نیاز به تغییر نامِ این توکن‌ها اضافه خواهد شد. */
+    --color-surface: #FFFFFF;
+    --color-surface-alt: #F9FAFB;
+    --color-surface-inverse: #111827;
+    --color-border: #E5E7EB;
+    --color-text: #111827;
+    --color-text-muted: #6B7280;
+    --color-text-inverse: #FFFFFF;
+    --color-success: #15803D;
+    --color-success-surface: #F0FDF4;
+    --color-warning: #B45309;
+    --color-warning-surface: #FFFBEB;
+    --color-danger: #C8102E;
+    --color-danger-surface: #FEF2F2;
+    --color-info: #374151;
+    --color-info-surface: #F3F4F6;
+
     --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+
+    /* مقیاس تایپوگرافی (Sprint 21A). ارتفاع خط کمی بلندتر از پیش‌فرض
+       Tailwind تنظیم شده چون اسکریپت فارسی به فضای عمودی بیشتری نسبت به
+       لاتین نیاز دارد. وزن قلم از طریق کلاس‌های font-bold/font-semibold
+       جداگانه اعمال می‌شود (Tailwind v4 مقدار وزن را در این namespace
+       ترکیب نمی‌کند). */
+    --text-display: 2.5rem;
+    --text-display--line-height: 1.3;
+    --text-h1: 2rem;
+    --text-h1--line-height: 1.35;
+    --text-h2: 1.5rem;
+    --text-h2--line-height: 1.4;
+    --text-h3: 1.25rem;
+    --text-h3--line-height: 1.45;
+    --text-body: 1rem;
+    --text-body--line-height: 1.7;
+    --text-small: 0.875rem;
+    --text-small--line-height: 1.6;
+    --text-caption: 0.75rem;
+    --text-caption--line-height: 1.5;
 }
 
 html {
