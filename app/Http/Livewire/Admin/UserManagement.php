@@ -75,6 +75,13 @@ class UserManagement extends Component
                 'suspended_until' => now()->addDays(7),
             ])->save();
 
+            // Phase 20 hardening (مورد ۴B): بدون این، Token/Session معتبر
+            // موجود کاربر تا انقضای طبیعی خودش کار می‌کرد — یعنی Suspend
+            // فوراً دسترسی API/وب را قطع نمی‌کرد. رجوع به الگوی مشابه در
+            // App\Models\User::revokeAllTokensAndOtherSessions() که همین
+            // الان برای تغییر/بازنشانی Password استفاده می‌شود.
+            $target->revokeAllTokensAndOtherSessions();
+
             app(AuditLogService::class)->log(
                 $actor,
                 'user.suspend',
@@ -108,6 +115,10 @@ class UserManagement extends Component
         // می‌ماند (کاربر Banned اما با یک تاریخ پایان Suspend در گذشته).
         DB::transaction(function () use ($target, $actor, $before, $reason) {
             $target->forceFill(['status' => User::STATUS_BANNED, 'suspended_until' => null])->save();
+
+            // Phase 20 hardening (مورد ۴B): رجوع به توضیح مشابه در suspend()
+            // بالا — Ban هم باید فوراً Token/Session موجود را باطل کند.
+            $target->revokeAllTokensAndOtherSessions();
 
             app(AuditLogService::class)->log(
                 $actor,

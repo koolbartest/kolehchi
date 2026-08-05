@@ -203,6 +203,85 @@ class ProfileApiTest extends TestCase
      * مسیری اشاره می‌کند که دیگر روی دیسک وجود ندارد (ناهم‌خوانی
      * دیتابیس/فایل، دقیقاً برعکس سناریوی Orphan File).
      */
+    /**
+     * Phase 20 Hardening، مورد ۴B: قبلاً /me/profile، /me/privacy و
+     * /me/avatar بیرون از Middleware account.active بودند — Token معتبر
+     * یک کاربر Suspended/Banned می‌توانست phone را null کند و بدین ترتیب
+     * Uniqueness (phone_hash) را دور بزند و با یک حساب تازه دوباره ثبت‌نام
+     * کند. این تست تأیید می‌کند نوشتن روی این مسیرها اکنون برای حساب
+     * غیرفعال رد می‌شود، در حالی که GET /me (صرفاً مشاهده) همچنان کار می‌کند.
+     */
+    public function test_suspended_user_cannot_update_profile(): void
+    {
+        $user = User::factory()->suspended()->create(['phone' => '+16045550199']);
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/profile', [
+                'display_name' => 'تلاش برای دور زدن',
+                'phone' => null,
+            ]);
+
+        $response->assertStatus(403);
+        $this->assertSame('+16045550199', $user->fresh()->phone, 'Phone نباید حذف شده باشد.');
+    }
+
+    public function test_banned_user_cannot_update_profile(): void
+    {
+        $user = User::factory()->banned()->create(['phone' => '+16045550188']);
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/profile', [
+                'display_name' => 'تلاش برای دور زدن',
+                'phone' => null,
+            ]);
+
+        $response->assertStatus(403);
+        $this->assertSame('+16045550188', $user->fresh()->phone, 'Phone نباید حذف شده باشد.');
+    }
+
+    public function test_suspended_user_cannot_update_privacy(): void
+    {
+        $user = User::factory()->suspended()->create();
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/privacy', [
+                'show_phone' => true,
+                'show_telegram' => true,
+                'contact_preference' => 'both',
+            ]);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_banned_user_cannot_upload_or_delete_avatar(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->banned()->create();
+        $user->assignRole('user');
+
+        $this->withHeaders($this->authHeader($user))
+            ->postJson('/api/v1/me/avatar', ['avatar' => UploadedFile::fake()->image('evasion.jpg')])
+            ->assertStatus(403);
+
+        $this->withHeaders($this->authHeader($user))
+            ->deleteJson('/api/v1/me/avatar')
+            ->assertStatus(403);
+    }
+
+    public function test_suspended_user_can_still_view_own_profile_via_get_me(): void
+    {
+        $user = User::factory()->suspended()->create();
+        $user->assignRole('user');
+
+        $this->withHeaders($this->authHeader($user))
+            ->getJson('/api/v1/me')
+            ->assertOk();
+    }
+
     public function test_delete_avatar_keeps_file_on_disk_when_database_update_fails(): void
     {
         $this->withoutExceptionHandling();

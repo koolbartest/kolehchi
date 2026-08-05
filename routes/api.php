@@ -51,11 +51,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/email/verification-notification', [AuthController::class, 'sendVerification'])->middleware('throttle:6,1');
 
+        // GET /me عمداً بیرون از account.active باقی می‌ماند: طبق
+        // docblock صریح EnsureAccountActive، صفحات صرفاً مشاهده‌ای (پروفایل
+        // خود) از این قاعده مستثنی‌اند — کاربر Suspended/Banned باید بتواند
+        // وضعیت حساب خودش را ببیند.
         Route::get('/me', [ProfileController::class, 'me']);
-        Route::patch('/me/profile', [ProfileController::class, 'updateProfile']);
-        Route::patch('/me/privacy', [ProfileController::class, 'updatePrivacy']);
-        Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar']);
-        Route::delete('/me/avatar', [ProfileController::class, 'deleteAvatar']);
 
         // Phase 2 Slice 4 — نوشتن آگهی توسط مالک. account.active اینجا هم
         // اضافه شد (دفاع لایه‌ای مشابه گروه admin پایین‌تر): بدون آن، Token
@@ -64,7 +64,18 @@ Route::prefix('v1')->group(function () {
         // (در Middleware) هزینه کمتری دارد. مجوزدهی واقعی (مالکیت،
         // ایمیل‌تأییدشده) همچنان فقط در AdvertisementPolicy/Service اجرا
         // می‌شود، نه اینجا.
+        //
+        // Phase 20 hardening: /me/profile, /me/privacy و /me/avatar (که
+        // نوشتن هستند، برخلاف GET /me) هم به این گروه منتقل شدند — قبلاً
+        // بیرون از account.active بودند، یعنی Token معتبر یک کاربر
+        // Suspended/Banned می‌توانست phone را null کند و uniqueness دور زده
+        // شود (رجوع به گزارش Hardening Phase 20، مورد ۴B).
         Route::middleware('account.active')->group(function () {
+            Route::patch('/me/profile', [ProfileController::class, 'updateProfile']);
+            Route::patch('/me/privacy', [ProfileController::class, 'updatePrivacy']);
+            Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar']);
+            Route::delete('/me/avatar', [ProfileController::class, 'deleteAvatar']);
+
             Route::post('/advertisements', [AdvertisementController::class, 'store']);
             Route::patch('/advertisements/{advertisement}', [AdvertisementController::class, 'update']);
 

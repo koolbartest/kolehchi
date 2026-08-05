@@ -194,6 +194,66 @@ class UserStatusTransitionTest extends TestCase
     }
 
     // ---------------------------------------------------------------
+    // Phase 20 Hardening، مورد ۴B: Suspend/Ban باید Token/Session معتبر
+    // موجود کاربر هدف را فوراً باطل کنند — قبلاً یک Token صادرشده پیش از
+    // Suspend/Ban تا انقضای طبیعی خودش کار می‌کرد.
+    // ---------------------------------------------------------------
+
+    public function test_suspend_revokes_the_targets_existing_token(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $target = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $target->assignRole('user');
+        $token = $target->createToken('test')->plainTextToken;
+
+        Livewire::actingAs($admin)
+            ->test(UserManagement::class)
+            ->call('suspend', $target->id, 'abuse report')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        // Livewire::actingAs() از این به بعد کاربر admin را روی Guard وب
+        // (Session) نگه می‌دارد؛ Guard sanctum طبق پیاده‌سازی خودش ابتدا
+        // Guard وب را بررسی می‌کند، پس بدون logout صریح، درخواست بعدی به‌جای
+        // Token حذف‌شده، همان Session ادمین را احراز هویت می‌کرد (کاذب).
+        $this->app['auth']->guard('web')->logout();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/me')
+            ->assertStatus(401);
+    }
+
+    public function test_ban_revokes_the_targets_existing_token(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $admin->givePermissionTo('ban-users');
+
+        $target = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $target->assignRole('user');
+        $token = $target->createToken('test')->plainTextToken;
+
+        session(['auth.password_confirmed_at' => time()]);
+
+        Livewire::actingAs($admin)
+            ->test(UserManagement::class)
+            ->call('ban', $target->id, 'terms violation')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        // رجوع به توضیح مشابه در test_suspend_revokes_the_targets_existing_token().
+        $this->app['auth']->guard('web')->logout();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/me')
+            ->assertStatus(401);
+    }
+
+    // ---------------------------------------------------------------
     // مورد ۶: Permission واقعی Moderator برای Suspend موقت.
     // ---------------------------------------------------------------
 
