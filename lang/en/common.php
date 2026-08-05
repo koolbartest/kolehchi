@@ -3,6 +3,7 @@
 return [
     'brand_name' => 'Koolbar Vancouver',
     'app_tagline' => 'A platform for cargo shipping, travelers, and travel companions for the Vancouver Persian-speaking community — Phase 1 (Authentication & Profile)',
+    'skip_to_content' => 'Skip to main content',
     'nav_dashboard' => 'Dashboard',
     'nav_profile' => 'Profile',
     'nav_advertisements' => 'Advertisements',
@@ -14,6 +15,9 @@ return [
     'nav_sent_contact_requests' => 'Sent contact requests',
     'nav_my_interactions' => 'My interactions',
     'nav_admin_panel' => 'Admin Panel',
+    'toggle_navigation' => 'Toggle navigation menu',
+    'user_menu' => 'User menu',
+    'breadcrumbs_label' => 'Breadcrumb',
     'logout' => 'Log out',
     'welcome' => 'Welcome, :name',
     'account_status_label' => 'Account status',

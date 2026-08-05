@@ -3,6 +3,7 @@
 return [
     'brand_name' => 'Koolbar Vancouver',
     'app_tagline' => 'پلتفرم ارسال بار، مسافر و همسفر جامعه فارسی‌زبان ونکوور — Phase 1 (Authentication & Profile)',
+    'skip_to_content' => 'رفتن به محتوای اصلی',
     'nav_dashboard' => 'داشبورد',
     'nav_profile' => 'پروفایل',
     'nav_advertisements' => 'آگهی‌ها',
@@ -14,6 +15,9 @@ return [
     'nav_sent_contact_requests' => 'درخواست‌های تماس ارسالی',
     'nav_my_interactions' => 'تعاملات من',
     'nav_admin_panel' => 'پنل مدیریت',
+    'toggle_navigation' => 'باز و بسته کردن منو',
+    'user_menu' => 'منوی کاربری',
+    'breadcrumbs_label' => 'مسیر ناوبری',
     'logout' => 'خروج',
     'welcome' => 'خوش آمدید، :name',
     'account_status_label' => 'وضعیت حساب',
