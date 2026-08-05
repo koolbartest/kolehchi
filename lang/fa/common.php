@@ -26,6 +26,8 @@ return [
     'email_verified_label' => 'ایمیل تأییدشده',
     'yes' => 'بله',
     'no' => 'خیر',
+    'dashboard_account_heading' => 'حساب کاربری',
+    'dashboard_quick_actions_heading' => 'دسترسی سریع',
     'dashboard_future_note' => 'آگهی‌های فعال، درخواست‌های تماس، وضعیت تأیید و بررسی‌های در انتظار در فازهای بعدی به این داشبورد اضافه خواهند شد.',
     'login_button' => 'ورود',
     'register_button' => 'ثبت‌نام',

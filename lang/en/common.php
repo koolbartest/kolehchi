@@ -26,6 +26,8 @@ return [
     'email_verified_label' => 'Email verified',
     'yes' => 'Yes',
     'no' => 'No',
+    'dashboard_account_heading' => 'Account',
+    'dashboard_quick_actions_heading' => 'Quick actions',
     'dashboard_future_note' => 'Active listings, contact requests, verification status, and pending reviews will be added to this dashboard in later phases.',
     'login_button' => 'Log in',
     'register_button' => 'Register',
