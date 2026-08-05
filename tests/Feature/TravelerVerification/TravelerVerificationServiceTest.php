@@ -3,6 +3,7 @@
 namespace Tests\Feature\TravelerVerification;
 
 use App\Models\Advertisement;
+use App\Models\AdminAuditLog;
 use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\TravelerVerificationService;
@@ -249,6 +250,73 @@ class TravelerVerificationServiceTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->service()->reject($moderator, $verification);
+    }
+
+    // -----------------------------------------------------------------
+    // Phase 20 Hardening، مورد 11.2 — transitionAsStaff() باید ردیف را
+    // با lockForUpdate() تازه بخواند و پیش‌شرط را دوباره روی آن بررسی
+    // کند، نه روی نسخه Unlocked ای که Caller از قبل در اختیار داشت. دو
+    // متغیر PHP جدا برای همان یک ردیف دقیقاً همان چیزی را شبیه‌سازی
+    // می‌کند که دو تصمیم هم‌زمان Staff واقعی تجربه می‌کنند: هر دو قبل
+    // از هر Commit ای، ردیف را در وضعیت یکسان خوانده‌اند. رجوع به
+    // AdvertisementServiceTest برای الگوی معادل روی AdvertisementService.
+    // -----------------------------------------------------------------
+
+    public function test_a_stale_reject_after_another_moderator_already_approved_fails_instead_of_silently_overwriting(): void
+    {
+        $verification = TravelerVerification::factory()->create();
+        $moderator = $this->makeModerator();
+
+        $forApprovingModerator = TravelerVerification::find($verification->id);
+        $forRejectingModerator = TravelerVerification::find($verification->id);
+
+        $this->service()->approve($moderator, $forApprovingModerator);
+
+        try {
+            $this->service()->reject($moderator, $forRejectingModerator, 'stale rejection attempt');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Only a pending traveler verification can be rejected.', $e->getMessage());
+        }
+
+        $this->assertSame(
+            TravelerVerification::STATUS_APPROVED,
+            $verification->fresh()->status,
+            'The first (approve) decision must win — the stale reject must not overwrite it.'
+        );
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'traveler_verification.approved',
+            'subject_id' => $verification->id,
+        ]);
+        $this->assertDatabaseMissing('admin_audit_logs', [
+            'action' => 'traveler_verification.rejected',
+            'subject_id' => $verification->id,
+        ]);
+    }
+
+    public function test_a_second_stale_approve_attempt_after_another_moderator_already_approved_fails_cleanly(): void
+    {
+        $verification = TravelerVerification::factory()->create();
+        $moderator = $this->makeModerator();
+
+        $forFirstModerator = TravelerVerification::find($verification->id);
+        $forSecondModerator = TravelerVerification::find($verification->id);
+
+        $this->service()->approve($moderator, $forFirstModerator);
+
+        try {
+            $this->service()->approve($moderator, $forSecondModerator);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Only a pending traveler verification can be approved.', $e->getMessage());
+        }
+
+        $this->assertSame(TravelerVerification::STATUS_APPROVED, $verification->fresh()->status);
+        $this->assertSame(
+            1,
+            AdminAuditLog::where('action', 'traveler_verification.approved')->where('subject_id', $verification->id)->count(),
+            'A stale duplicate approve attempt must not create a second audit log entry.'
+        );
     }
 
     // -----------------------------------------------------------------

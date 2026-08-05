@@ -82,7 +82,11 @@ class TravelerVerificationService
         $verification = $this->transitionAsStaff($actor, $verification, 'traveler_verification.approved', [
             'status' => TravelerVerification::STATUS_APPROVED,
             'rejection_reason' => null,
-        ]);
+        ], function (TravelerVerification $locked): void {
+            if (! $locked->isPending()) {
+                throw new RuntimeException('Only a pending traveler verification can be approved.');
+            }
+        });
 
         // Phase 16C: personal Telegram DM to the applicant, dispatched only
         // after transitionAsStaff()'s own transaction has already committed.
@@ -106,7 +110,11 @@ class TravelerVerificationService
         $verification = $this->transitionAsStaff($actor, $verification, 'traveler_verification.rejected', [
             'status' => TravelerVerification::STATUS_REJECTED,
             'rejection_reason' => $reason,
-        ]);
+        ], function (TravelerVerification $locked): void {
+            if (! $locked->isPending()) {
+                throw new RuntimeException('Only a pending traveler verification can be rejected.');
+            }
+        });
 
         NotifyTravelerVerificationApplicantJob::dispatch($verification->id, 'rejected');
 
@@ -131,7 +139,11 @@ class TravelerVerificationService
 
         return $this->transitionAsStaff($actor, $verification, 'traveler_verification.expired', [
             'status' => TravelerVerification::STATUS_EXPIRED,
-        ]);
+        ], function (TravelerVerification $locked): void {
+            if (! $locked->isApproved()) {
+                throw new RuntimeException('Only an approved traveler verification can be expired.');
+            }
+        });
     }
 
     /**
@@ -171,25 +183,43 @@ class TravelerVerificationService
     }
 
     /**
-     * Shared core of approve()/reject(): forceFill + audit in a
+     * Shared core of approve()/reject()/expire(): forceFill + audit in a
      * transaction, mirroring AdvertisementService::transitionAsModerator().
+     *
+     * Phase 20 hardening (مورد 11.2) — همان رفع اشکال 11.1 در
+     * AdvertisementService::transitionAsModerator(), اینجا هم اعمال شد:
+     * پیش‌شرط هر اقدام قبلاً فقط یک‌بار، روی نسخه Unlocked ای که Caller
+     * از قبل در اختیار داشت، بررسی می‌شد و این متد بدون Lock/Re-check
+     * دیگری مستقیم می‌نوشت. دو تصمیم Staff هم‌زمان روی همان ردیف
+     * می‌توانستند هر دو از پیش‌شرط عبور کنند و دومی بی‌سروصدا نتیجه
+     * اولی را Overwrite کند. اکنون ردیف با lockForUpdate() تازه خوانده
+     * می‌شود و $preconditionCheck (همان شرطی که Caller از قبل بیرون از
+     * Transaction بررسی کرده) دوباره روی نسخه Locked اجرا می‌شود.
      */
-    private function transitionAsStaff(User $actor, TravelerVerification $verification, string $action, array $attributes): TravelerVerification
+    private function transitionAsStaff(User $actor, TravelerVerification $verification, string $action, array $attributes, \Closure $preconditionCheck): TravelerVerification
     {
-        return DB::transaction(function () use ($actor, $verification, $action, $attributes) {
-            $trackedKeys = array_merge(array_keys($attributes), ['reviewed_by', 'reviewed_at']);
-            $before = $verification->only($trackedKeys);
+        return DB::transaction(function () use ($actor, $verification, $action, $attributes, $preconditionCheck) {
+            $locked = TravelerVerification::query()->whereKey($verification->id)->lockForUpdate()->first();
 
-            $verification->forceFill($attributes + [
+            if (! $locked) {
+                throw new RuntimeException('Traveler verification no longer exists.');
+            }
+
+            $preconditionCheck($locked);
+
+            $trackedKeys = array_merge(array_keys($attributes), ['reviewed_by', 'reviewed_at']);
+            $before = $locked->only($trackedKeys);
+
+            $locked->forceFill($attributes + [
                 'reviewed_by' => $actor->id,
                 'reviewed_at' => now(),
             ])->save();
 
-            $after = $verification->only($trackedKeys);
+            $after = $locked->only($trackedKeys);
 
-            $this->auditLog->log($actor, $action, TravelerVerification::class, $verification->id, $before, $after);
+            $this->auditLog->log($actor, $action, TravelerVerification::class, $locked->id, $before, $after);
 
-            return $verification;
+            return $locked;
         });
     }
 
