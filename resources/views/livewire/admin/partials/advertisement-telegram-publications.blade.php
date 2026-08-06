@@ -13,7 +13,7 @@
      eligibility check lives in AdvertisementService::
      retractTelegramPublicationsManually(). --}}
 @if($advertisement->telegramPublications->isEmpty())
-    <span class="text-xs text-gray-400">{{ __('admin.advertisements_telegram_empty') }}</span>
+    <span class="text-xs text-gray-500">{{ __('admin.advertisements_telegram_empty') }}</span>
 @else
     <div class="space-y-1">
         @foreach($advertisement->telegramPublications as $publication)
@@ -32,7 +32,7 @@
                         {{ __('admin.advertisements_telegram_retracted_at') }}: {{ $publication->retracted_at->format('Y-m-d H:i') }}
                     </div>
                 @endif
-                <div class="text-gray-400">
+                <div class="text-gray-500">
                     {{ __('admin.advertisements_telegram_message_id') }}: #{{ $publication->telegram_message_id }}
                 </div>
             </div>

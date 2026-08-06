@@ -24,7 +24,7 @@
                 @if($verification->advertisement)
                     <p>{{ $verification->advertisement->title }}</p>
                 @else
-                    <p class="text-gray-400">{{ __('traveler_verifications.field_no_advertisement') }}</p>
+                    <p class="text-gray-500">{{ __('traveler_verifications.field_no_advertisement') }}</p>
                 @endif
             </div>
 

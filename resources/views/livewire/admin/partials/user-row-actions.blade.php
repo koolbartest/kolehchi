@@ -95,6 +95,6 @@
             || ! empty($grantableRoles);
     @endphp
     @if(! $hasAnyAction)
-        <span class="text-xs text-gray-400">{{ __('admin.no_actions_available') }}</span>
+        <span class="text-xs text-gray-500">{{ __('admin.no_actions_available') }}</span>
     @endif
 </div>

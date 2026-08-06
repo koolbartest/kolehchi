@@ -5,13 +5,13 @@
         <div>
             <label for="login-email" class="block text-sm mb-1">{{ __('auth.email') }}</label>
             <input id="login-email" type="email" wire:model="email" class="w-full border rounded p-2" autocomplete="email">
-            @error('email') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('email') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="login-password" class="block text-sm mb-1">{{ __('auth.password') }}</label>
             <input id="login-password" type="password" wire:model="password" class="w-full border rounded p-2" autocomplete="current-password">
-            @error('password') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('password') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <label for="login-remember" class="flex items-center gap-2 text-sm">

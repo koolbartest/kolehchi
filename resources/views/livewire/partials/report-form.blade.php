@@ -42,7 +42,7 @@
     </div>
 
     @error($errorKey)
-        <p class="text-red-600 text-sm">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm">{{ $message }}</p>
     @enderror
 
     <div class="flex items-center gap-3 text-sm">

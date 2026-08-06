@@ -15,6 +15,7 @@ return [
     'nav_audit_log' => 'Audit Log',
     'nav_back_to_site' => 'Back to site',
     'toggle_sidebar' => 'Toggle navigation menu',
+    'sidebar_nav_label' => 'Admin navigation',
 
     'dashboard_title' => 'Admin Dashboard',
     'total_users' => 'Total Users',

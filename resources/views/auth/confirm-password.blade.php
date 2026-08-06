@@ -22,11 +22,11 @@
                 onsubmit="this.querySelector('button[type=submit]').setAttribute('disabled','disabled'); this.querySelector('button[type=submit]').textContent = '{{ __('auth.confirm_loading') }}';"
             >
                 @csrf
-                @error('rate_limit') <p class="text-brand-red text-sm">{{ $message }}</p> @enderror
+                @error('rate_limit') <p role="alert" class="text-brand-red text-sm">{{ $message }}</p> @enderror
                 <div>
                     <label for="confirm-password-input" class="block text-sm mb-1">{{ __('auth.password') }}</label>
                     <input id="confirm-password-input" type="password" name="password" class="w-full border rounded p-2" autofocus autocomplete="current-password">
-                    @error('password') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                    @error('password') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
                 </div>
                 <button type="submit" class="w-full bg-brand-red text-white rounded p-2 disabled:opacity-50 disabled:cursor-not-allowed">{{ __('auth.confirm') }}</button>
             </form>

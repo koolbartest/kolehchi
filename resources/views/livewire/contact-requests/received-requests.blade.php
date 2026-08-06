@@ -14,11 +14,11 @@
     @endif
 
     @error('contact_request')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     @error('block')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     @if($contactRequests->isEmpty())

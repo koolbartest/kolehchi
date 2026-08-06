@@ -15,7 +15,18 @@
     Backdrop نمایش داده می‌شود، و از md به بالا دوباره به حالت ثابت و
     همیشه‌قابل‌مشاهده برمی‌گردد (رفتار دسکتاپ بدون تغییر).
 --}}
-<body class="bg-gray-50 text-gray-900 font-sans min-h-screen" x-data="{ sidebarOpen: false }">
+<body
+    class="bg-gray-50 text-gray-900 font-sans min-h-screen"
+    x-data="{ sidebarOpen: false }"
+    @keydown.escape.window="sidebarOpen = false"
+>
+    <a
+        href="#admin-main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-brand-red focus:rounded focus:px-4 focus:py-2 focus:shadow-lg"
+    >
+        {{ __('common.skip_to_content') }}
+    </a>
+
     <div class="flex min-h-screen relative">
         <button
             type="button"
@@ -42,32 +53,34 @@
             :class="sidebarOpen ? 'translate-x-0' : 'translate-x-full'"
         >
             <div class="font-bold mb-4 pt-8 md:pt-0">{{ __('admin.panel_title') }}</div>
-            <a class="block py-1" href="{{ route('admin.dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_dashboard') }}</a>
-            <a class="block py-1" href="{{ route('admin.users') }}" @click="sidebarOpen = false">{{ __('admin.nav_users') }}</a>
-            @can('viewAnyStatus', \App\Models\Advertisement::class)
-                <a class="block py-1" href="{{ route('admin.advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_advertisements') }}</a>
-            @endcan
-            @can('viewAnyStatus', \App\Models\TravelerVerification::class)
-                <a class="block py-1" href="{{ route('admin.traveler-verifications') }}" @click="sidebarOpen = false">{{ __('admin.nav_traveler_verifications') }}</a>
-            @endcan
-            @can('viewDisputes', \App\Models\Interaction::class)
-                <a class="block py-1" href="{{ route('admin.interaction-disputes') }}" @click="sidebarOpen = false">{{ __('admin.nav_interaction_disputes') }}</a>
-            @endcan
-            @can('viewAny', \App\Models\Report::class)
-                <a class="block py-1" href="{{ route('admin.reports') }}" @click="sidebarOpen = false">{{ __('admin.nav_reports') }}</a>
-            @endcan
-            @can('viewAny', \App\Models\Review::class)
-                <a class="block py-1" href="{{ route('admin.reviews') }}" @click="sidebarOpen = false">{{ __('admin.nav_reviews') }}</a>
-            @endcan
-            @can('viewAny', \App\Models\CommercialAdvertisement::class)
-                <a class="block py-1" href="{{ route('admin.commercial-advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_commercial_advertisements') }}</a>
-            @endcan
-            <a class="block py-1" href="{{ route('admin.settings') }}" @click="sidebarOpen = false">{{ __('admin.nav_settings') }}</a>
-            <a class="block py-1" href="{{ route('admin.audit-log') }}" @click="sidebarOpen = false">{{ __('admin.nav_audit_log') }}</a>
-            <a class="block py-1" href="{{ route('dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_back_to_site') }}</a>
+            <nav aria-label="{{ __('admin.sidebar_nav_label') }}" class="space-y-1">
+                <a class="block py-1" href="{{ route('admin.dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_dashboard') }}</a>
+                <a class="block py-1" href="{{ route('admin.users') }}" @click="sidebarOpen = false">{{ __('admin.nav_users') }}</a>
+                @can('viewAnyStatus', \App\Models\Advertisement::class)
+                    <a class="block py-1" href="{{ route('admin.advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_advertisements') }}</a>
+                @endcan
+                @can('viewAnyStatus', \App\Models\TravelerVerification::class)
+                    <a class="block py-1" href="{{ route('admin.traveler-verifications') }}" @click="sidebarOpen = false">{{ __('admin.nav_traveler_verifications') }}</a>
+                @endcan
+                @can('viewDisputes', \App\Models\Interaction::class)
+                    <a class="block py-1" href="{{ route('admin.interaction-disputes') }}" @click="sidebarOpen = false">{{ __('admin.nav_interaction_disputes') }}</a>
+                @endcan
+                @can('viewAny', \App\Models\Report::class)
+                    <a class="block py-1" href="{{ route('admin.reports') }}" @click="sidebarOpen = false">{{ __('admin.nav_reports') }}</a>
+                @endcan
+                @can('viewAny', \App\Models\Review::class)
+                    <a class="block py-1" href="{{ route('admin.reviews') }}" @click="sidebarOpen = false">{{ __('admin.nav_reviews') }}</a>
+                @endcan
+                @can('viewAny', \App\Models\CommercialAdvertisement::class)
+                    <a class="block py-1" href="{{ route('admin.commercial-advertisements') }}" @click="sidebarOpen = false">{{ __('admin.nav_commercial_advertisements') }}</a>
+                @endcan
+                <a class="block py-1" href="{{ route('admin.settings') }}" @click="sidebarOpen = false">{{ __('admin.nav_settings') }}</a>
+                <a class="block py-1" href="{{ route('admin.audit-log') }}" @click="sidebarOpen = false">{{ __('admin.nav_audit_log') }}</a>
+                <a class="block py-1" href="{{ route('dashboard') }}" @click="sidebarOpen = false">{{ __('admin.nav_back_to_site') }}</a>
+            </nav>
         </aside>
 
-        <main class="flex-1 p-4 pt-16 md:p-6 md:pt-6 w-full min-w-0">
+        <main id="admin-main-content" class="flex-1 p-4 pt-16 md:p-6 md:pt-6 w-full min-w-0">
             {{ $slot }}
         </main>
     </div>

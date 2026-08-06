@@ -2,29 +2,29 @@
     <h1 class="text-xl font-bold mb-4 text-center">{{ __('auth.register_title') }}</h1>
 
     <form wire:submit="register" class="space-y-4">
-        @error('rate_limit') <p class="text-brand-red text-sm">{{ $message }}</p> @enderror
+        @error('rate_limit') <p role="alert" class="text-brand-red text-sm">{{ $message }}</p> @enderror
         <div>
             <label for="register-name" class="block text-sm mb-1">{{ __('auth.name') }}</label>
             <input id="register-name" type="text" wire:model="name" class="w-full border rounded p-2" autocomplete="name">
-            @error('name') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('name') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="register-email" class="block text-sm mb-1">{{ __('auth.email') }}</label>
             <input id="register-email" type="email" wire:model="email" class="w-full border rounded p-2" autocomplete="email">
-            @error('email') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('email') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="register-phone" class="block text-sm mb-1">{{ __('auth.phone') }}</label>
             <input id="register-phone" type="tel" wire:model="phone" class="w-full border rounded p-2" autocomplete="tel">
-            @error('phone') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('phone') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="register-password" class="block text-sm mb-1">{{ __('auth.password') }}</label>
             <input id="register-password" type="password" wire:model="password" class="w-full border rounded p-2" autocomplete="new-password">
-            @error('password') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('password') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>

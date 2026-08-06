@@ -5,14 +5,14 @@
         <div>
             <label for="profile-display-name" class="block text-sm mb-1">{{ __('profile.display_name') }}</label>
             <input id="profile-display-name" type="text" wire:model="display_name" class="w-full border rounded p-2">
-            @error('display_name') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('display_name') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="profile-avatar" class="block text-sm mb-1">{{ __('profile.avatar') }}</label>
             <input id="profile-avatar" type="file" wire:model="avatar" class="w-full border rounded p-2" accept="image/jpeg,image/png,image/webp">
             <div wire:loading wire:target="avatar" class="text-xs text-gray-500 mt-1">{{ __('profile.uploading') }}</div>
-            @error('avatar') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('avatar') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
@@ -34,19 +34,19 @@
         <div>
             <label for="profile-phone" class="block text-sm mb-1">{{ __('profile.phone') }}</label>
             <input id="profile-phone" type="tel" wire:model="phone" class="w-full border rounded p-2">
-            @error('phone') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('phone') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="profile-telegram-username" class="block text-sm mb-1">{{ __('profile.telegram_username') }}</label>
             <input id="profile-telegram-username" type="text" wire:model="telegram_username" class="w-full border rounded p-2" placeholder="{{ __('profile.telegram_username_placeholder') }}">
-            @error('telegram_username') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('telegram_username') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="profile-telegram-user-id" class="block text-sm mb-1">{{ __('profile.telegram_user_id') }}</label>
             <input id="profile-telegram-user-id" type="text" inputmode="numeric" wire:model="telegram_user_id" class="w-full border rounded p-2">
-            @error('telegram_user_id') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('telegram_user_id') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <fieldset class="border rounded p-3 space-y-2">

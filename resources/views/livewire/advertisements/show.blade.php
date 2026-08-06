@@ -74,7 +74,7 @@
                         </button>
 
                         @error('contact_request')
-                            <p class="text-red-600 text-sm mt-2">{{ $message }}</p>
+                            <p role="alert" class="text-red-600 text-sm mt-2">{{ $message }}</p>
                         @enderror
                     @endif
                 </div>
@@ -121,7 +121,7 @@
                 </div>
 
                 @error('block')
-                    <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                    <p role="alert" class="text-red-600 text-xs mt-1">{{ $message }}</p>
                 @enderror
 
                 @if($showUserReportForm && ! $userReportSubmitted)

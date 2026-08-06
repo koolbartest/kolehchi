@@ -5,12 +5,12 @@
         <div>
             <label for="settings-support-email" class="block text-sm mb-1">{{ __('admin.support_email') }}</label>
             <input id="settings-support-email" type="email" wire:model="support_email" class="w-full border rounded p-2">
-            @error('support_email') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('support_email') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
         <div>
             <label for="settings-support-telegram-username" class="block text-sm mb-1">{{ __('admin.support_telegram_username') }}</label>
             <input id="settings-support-telegram-username" type="text" wire:model="support_telegram_username" class="w-full border rounded p-2">
-            @error('support_telegram_username') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('support_telegram_username') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
         <label for="settings-maintenance-mode" class="flex items-center gap-2 text-sm">
             <input id="settings-maintenance-mode" type="checkbox" wire:model="maintenance_mode"> {{ __('admin.maintenance_mode') }}

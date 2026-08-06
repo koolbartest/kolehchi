@@ -15,7 +15,7 @@
     @if($commercialAdvertisement)
         @if($commercialAdvertisement->type === \App\Enums\CommercialAdvertisementType::Banner && $commercialAdvertisement->image_path)
             <a href="{{ $commercialAdvertisement->link_url }}" target="_blank" rel="noopener sponsored">
-                <img src="{{ $commercialAdvertisement->image_path }}" alt="{{ $commercialAdvertisement->title }}" class="w-full rounded">
+                <img src="{{ $commercialAdvertisement->image_path }}" alt="{{ $commercialAdvertisement->title }}" class="w-full rounded" loading="lazy" decoding="async">
             </a>
         @else
             <a href="{{ $commercialAdvertisement->link_url }}" target="_blank" rel="noopener sponsored" class="block">

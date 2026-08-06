@@ -26,7 +26,7 @@
                 @if($verification->advertisement)
                     <p>{{ $verification->advertisement->title }}</p>
                 @else
-                    <p class="text-gray-400">{{ __('traveler_verifications.field_no_advertisement') }}</p>
+                    <p class="text-gray-500">{{ __('traveler_verifications.field_no_advertisement') }}</p>
                 @endif
             </div>
 
@@ -120,7 +120,7 @@
                                     rows="2"
                                     placeholder="{{ __('admin.verification_reject_reason_placeholder') }}"
                                 ></textarea>
-                                @error('rejectReason') <p class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
+                                @error('rejectReason') <p role="alert" class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
                             </div>
                             <button
                                 type="button"
@@ -176,7 +176,7 @@
                     || auth()->user()->can('cancel', $verification);
             @endphp
             @if(! $hasAnyAction)
-                <span class="text-xs text-gray-400">{{ __('admin.no_actions_available') }}</span>
+                <span class="text-xs text-gray-500">{{ __('admin.no_actions_available') }}</span>
             @endif
         </div>
     </div>

@@ -22,7 +22,11 @@
     $isActive = fn (string $pattern) => request()->routeIs($pattern);
 @endphp
 
-<header class="bg-brand-red text-text-inverse" x-data="{ mobileOpen: false, userMenuOpen: false }">
+<header
+    class="bg-brand-red text-text-inverse"
+    x-data="{ mobileOpen: false, userMenuOpen: false }"
+    @keydown.escape.window="mobileOpen = false; userMenuOpen = false"
+>
     <nav class="max-w-5xl mx-auto flex items-center justify-between p-4 gap-4" aria-label="{{ __('common.nav_dashboard') }}">
         <a href="{{ route('home') }}" class="font-bold shrink-0" wire:navigate>{{ __('common.brand_name') }}</a>
 

@@ -12,7 +12,7 @@
     @endif
 
     @error('interaction_dispute')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     <div class="bg-white border rounded p-4 space-y-4">
@@ -92,7 +92,7 @@
                     class="border rounded p-2 w-full text-sm"
                     placeholder="{{ __('admin.interaction_dispute_resolution_reason_placeholder') }}"
                 ></textarea>
-                @error('resolutionReason') <p class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
+                @error('resolutionReason') <p role="alert" class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
 
                 <div class="flex flex-wrap gap-2 items-center mt-3">
                     <button

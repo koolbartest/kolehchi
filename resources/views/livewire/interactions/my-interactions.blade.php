@@ -8,11 +8,11 @@
     @endif
 
     @error('interaction')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     @error('review')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     @if($interactions->isEmpty())

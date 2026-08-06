@@ -7,11 +7,11 @@
         </p>
     @else
         <form wire:submit="sendResetLink" class="space-y-4">
-            @error('rate_limit') <p class="text-brand-red text-sm">{{ $message }}</p> @enderror
+            @error('rate_limit') <p role="alert" class="text-brand-red text-sm">{{ $message }}</p> @enderror
             <div>
                 <label for="forgot-password-email" class="block text-sm mb-1">{{ __('auth.email') }}</label>
                 <input id="forgot-password-email" type="email" wire:model="email" class="w-full border rounded p-2">
-                @error('email') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                @error('email') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
             </div>
             <button
                 type="submit"

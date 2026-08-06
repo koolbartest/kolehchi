@@ -5,12 +5,12 @@
         <div>
             <label for="change-password-current" class="block text-sm mb-1">{{ __('profile.current_password') }}</label>
             <input id="change-password-current" type="password" wire:model="current_password" class="w-full border rounded p-2" autocomplete="current-password">
-            @error('current_password') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('current_password') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
         <div>
             <label for="change-password-new" class="block text-sm mb-1">{{ __('profile.new_password') }}</label>
             <input id="change-password-new" type="password" wire:model="password" class="w-full border rounded p-2" autocomplete="new-password">
-            @error('password') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('password') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
         <div>
             <label for="change-password-confirmation" class="block text-sm mb-1">{{ __('profile.new_password_confirmation') }}</label>

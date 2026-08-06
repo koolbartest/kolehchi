@@ -10,19 +10,19 @@
                     <option value="{{ $advertisement->id }}">{{ $advertisement->title }}</option>
                 @endforeach
             </select>
-            @error('advertisementId') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('advertisementId') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="tv-create-origin-country" class="block text-sm mb-1">{{ __('advertisements.field_origin_country') }}</label>
                 <input id="tv-create-origin-country" type="text" wire:model="originCountry" maxlength="2" class="w-full border rounded p-2">
-                @error('originCountry') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                @error('originCountry') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
                 <label for="tv-create-origin-city" class="block text-sm mb-1">{{ __('advertisements.field_origin_city') }}</label>
                 <input id="tv-create-origin-city" type="text" wire:model="originCity" class="w-full border rounded p-2">
-                @error('originCity') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                @error('originCity') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
             </div>
         </div>
 
@@ -30,31 +30,31 @@
             <div>
                 <label for="tv-create-destination-country" class="block text-sm mb-1">{{ __('advertisements.field_destination_country') }}</label>
                 <input id="tv-create-destination-country" type="text" wire:model="destinationCountry" maxlength="2" class="w-full border rounded p-2">
-                @error('destinationCountry') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                @error('destinationCountry') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
                 <label for="tv-create-destination-city" class="block text-sm mb-1">{{ __('advertisements.field_destination_city') }}</label>
                 <input id="tv-create-destination-city" type="text" wire:model="destinationCity" class="w-full border rounded p-2">
-                @error('destinationCity') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+                @error('destinationCity') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
             </div>
         </div>
 
         <div>
             <label for="tv-create-flight-date" class="block text-sm mb-1">{{ __('traveler_verifications.field_flight_date') }}</label>
             <input id="tv-create-flight-date" type="date" wire:model="flightDate" class="w-full border rounded p-2">
-            @error('flightDate') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('flightDate') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="tv-create-contact-phone" class="block text-sm mb-1">{{ __('traveler_verifications.create_field_contact_phone') }}</label>
             <input id="tv-create-contact-phone" type="text" wire:model="contactPhone" maxlength="32" class="w-full border rounded p-2">
-            @error('contactPhone') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('contactPhone') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="tv-create-notes" class="block text-sm mb-1">{{ __('traveler_verifications.field_notes') }}</label>
             <textarea id="tv-create-notes" wire:model="notes" class="w-full border rounded p-2" rows="3"></textarea>
-            @error('notes') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            @error('notes') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div class="flex flex-wrap items-center gap-4">

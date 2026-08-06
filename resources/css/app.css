@@ -62,3 +62,28 @@ html {
 [x-cloak] {
     display: none !important;
 }
+
+/* Sprint 21 — قابل‌دسترس‌بودن پایه: حالت Focus قابل‌مشاهده و یکنواخت روی
+   هر عنصر تعاملی (لینک، دکمه، فیلد فرم) در سراسر سایت، به‌جای اتکا به
+   Outline پیش‌فرض ناهمگون مرورگر. فقط برای Focus صفحه‌کلید (:focus-visible)
+   نمایش داده می‌شود، نه برای کلیک با ماوس/لمس، تا برای کاربران ماوس Ring
+   غیرضروری اضافه نشود. */
+:focus-visible {
+    outline: 2px solid var(--color-brand-red);
+    outline-offset: 2px;
+}
+
+/* پشتیبانی از prefers-reduced-motion: کاربرانی که در تنظیمات سیستم حرکت
+   کاهش‌یافته را انتخاب کرده‌اند نباید Transition/Animation (مثل کشوی
+   موبایل، Dropdown منوی کاربر، یا Skeleton های animate-pulse) را با
+   سرعت/تکرار عادی ببینند. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

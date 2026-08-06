@@ -15,6 +15,7 @@ return [
     'nav_audit_log' => 'Audit Log',
     'nav_back_to_site' => 'بازگشت به سایت',
     'toggle_sidebar' => 'باز/بسته کردن منو',
+    'sidebar_nav_label' => 'ناوبری مدیریت',
 
     'dashboard_title' => 'داشبورد مدیریت',
     'total_users' => 'کل کاربران',

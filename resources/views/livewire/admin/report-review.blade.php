@@ -30,7 +30,7 @@
     @endif
 
     @error('report_moderation')
-        <p class="text-red-600 text-sm mb-4">{{ $message }}</p>
+        <p role="alert" class="text-red-600 text-sm mb-4">{{ $message }}</p>
     @enderror
 
     @php($target = $report->reportable)
@@ -130,7 +130,7 @@
                     class="border rounded p-2 w-full text-sm"
                     placeholder="{{ __('admin.reports_resolution_notes_placeholder') }}"
                 ></textarea>
-                @error('resolutionNotes') <p class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
+                @error('resolutionNotes') <p role="alert" class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
 
                 <div class="flex flex-wrap gap-2 items-center mt-3">
                     @if($report->isOpen())

@@ -40,7 +40,7 @@
                             rows="2"
                             placeholder="{{ __('admin.reject_reason_placeholder') }}"
                         ></textarea>
-                        @error('reject_reason_'.$advertisement->id) <p class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
+                        @error('reject_reason_'.$advertisement->id) <p role="alert" class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <button
                         type="button"
@@ -73,7 +73,7 @@
                             rows="2"
                             placeholder="{{ __('admin.suspend_reason_placeholder') }}"
                         ></textarea>
-                        @error('suspend_reason_'.$advertisement->id) <p class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
+                        @error('suspend_reason_'.$advertisement->id) <p role="alert" class="text-brand-red text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <button
                         type="button"
@@ -130,6 +130,6 @@
             || auth()->user()->can('archive', $advertisement);
     @endphp
     @if(! $hasAnyAction)
-        <span class="text-xs text-gray-400">{{ __('admin.no_actions_available') }}</span>
+        <span class="text-xs text-gray-500">{{ __('admin.no_actions_available') }}</span>
     @endif
 </div>
