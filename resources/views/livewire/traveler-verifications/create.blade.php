@@ -13,7 +13,7 @@
             @error('advertisementId') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="tv-create-origin-country" class="block text-sm mb-1">{{ __('advertisements.field_origin_country') }}</label>
                 <input id="tv-create-origin-country" type="text" wire:model="originCountry" maxlength="2" class="w-full border rounded p-2">
@@ -26,7 +26,7 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="tv-create-destination-country" class="block text-sm mb-1">{{ __('advertisements.field_destination_country') }}</label>
                 <input id="tv-create-destination-country" type="text" wire:model="destinationCountry" maxlength="2" class="w-full border rounded p-2">
@@ -57,17 +57,17 @@
             @error('notes') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
             <button
                 type="submit"
-                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                 wire:loading.attr="disabled"
                 wire:target="save"
             >
                 <span wire:loading.remove wire:target="save">{{ __('traveler_verifications.create_submit') }}</span>
                 <span wire:loading wire:target="save">...</span>
             </button>
-            <a href="{{ route('traveler-verifications.mine') }}" class="text-sm text-gray-600">
+            <a href="{{ route('traveler-verifications.mine') }}" class="inline-flex items-center min-h-11 text-sm text-gray-600">
                 {{ __('traveler_verifications.create_cancel') }}
             </a>
         </div>

@@ -85,7 +85,7 @@
                     wire:loading.attr="disabled"
                     wire:target="cancel"
                     onclick="return confirm('{{ __('traveler_verifications.confirm_cancel') }}')"
-                    class="text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="min-h-11 text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <span wire:loading.remove wire:target="cancel">{{ __('traveler_verifications.cancel_button') }}</span>
                     <span wire:loading wire:target="cancel">...</span>

@@ -67,7 +67,7 @@
                             wire:click="requestContact"
                             wire:loading.attr="disabled"
                             wire:target="requestContact"
-                            class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <span wire:loading.remove wire:target="requestContact">{{ __('contact_requests.request_button') }}</span>
                             <span wire:loading wire:target="requestContact">...</span>
@@ -86,7 +86,7 @@
                             wire:click="unblockOwner"
                             wire:loading.attr="disabled"
                             wire:target="unblockOwner"
-                            class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                            class="min-h-11 border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
                         >
                             {{ __('blocks.unblock_button') }}
                         </button>
@@ -97,7 +97,7 @@
                             wire:confirm="{{ __('blocks.confirm_message') }}"
                             wire:loading.attr="disabled"
                             wire:target="blockOwner"
-                            class="border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
+                            class="min-h-11 border border-gray-300 rounded p-2 px-3 text-xs disabled:opacity-50"
                         >
                             {{ __('blocks.block_button') }}
                         </button>

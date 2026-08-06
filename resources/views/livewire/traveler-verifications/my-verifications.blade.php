@@ -13,7 +13,11 @@
     @endif
 
     @if($verifications->isEmpty())
-        <p class="text-gray-500">{{ __('traveler_verifications.my_requests_empty') }}</p>
+        <x-empty-state icon="identification" :title="__('traveler_verifications.my_requests_empty')">
+            <a href="{{ route('traveler-verifications.create') }}" class="inline-flex items-center justify-center min-h-11 bg-brand-red text-white rounded px-4 py-2 text-sm font-semibold" wire:navigate>
+                {{ __('traveler_verifications.create_link_label') }}
+            </a>
+        </x-empty-state>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($verifications as $verification)
@@ -57,7 +61,7 @@
                     @endif
 
                     <div class="mt-3 flex items-center gap-3 text-sm">
-                        <a href="{{ route('traveler-verifications.show', $verification) }}" class="text-brand-red">
+                        <a href="{{ route('traveler-verifications.show', $verification) }}" class="inline-flex items-center min-h-11 text-brand-red">
                             {{ __('traveler_verifications.view_detail_link') }}
                         </a>
                     </div>

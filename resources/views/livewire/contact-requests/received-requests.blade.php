@@ -22,7 +22,7 @@
     @enderror
 
     @if($contactRequests->isEmpty())
-        <p class="text-gray-500">{{ __('contact_requests.received_empty') }}</p>
+        <x-empty-state icon="inbox-arrow-down" :title="__('contact_requests.received_empty')" />
     @else
         <div class="space-y-3">
             @foreach($contactRequests as $contactRequest)
@@ -47,7 +47,7 @@
                                 wire:click="accept({{ $contactRequest->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="accept({{ $contactRequest->id }})"
-                                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <span wire:loading.remove wire:target="accept({{ $contactRequest->id }})">{{ __('contact_requests.accept_button') }}</span>
                                 <span wire:loading wire:target="accept({{ $contactRequest->id }})">...</span>
@@ -57,7 +57,7 @@
                                 wire:click="decline({{ $contactRequest->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="decline({{ $contactRequest->id }})"
-                                class="border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="min-h-11 border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <span wire:loading.remove wire:target="decline({{ $contactRequest->id }})">{{ __('contact_requests.decline_button') }}</span>
                                 <span wire:loading wire:target="decline({{ $contactRequest->id }})">...</span>

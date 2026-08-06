@@ -51,7 +51,7 @@
             wire:click="{{ $submitAction }}"
             wire:loading.attr="disabled"
             wire:target="{{ $submitAction }}"
-            class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
         >
             <span wire:loading.remove wire:target="{{ $submitAction }}">{{ __('reports.submit_button') }}</span>
             <span wire:loading wire:target="{{ $submitAction }}">...</span>
@@ -59,7 +59,7 @@
         <button
             type="button"
             wire:click="{{ $cancelAction }}"
-            class="border border-gray-300 rounded p-2 px-4 text-sm"
+            class="min-h-11 border border-gray-300 rounded p-2 px-4 text-sm"
         >
             {{ __('reports.cancel_button') }}
         </button>

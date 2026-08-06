@@ -25,7 +25,7 @@
             @error('description') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="ad-edit-origin-country" class="block text-sm mb-1">{{ __('advertisements.field_origin_country') }}</label>
                 <input id="ad-edit-origin-country" type="text" wire:model="origin_country" maxlength="2" class="w-full border rounded p-2">
@@ -38,7 +38,7 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="ad-edit-destination-country" class="block text-sm mb-1">{{ __('advertisements.field_destination_country') }}</label>
                 <input id="ad-edit-destination-country" type="text" wire:model="destination_country" maxlength="2" class="w-full border rounded p-2">
@@ -57,7 +57,7 @@
             @error('travel_date') <p class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="ad-edit-price" class="block text-sm mb-1">{{ __('advertisements.field_price') }}</label>
                 <input id="ad-edit-price" type="number" step="0.01" min="0" wire:model="price" class="w-full border rounded p-2">
@@ -70,17 +70,17 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
             <button
                 type="submit"
-                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                 wire:loading.attr="disabled"
                 wire:target="save"
             >
                 <span wire:loading.remove wire:target="save">{{ __('advertisements.edit_submit') }}</span>
                 <span wire:loading wire:target="save">...</span>
             </button>
-            <a href="{{ route('advertisements.mine') }}" class="text-sm text-gray-600">
+            <a href="{{ route('advertisements.mine') }}" class="inline-flex items-center min-h-11 text-sm text-gray-600">
                 {{ __('advertisements.edit_cancel') }}
             </a>
         </div>

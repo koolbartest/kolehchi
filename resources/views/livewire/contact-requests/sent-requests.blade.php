@@ -22,7 +22,7 @@
     @enderror
 
     @if($contactRequests->isEmpty())
-        <p class="text-gray-500">{{ __('contact_requests.sent_empty') }}</p>
+        <x-empty-state icon="paper-airplane" :title="__('contact_requests.sent_empty')" />
     @else
         <div class="space-y-3">
             @foreach($contactRequests as $contactRequest)
@@ -47,7 +47,7 @@
                                 wire:click="cancel({{ $contactRequest->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="cancel({{ $contactRequest->id }})"
-                                class="border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="min-h-11 border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <span wire:loading.remove wire:target="cancel({{ $contactRequest->id }})">{{ __('contact_requests.cancel_button') }}</span>
                                 <span wire:loading wire:target="cancel({{ $contactRequest->id }})">...</span>
@@ -76,7 +76,7 @@
                                     wire:click="reveal({{ $contactRequest->id }})"
                                     wire:loading.attr="disabled"
                                     wire:target="reveal({{ $contactRequest->id }})"
-                                    class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <span wire:loading.remove wire:target="reveal({{ $contactRequest->id }})">{{ __('contact_requests.reveal_button') }}</span>
                                     <span wire:loading wire:target="reveal({{ $contactRequest->id }})">...</span>

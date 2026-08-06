@@ -14,7 +14,11 @@
     @endif
 
     @if($advertisements->isEmpty())
-        <p class="text-gray-500">{{ __('advertisements.my_ads_empty') }}</p>
+        <x-empty-state icon="archive-box" :title="__('advertisements.my_ads_empty')">
+            <a href="{{ route('advertisements.create') }}" class="inline-flex items-center justify-center min-h-11 bg-brand-red text-white rounded px-4 py-2 text-sm font-semibold" wire:navigate>
+                {{ __('common.nav_create_advertisement') }}
+            </a>
+        </x-empty-state>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($advertisements as $advertisement)
@@ -75,14 +79,14 @@
                         </p>
                     @endif
 
-                    <div class="mt-3 flex items-center gap-3 text-sm">
+                    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                         @if($advertisement->isPubliclyVisible())
-                            <a href="{{ route('advertisements.show', $advertisement) }}" class="text-brand-red">
+                            <a href="{{ route('advertisements.show', $advertisement) }}" class="inline-flex items-center min-h-11 text-brand-red">
                                 {{ __('advertisements.view_public_link') }}
                             </a>
                         @endif
                         @can('update', $advertisement)
-                            <a href="{{ route('advertisements.edit', $advertisement) }}" class="text-brand-red">
+                            <a href="{{ route('advertisements.edit', $advertisement) }}" class="inline-flex items-center min-h-11 text-brand-red">
                                 {{ __('advertisements.edit_link_label') }}
                             </a>
                         @endcan

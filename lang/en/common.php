@@ -37,4 +37,5 @@ return [
     'maintenance_body' => 'The platform is currently under maintenance. Please try again shortly.',
     'resource_not_found' => 'The requested resource was not found.',
     'generic_error' => 'Something went wrong. Please try again.',
+    'loading_label' => 'Loading…',
 ];

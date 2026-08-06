@@ -48,8 +48,12 @@
         <livewire:commercial-advertisements.placement-slot placement="search_banner" />
     </div>
 
+    <div wire:loading class="mb-4" wire:target="type, originCity, destinationCity, keyword">
+        <x-skeleton variant="cards" :count="3" />
+    </div>
+
     @if($advertisements->isEmpty())
-        <p class="text-gray-500">{{ __('advertisements.no_results') }}</p>
+        <x-empty-state icon="magnifying-glass" :title="__('advertisements.no_results')" />
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($advertisements as $advertisement)

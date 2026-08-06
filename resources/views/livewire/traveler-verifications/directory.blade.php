@@ -44,8 +44,12 @@
         </div>
     </form>
 
+    <div wire:loading class="mb-4" wire:target="originCity, destinationCity, flightDateFrom, flightDateTo">
+        <x-skeleton variant="cards" :count="3" />
+    </div>
+
     @if($verifications->isEmpty())
-        <p class="text-gray-500">{{ __('traveler_verifications.directory_no_results') }}</p>
+        <x-empty-state icon="magnifying-glass" :title="__('traveler_verifications.directory_no_results')" />
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($verifications as $verification)

@@ -20,7 +20,7 @@
             <textarea id="profile-bio" wire:model="bio" class="w-full border rounded p-2" rows="3"></textarea>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="profile-country-code" class="block text-sm mb-1">{{ __('profile.country') }}</label>
                 <input id="profile-country-code" type="text" wire:model="country_code" maxlength="2" class="w-full border rounded p-2">
@@ -69,7 +69,7 @@
 
         <button
             type="submit"
-            class="w-full bg-brand-red text-white rounded p-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="w-full min-h-11 bg-brand-red text-white rounded p-2 disabled:opacity-50 disabled:cursor-not-allowed"
             wire:loading.attr="disabled"
             wire:target="save"
         >

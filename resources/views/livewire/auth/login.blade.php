@@ -21,7 +21,7 @@
 
         <button
             type="submit"
-            class="w-full bg-brand-red text-white rounded p-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="w-full min-h-11 bg-brand-red text-white rounded p-2 disabled:opacity-50 disabled:cursor-not-allowed"
             wire:loading.attr="disabled"
             wire:target="login"
         >

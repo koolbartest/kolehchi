@@ -6,8 +6,15 @@
     @else
         <p class="text-sm text-gray-600 mb-4">{{ __('telegram.link_instructions') }}</p>
 
-        <button type="button" wire:click="generate" class="border rounded px-4 py-2 text-sm font-semibold">
-            {{ __('telegram.link_button') }}
+        <button
+            type="button"
+            wire:click="generate"
+            wire:loading.attr="disabled"
+            wire:target="generate"
+            class="min-h-11 border rounded px-4 py-2 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+            <span wire:loading.remove wire:target="generate">{{ __('telegram.link_button') }}</span>
+            <span wire:loading wire:target="generate">...</span>
         </button>
 
         @if ($linkUrl)

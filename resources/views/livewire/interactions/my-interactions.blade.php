@@ -16,7 +16,7 @@
     @enderror
 
     @if($interactions->isEmpty())
-        <p class="text-gray-500">{{ __('interactions.empty') }}</p>
+        <x-empty-state icon="chat-bubble-left-right" :title="__('interactions.empty')" />
     @else
         <div class="space-y-3">
             @foreach($interactions as $interaction)
@@ -94,7 +94,7 @@
                                 wire:click="confirm({{ $interaction->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="confirm({{ $interaction->id }})"
-                                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <span wire:loading.remove wire:target="confirm({{ $interaction->id }})">{{ __('interactions.confirm_button') }}</span>
                                 <span wire:loading wire:target="confirm({{ $interaction->id }})">...</span>
@@ -106,7 +106,7 @@
                                     wire:click="cancel({{ $interaction->id }})"
                                     wire:loading.attr="disabled"
                                     wire:target="cancel({{ $interaction->id }})"
-                                    class="border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    class="min-h-11 border border-gray-300 rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <span wire:loading.remove wire:target="cancel({{ $interaction->id }})">{{ __('interactions.cancel_button') }}</span>
                                     <span wire:loading wire:target="cancel({{ $interaction->id }})">...</span>
@@ -117,7 +117,7 @@
                                 <button
                                     type="button"
                                     wire:click="toggleDisputeForm({{ $interaction->id }})"
-                                    class="border border-gray-300 rounded p-2 px-4"
+                                    class="min-h-11 border border-gray-300 rounded p-2 px-4"
                                 >
                                     {{ __('interactions.dispute_open_button') }}
                                 </button>
@@ -142,7 +142,7 @@
                                         wire:click="dispute({{ $interaction->id }})"
                                         wire:loading.attr="disabled"
                                         wire:target="dispute({{ $interaction->id }})"
-                                        class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <span wire:loading.remove wire:target="dispute({{ $interaction->id }})">{{ __('interactions.dispute_submit_button') }}</span>
                                         <span wire:loading wire:target="dispute({{ $interaction->id }})">...</span>
@@ -150,7 +150,7 @@
                                     <button
                                         type="button"
                                         wire:click="toggleDisputeForm({{ $interaction->id }})"
-                                        class="border border-gray-300 rounded p-2 px-4"
+                                        class="min-h-11 border border-gray-300 rounded p-2 px-4"
                                     >
                                         {{ __('interactions.dispute_form_cancel_button') }}
                                     </button>
@@ -215,7 +215,7 @@
                                                 wire:click="submitReview({{ $interaction->id }})"
                                                 wire:loading.attr="disabled"
                                                 wire:target="submitReview({{ $interaction->id }})"
-                                                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                                             >
                                                 <span wire:loading.remove wire:target="submitReview({{ $interaction->id }})">{{ __('reviews.submit_button') }}</span>
                                                 <span wire:loading wire:target="submitReview({{ $interaction->id }})">...</span>
@@ -223,7 +223,7 @@
                                             <button
                                                 type="button"
                                                 wire:click="toggleReviewForm({{ $interaction->id }})"
-                                                class="border border-gray-300 rounded p-2 px-4 text-sm"
+                                                class="min-h-11 border border-gray-300 rounded p-2 px-4 text-sm"
                                             >
                                                 {{ __('reviews.cancel_button') }}
                                             </button>
