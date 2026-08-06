@@ -1,3 +1,19 @@
+/* خودمیزبانی فونت Vazirmatn (Sprint 21 — رفع اشکال Performance Audit): قبلاً
+   --font-sans به "Vazirmatn" اشاره می‌کرد بدون این‌که هیچ @font-face یا
+   منبع واقعی برای آن تعریف شده باشد، پس مرورگر همیشه بی‌صدا به فونت سیستم
+   سقوط می‌کرد — روی ویندوز/مک این یعنی پوشش ضعیف گلیف فارسی. فقط چهار وزنی
+   که واقعاً در کلاس‌های Tailwind استفاده می‌شوند (400 پیش‌فرض، 500، 600، 700)
+   و فقط زیرمجموعه Arabic (نه Latin/Cyrillic و...) Import شده تا حجم دانلود
+   کم بماند؛ هر Vite این فایل‌های woff2 را Hash و در public/build کپی می‌کند —
+   بدون هیچ درخواست شبکه به CDN خارجی (سازگار با هدف حریم خصوصی/Performance
+   این Sprint). font-display: swap در خود این فایل‌ها از قبل تنظیم شده.
+   شماره نسخه‌های ثابت (نه ^) عمداً استفاده شده تا یک Upgrade فونت به‌طور
+   نامنتظره Unicode-range یا نام Family را عوض نکند. */
+@import "@fontsource/vazirmatn/arabic-400.css";
+@import "@fontsource/vazirmatn/arabic-500.css";
+@import "@fontsource/vazirmatn/arabic-600.css";
+@import "@fontsource/vazirmatn/arabic-700.css";
+
 @import "tailwindcss";
 
 @source "../../resources/**/*.blade.php";
