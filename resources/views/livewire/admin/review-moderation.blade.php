@@ -29,14 +29,14 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_id') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_rating') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_reviewer') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_reviewee') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_interaction') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_status') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reviews_col_created_at') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_id') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_rating') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_reviewer') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_reviewee') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_interaction') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_status') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reviews_col_created_at') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -59,7 +59,7 @@
                             </td>
                             <td class="p-2">{{ $review->created_at->toDateString() }}</td>
                             <td class="p-2">
-                                <a href="{{ route('admin.reviews.show', $review) }}" class="text-brand-red text-sm">
+                                <a href="{{ route('admin.reviews.show', $review) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                     {{ __('admin.reviews_view_detail') }}
                                 </a>
                             </td>
@@ -83,7 +83,7 @@
                     <p class="text-xs text-gray-600 mt-1">{{ $review->created_at->toDateString() }}</p>
 
                     <div class="mt-3 pt-3 border-t">
-                        <a href="{{ route('admin.reviews.show', $review) }}" class="text-brand-red text-sm">
+                        <a href="{{ route('admin.reviews.show', $review) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                             {{ __('admin.reviews_view_detail') }}
                         </a>
                     </div>

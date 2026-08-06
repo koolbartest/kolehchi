@@ -70,13 +70,13 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_title') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_type') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_status') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_route') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_owner') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.advertisements_col_telegram') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_title') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_type') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_status') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_route') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_owner') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.advertisements_col_telegram') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>

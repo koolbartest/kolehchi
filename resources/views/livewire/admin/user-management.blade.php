@@ -28,11 +28,11 @@
         <table class="w-full text-sm bg-white border rounded">
             <thead>
                 <tr class="border-b bg-gray-50">
-                    <th class="p-2 text-right">{{ __('admin.name') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.email') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.status') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.roles') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.name') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.email') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.status') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.roles') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                 </tr>
             </thead>
             <tbody>

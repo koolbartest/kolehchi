@@ -51,7 +51,7 @@
             @error('link_url') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="ca-create-starts-at" class="block text-sm mb-1">{{ __('admin.commercial_advertisements_field_starts_at') }}</label>
                 <input id="ca-create-starts-at" type="datetime-local" wire:model="starts_at" class="w-full border rounded p-2">
@@ -73,14 +73,14 @@
         <div class="flex items-center gap-4">
             <button
                 type="submit"
-                class="bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="min-h-11 bg-brand-red text-white rounded p-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                 wire:loading.attr="disabled"
                 wire:target="save"
             >
                 <span wire:loading.remove wire:target="save">{{ __('admin.commercial_advertisements_submit') }}</span>
                 <span wire:loading wire:target="save">...</span>
             </button>
-            <a href="{{ route('admin.commercial-advertisements') }}" class="text-sm text-gray-600">
+            <a href="{{ route('admin.commercial-advertisements') }}" class="inline-flex items-center min-h-11 text-sm text-gray-600">
                 {{ __('admin.commercial_advertisements_cancel') }}
             </a>
         </div>

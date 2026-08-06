@@ -2,7 +2,7 @@
     <div class="flex items-center justify-between mb-4">
         <h1 class="text-xl font-bold">{{ __('admin.commercial_advertisements_title') }}</h1>
         @can('create', \App\Models\CommercialAdvertisement::class)
-            <a href="{{ route('admin.commercial-advertisements.create') }}" class="bg-brand-red text-white rounded p-2 px-4 text-sm">
+            <a href="{{ route('admin.commercial-advertisements.create') }}" class="inline-flex items-center justify-center min-h-11 bg-brand-red text-white rounded p-2 px-4 text-sm">
                 {{ __('admin.commercial_advertisements_create_link') }}
             </a>
         @endcan
@@ -47,14 +47,14 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_title') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_type') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_placement') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_status') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_window') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_rotation_weight') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.commercial_advertisements_col_created_by') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_title') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_type') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_placement') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_status') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_window') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_rotation_weight') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.commercial_advertisements_col_created_by') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -70,7 +70,7 @@
                             <td class="p-2">
                                 <div class="flex flex-wrap gap-2 items-start">
                                     @can('update', $commercialAdvertisement)
-                                        <a href="{{ route('admin.commercial-advertisements.edit', $commercialAdvertisement) }}" class="text-brand-red text-sm">
+                                        <a href="{{ route('admin.commercial-advertisements.edit', $commercialAdvertisement) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                             {{ __('admin.commercial_advertisements_edit_link') }}
                                         </a>
                                     @endcan
@@ -111,7 +111,7 @@
 
                     <div class="mt-3 pt-3 border-t flex flex-wrap gap-2 items-start">
                         @can('update', $commercialAdvertisement)
-                            <a href="{{ route('admin.commercial-advertisements.edit', $commercialAdvertisement) }}" class="text-brand-red text-sm">
+                            <a href="{{ route('admin.commercial-advertisements.edit', $commercialAdvertisement) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                 {{ __('admin.commercial_advertisements_edit_link') }}
                             </a>
                         @endcan

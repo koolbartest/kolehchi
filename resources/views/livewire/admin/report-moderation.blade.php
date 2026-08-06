@@ -54,13 +54,13 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.reports_col_id') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reports_col_category') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reports_col_target') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reports_col_reporter') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reports_col_status') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.reports_col_created_at') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_id') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_category') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_target') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_reporter') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_status') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.reports_col_created_at') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -93,7 +93,7 @@
                             </td>
                             <td class="p-2">{{ $report->created_at->toDateString() }}</td>
                             <td class="p-2">
-                                <a href="{{ route('admin.reports.show', $report) }}" class="text-brand-red text-sm">
+                                <a href="{{ route('admin.reports.show', $report) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                     {{ __('admin.reports_view_detail') }}
                                 </a>
                             </td>
@@ -126,7 +126,7 @@
                     <p class="text-xs text-gray-600 mt-1">{{ $report->created_at->toDateString() }}</p>
 
                     <div class="mt-3 pt-3 border-t">
-                        <a href="{{ route('admin.reports.show', $report) }}" class="text-brand-red text-sm">
+                        <a href="{{ route('admin.reports.show', $report) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                             {{ __('admin.reports_view_detail') }}
                         </a>
                     </div>

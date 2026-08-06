@@ -65,11 +65,11 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.traveler_verifications_col_owner') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.traveler_verifications_col_route') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.traveler_verifications_col_flight_date') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.traveler_verifications_col_status') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.traveler_verifications_col_owner') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.traveler_verifications_col_route') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.traveler_verifications_col_flight_date') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.traveler_verifications_col_status') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -89,7 +89,7 @@
                                 <span class="text-xs font-semibold px-2 py-1 rounded bg-gray-100">{{ __('traveler_verifications.status_'.$verification->status) }}</span>
                             </td>
                             <td class="p-2">
-                                <a href="{{ route('admin.traveler-verifications.show', $verification) }}" class="text-brand-red text-sm">
+                                <a href="{{ route('admin.traveler-verifications.show', $verification) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                     {{ __('admin.traveler_verifications_view_detail') }}
                                 </a>
                             </td>
@@ -120,7 +120,7 @@
                     <p class="text-xs text-gray-600 mt-1">{{ $verification->flight_date?->toDateString() }}</p>
 
                     <div class="mt-3 pt-3 border-t">
-                        <a href="{{ route('admin.traveler-verifications.show', $verification) }}" class="text-brand-red text-sm">
+                        <a href="{{ route('admin.traveler-verifications.show', $verification) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                             {{ __('admin.traveler_verifications_view_detail') }}
                         </a>
                     </div>

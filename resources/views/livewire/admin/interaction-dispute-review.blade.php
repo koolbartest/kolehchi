@@ -1,5 +1,5 @@
 <div>
-    <a href="{{ route('admin.interaction-disputes') }}" class="text-brand-red text-sm">
+    <a href="{{ route('admin.interaction-disputes') }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
         &rarr; {{ __('admin.interaction_disputes_back_to_list') }}
     </a>
 
@@ -101,7 +101,7 @@
                         wire:loading.attr="disabled"
                         wire:target="resolveAsCompleted"
                         onclick="return confirm('{{ __('admin.interaction_dispute_confirm_resolve_completed') }}')"
-                        class="bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="resolveAsCompleted">{{ __('admin.interaction_dispute_resolve_as_completed') }}</span>
                         <span wire:loading wire:target="resolveAsCompleted">...</span>
@@ -112,7 +112,7 @@
                         wire:loading.attr="disabled"
                         wire:target="resolveAsCancelled"
                         onclick="return confirm('{{ __('admin.interaction_dispute_confirm_resolve_cancelled') }}')"
-                        class="border rounded px-3 py-2 text-brand-red text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 border rounded px-3 py-2 text-brand-red text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="resolveAsCancelled">{{ __('admin.interaction_dispute_resolve_as_cancelled') }}</span>
                         <span wire:loading wire:target="resolveAsCancelled">...</span>

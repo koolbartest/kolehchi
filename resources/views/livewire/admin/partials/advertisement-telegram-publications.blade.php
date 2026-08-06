@@ -48,7 +48,7 @@
             wire:loading.attr="disabled"
             wire:target="retractTelegramPublications({{ $advertisement->id }})"
             onclick="return confirm('{{ __('admin.confirm_telegram_retract') }}')"
-            class="mt-1 text-xs text-brand-red border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="mt-1 inline-flex items-center min-h-11 text-xs text-brand-red border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
         >
             <span wire:loading.remove wire:target="retractTelegramPublications({{ $advertisement->id }})">{{ __('admin.advertisements_telegram_retract_action') }}</span>
             <span wire:loading wire:target="retractTelegramPublications({{ $advertisement->id }})">...</span>

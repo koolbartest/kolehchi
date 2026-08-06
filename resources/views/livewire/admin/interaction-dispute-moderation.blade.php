@@ -9,12 +9,12 @@
             <table class="w-full text-sm bg-white border rounded">
                 <thead>
                     <tr class="border-b bg-gray-50">
-                        <th class="p-2 text-right">{{ __('admin.interaction_disputes_col_id') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.interaction_disputes_col_advertisement') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.interaction_disputes_col_owner') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.interaction_disputes_col_requester') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.interaction_disputes_col_disputed_at') }}</th>
-                        <th class="p-2 text-right">{{ __('admin.actions') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.interaction_disputes_col_id') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.interaction_disputes_col_advertisement') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.interaction_disputes_col_owner') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.interaction_disputes_col_requester') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.interaction_disputes_col_disputed_at') }}</th>
+                        <th scope="col" class="p-2 text-right">{{ __('admin.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -28,7 +28,7 @@
                             <td class="p-2">{{ $interaction->requester?->name ?? __('interactions.unknown_user') }}</td>
                             <td class="p-2">{{ $interaction->disputed_at?->toDateString() }}</td>
                             <td class="p-2">
-                                <a href="{{ route('admin.interaction-disputes.show', $interaction) }}" class="text-brand-red text-sm">
+                                <a href="{{ route('admin.interaction-disputes.show', $interaction) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                                     {{ __('admin.interaction_disputes_view_detail') }}
                                 </a>
                             </td>
@@ -56,7 +56,7 @@
                     <p class="text-xs text-gray-600 mt-1">{{ $interaction->disputed_at?->toDateString() }}</p>
 
                     <div class="mt-3 pt-3 border-t">
-                        <a href="{{ route('admin.interaction-disputes.show', $interaction) }}" class="text-brand-red text-sm">
+                        <a href="{{ route('admin.interaction-disputes.show', $interaction) }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
                             {{ __('admin.interaction_disputes_view_detail') }}
                         </a>
                     </div>

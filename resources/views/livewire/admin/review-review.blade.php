@@ -8,7 +8,7 @@
     participant since this entire page is reviewer-only).
 --}}
 <div>
-    <a href="{{ route('admin.reviews') }}" class="text-brand-red text-sm">
+    <a href="{{ route('admin.reviews') }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
         &rarr; {{ __('admin.reviews_back_to_list') }}
     </a>
 
@@ -113,7 +113,7 @@
                         wire:loading.attr="disabled"
                         wire:target="hide"
                         onclick="return confirm('{{ __('admin.reviews_confirm_hide') }}')"
-                        class="bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="hide">{{ __('admin.reviews_hide') }}</span>
                         <span wire:loading wire:target="hide">...</span>
@@ -127,7 +127,7 @@
                         wire:loading.attr="disabled"
                         wire:target="restore"
                         onclick="return confirm('{{ __('admin.reviews_confirm_restore') }}')"
-                        class="border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="restore">{{ __('admin.reviews_restore') }}</span>
                         <span wire:loading wire:target="restore">...</span>

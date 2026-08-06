@@ -25,7 +25,7 @@
                 wire:click="suspend({{ $user->id }}, 'manual review')"
                 wire:loading.attr="disabled"
                 wire:target="suspend({{ $user->id }}, 'manual review')"
-                class="text-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="suspend({{ $user->id }}, 'manual review')">{{ __('admin.suspend') }}</span>
                 <span wire:loading wire:target="suspend({{ $user->id }}, 'manual review')">...</span>
@@ -40,7 +40,7 @@
                 wire:click="ban({{ $user->id }}, 'policy violation')"
                 wire:loading.attr="disabled"
                 wire:target="ban({{ $user->id }}, 'policy violation')"
-                class="text-brand-red disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-brand-red disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="ban({{ $user->id }}, 'policy violation')">{{ __('admin.ban') }}</span>
                 <span wire:loading wire:target="ban({{ $user->id }}, 'policy violation')">...</span>
@@ -55,7 +55,7 @@
                 wire:click="reactivate({{ $user->id }})"
                 wire:loading.attr="disabled"
                 wire:target="reactivate({{ $user->id }})"
-                class="text-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="reactivate({{ $user->id }})">{{ __('admin.reactivate') }}</span>
                 <span wire:loading wire:target="reactivate({{ $user->id }})">...</span>
@@ -81,7 +81,7 @@
                 type="submit"
                 wire:loading.attr="disabled"
                 wire:target="assignRole"
-                class="text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 {{ __('admin.apply') }}
             </button>

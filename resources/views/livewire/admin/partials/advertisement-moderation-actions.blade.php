@@ -16,7 +16,7 @@
                 wire:loading.attr="disabled"
                 wire:target="approve({{ $advertisement->id }})"
                 onclick="return confirm('{{ __('admin.confirm_approve') }}')"
-                class="text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="approve({{ $advertisement->id }})">{{ __('admin.approve') }}</span>
                 <span wire:loading wire:target="approve({{ $advertisement->id }})">...</span>
@@ -27,10 +27,16 @@
     @can('reject', $advertisement)
         @if($advertisement->isPendingReview())
             <div class="flex flex-col gap-1">
-                <button type="button" @click="rejecting = !rejecting" class="text-brand-red text-sm self-start">
+                <button
+                    type="button"
+                    @click="rejecting = !rejecting"
+                    class="min-h-11 text-brand-red text-sm self-start"
+                    :aria-expanded="rejecting.toString()"
+                    aria-controls="reject-panel-{{ $advertisement->id }}"
+                >
                     {{ __('admin.reject') }}
                 </button>
-                <div x-show="rejecting" x-cloak class="flex items-start gap-2">
+                <div id="reject-panel-{{ $advertisement->id }}" x-show="rejecting" x-cloak class="flex items-start gap-2">
                     <div class="flex-1">
                         <label for="reject-reason-{{ $advertisement->id }}" class="sr-only">{{ __('admin.reject_reason_label') }}</label>
                         <textarea
@@ -48,7 +54,7 @@
                         wire:loading.attr="disabled"
                         wire:target="reject({{ $advertisement->id }})"
                         onclick="return confirm('{{ __('admin.confirm_reject') }}')"
-                        class="text-brand-red text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="inline-flex items-center min-h-11 text-brand-red text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         {{ __('admin.submit_reject') }}
                     </button>
@@ -60,10 +66,16 @@
     @can('suspend', $advertisement)
         @if($advertisement->isPublished())
             <div class="flex flex-col gap-1">
-                <button type="button" @click="suspending = !suspending" class="text-yellow-700 text-sm self-start">
+                <button
+                    type="button"
+                    @click="suspending = !suspending"
+                    class="min-h-11 text-yellow-700 text-sm self-start"
+                    :aria-expanded="suspending.toString()"
+                    aria-controls="suspend-panel-{{ $advertisement->id }}"
+                >
                     {{ __('admin.suspend') }}
                 </button>
-                <div x-show="suspending" x-cloak class="flex items-start gap-2">
+                <div id="suspend-panel-{{ $advertisement->id }}" x-show="suspending" x-cloak class="flex items-start gap-2">
                     <div class="flex-1">
                         <label for="suspend-reason-{{ $advertisement->id }}" class="sr-only">{{ __('admin.suspend_reason_label') }}</label>
                         <textarea
@@ -81,7 +93,7 @@
                         wire:loading.attr="disabled"
                         wire:target="suspend({{ $advertisement->id }})"
                         onclick="return confirm('{{ __('admin.confirm_suspend') }}')"
-                        class="text-yellow-700 text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="inline-flex items-center min-h-11 text-yellow-700 text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         {{ __('admin.submit_suspend') }}
                     </button>
@@ -98,7 +110,7 @@
                 wire:loading.attr="disabled"
                 wire:target="restore({{ $advertisement->id }})"
                 onclick="return confirm('{{ __('admin.confirm_restore') }}')"
-                class="text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="restore({{ $advertisement->id }})">{{ __('admin.restore') }}</span>
                 <span wire:loading wire:target="restore({{ $advertisement->id }})">...</span>
@@ -114,7 +126,7 @@
                 wire:loading.attr="disabled"
                 wire:target="archive({{ $advertisement->id }})"
                 onclick="return confirm('{{ __('admin.confirm_archive') }}')"
-                class="text-gray-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-gray-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="archive({{ $advertisement->id }})">{{ __('admin.archive') }}</span>
                 <span wire:loading wire:target="archive({{ $advertisement->id }})">...</span>

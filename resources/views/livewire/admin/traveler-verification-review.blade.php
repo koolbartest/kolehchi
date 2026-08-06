@@ -1,5 +1,5 @@
 <div x-data="{ rejecting: false }">
-    <a href="{{ route('admin.traveler-verifications') }}" class="text-brand-red text-sm">
+    <a href="{{ route('admin.traveler-verifications') }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
         &rarr; {{ __('admin.traveler_verifications_back_to_list') }}
     </a>
 
@@ -96,7 +96,7 @@
                         wire:loading.attr="disabled"
                         wire:target="approve"
                         onclick="return confirm('{{ __('admin.confirm_approve_verification') }}')"
-                        class="bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="approve">{{ __('admin.approve') }}</span>
                         <span wire:loading wire:target="approve">...</span>
@@ -107,10 +107,16 @@
             @can('reject', $verification)
                 @if($verification->isPending())
                     <div class="flex flex-col gap-1">
-                        <button type="button" @click="rejecting = !rejecting" class="border rounded px-3 py-2 text-brand-red text-sm self-start">
+                        <button
+                            type="button"
+                            @click="rejecting = !rejecting"
+                            class="min-h-11 border rounded px-3 py-2 text-brand-red text-sm self-start"
+                            :aria-expanded="rejecting.toString()"
+                            aria-controls="tv-review-reject-panel"
+                        >
                             {{ __('admin.reject') }}
                         </button>
-                        <div x-show="rejecting" x-cloak class="flex items-start gap-2">
+                        <div id="tv-review-reject-panel" x-show="rejecting" x-cloak class="flex items-start gap-2">
                             <div class="flex-1">
                                 <label for="tv-review-reject-reason" class="sr-only">{{ __('admin.reject_reason_label') }}</label>
                                 <textarea
@@ -128,7 +134,7 @@
                                 wire:loading.attr="disabled"
                                 wire:target="reject"
                                 onclick="return confirm('{{ __('admin.confirm_reject_verification') }}')"
-                                class="text-brand-red text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="inline-flex items-center min-h-11 text-brand-red text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {{ __('admin.submit_reject') }}
                             </button>
@@ -145,7 +151,7 @@
                         wire:loading.attr="disabled"
                         wire:target="expire"
                         onclick="return confirm('{{ __('admin.confirm_expire_verification') }}')"
-                        class="text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="expire">{{ __('admin.expire') }}</span>
                         <span wire:loading wire:target="expire">...</span>
@@ -161,7 +167,7 @@
                         wire:loading.attr="disabled"
                         wire:target="cancel"
                         onclick="return confirm('{{ __('admin.confirm_cancel_verification') }}')"
-                        class="text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 text-gray-700 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="cancel">{{ __('admin.cancel') }}</span>
                         <span wire:loading wire:target="cancel">...</span>

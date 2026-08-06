@@ -17,7 +17,7 @@
                 wire:loading.attr="disabled"
                 wire:target="pause({{ $commercialAdvertisement->id }})"
                 onclick="return confirm('{{ __('admin.commercial_advertisements_confirm_pause') }}')"
-                class="text-yellow-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-yellow-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="pause({{ $commercialAdvertisement->id }})">{{ __('admin.commercial_advertisements_pause') }}</span>
                 <span wire:loading wire:target="pause({{ $commercialAdvertisement->id }})">...</span>
@@ -33,7 +33,7 @@
                 wire:loading.attr="disabled"
                 wire:target="resume({{ $commercialAdvertisement->id }})"
                 onclick="return confirm('{{ __('admin.commercial_advertisements_confirm_resume') }}')"
-                class="text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="resume({{ $commercialAdvertisement->id }})">{{ __('admin.commercial_advertisements_resume') }}</span>
                 <span wire:loading wire:target="resume({{ $commercialAdvertisement->id }})">...</span>

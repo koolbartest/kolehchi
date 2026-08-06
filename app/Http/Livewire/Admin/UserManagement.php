@@ -273,12 +273,21 @@ class UserManagement extends Component
         // در درخواست خام /livewire/update نباید مستقیم به WHERE برسد.
         $statusFilter = in_array($this->statusFilter, User::STATUSES, true) ? $this->statusFilter : null;
 
+        // Sprint 21 admin a11y/perf pass — Blade renders $user->getRoleNames()
+        // for every row in both the desktop table and mobile card view (and
+        // grantableRolesFor() below reads $target->getRoleNames() again per
+        // row), which lazy-loads the `roles` relation once per user without
+        // this eager load: one extra query per row on every page load
+        // (Spatie's HasRoles::getRoleNames() reads $this->roles). Eager
+        // loading here does not change which roles are returned, only how
+        // many queries fetch them.
         $users = User::query()
             ->when($this->search, fn ($q) => $q->where(function ($q) {
                 $q->where('name', 'like', "%{$this->search}%")
                     ->orWhere('email', 'like', "%{$this->search}%");
             }))
             ->when($statusFilter, fn ($q) => $q->where('status', $statusFilter))
+            ->with('roles')
             ->orderByDesc('id')
             ->paginate(20);
 

@@ -20,11 +20,11 @@
         <table class="w-full text-sm bg-white border rounded min-w-[640px]">
             <thead>
                 <tr class="border-b bg-gray-50">
-                    <th class="p-2 text-right">{{ __('admin.time') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.actor') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.action') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.subject') }}</th>
-                    <th class="p-2 text-right">{{ __('admin.ip') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.time') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.actor') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.action') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.subject') }}</th>
+                    <th scope="col" class="p-2 text-right">{{ __('admin.ip') }}</th>
                 </tr>
             </thead>
             <tbody>

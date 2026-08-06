@@ -17,7 +17,7 @@
     field itself — this page is staff-only.
 --}}
 <div>
-    <a href="{{ route('admin.reports') }}" class="text-brand-red text-sm">
+    <a href="{{ route('admin.reports') }}" class="inline-flex items-center min-h-11 text-brand-red text-sm">
         &rarr; {{ __('admin.reports_back_to_list') }}
     </a>
 
@@ -139,7 +139,7 @@
                             wire:click="markUnderReview"
                             wire:loading.attr="disabled"
                             wire:target="markUnderReview"
-                            class="border rounded px-3 py-2 text-brand-red text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="min-h-11 border rounded px-3 py-2 text-brand-red text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <span wire:loading.remove wire:target="markUnderReview">{{ __('admin.reports_mark_under_review') }}</span>
                             <span wire:loading wire:target="markUnderReview">...</span>
@@ -152,7 +152,7 @@
                         wire:loading.attr="disabled"
                         wire:target="resolve"
                         onclick="return confirm('{{ __('admin.reports_confirm_resolve') }}')"
-                        class="bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 bg-brand-red text-white rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="resolve">{{ __('admin.reports_resolve') }}</span>
                         <span wire:loading wire:target="resolve">...</span>
@@ -164,7 +164,7 @@
                         wire:loading.attr="disabled"
                         wire:target="dismiss"
                         onclick="return confirm('{{ __('admin.reports_confirm_dismiss') }}')"
-                        class="border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="min-h-11 border rounded px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <span wire:loading.remove wire:target="dismiss">{{ __('admin.reports_dismiss') }}</span>
                         <span wire:loading wire:target="dismiss">...</span>
