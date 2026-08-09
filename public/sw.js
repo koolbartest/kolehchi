@@ -21,6 +21,17 @@ const NEVER_INTERCEPT_PREFIXES = [
     '/confirm-password',
     '/dashboard',
     '/api',
+    // Hardening & Launch — Phase 1's original list predates these
+    // authenticated, personal-data routes added in later phases.
+    // '/traveler-verifications/' (trailing slash) intentionally covers
+    // both /traveler-verifications/create and the owner-only
+    // /traveler-verifications/{id} detail page, while NOT matching the
+    // public /traveler-verifications directory route (no trailing slash).
+    '/my-advertisements',
+    '/my-traveler-verifications',
+    '/contact-requests',
+    '/my-interactions',
+    '/traveler-verifications/',
 ];
 
 function isSensitivePath(pathname) {

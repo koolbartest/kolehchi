@@ -56,6 +56,34 @@ class PwaTest extends TestCase
         }
     }
 
+    /**
+     * Hardening & Launch — the original sensitive-path denylist predates
+     * these authenticated, personal-data routes added in later phases.
+     * '/traveler-verifications/' (trailing slash) intentionally covers both
+     * /traveler-verifications/create and the owner-only
+     * /traveler-verifications/{id} detail page, while deliberately NOT
+     * matching the public /traveler-verifications directory route (no
+     * trailing slash) — see the matching comment in public/sw.js.
+     */
+    public function test_service_worker_excludes_later_phase_private_routes(): void
+    {
+        $swPath = public_path('sw.js');
+        $this->assertFileExists($swPath);
+
+        $contents = file_get_contents($swPath);
+        $laterPhasePrivatePaths = [
+            '/my-advertisements',
+            '/my-traveler-verifications',
+            '/contact-requests',
+            '/my-interactions',
+            '/traveler-verifications/',
+        ];
+
+        foreach ($laterPhasePrivatePaths as $sensitivePath) {
+            $this->assertStringContainsString($sensitivePath, $contents, "sw.js must explicitly exclude {$sensitivePath} from interception.");
+        }
+    }
+
     public function test_service_worker_registration_script_is_wired_up_in_bootstrap_js(): void
     {
         $bootstrapPath = resource_path('js/bootstrap.js');

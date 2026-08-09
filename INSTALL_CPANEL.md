@@ -77,17 +77,28 @@ ls -la /opt/cpanel/ | grep ea-php
 3. تنظیم Document Root روی `public/`
 4. `cp .env.example .env` و تکمیل مقادیر واقعی مستقیم روی سرور
 
-   **مهم — `SESSION_SECURE_COOKIE` در Production (رفع اشکال Revision 3 مورد ۸):**
-   مقدار پیش‌فرض `.env.example` (`false`) فقط برای توسعه محلی بدون HTTPS
-   است. روی cPanel (Production واقعی با HTTPS اجباری طبق همین سند)، این
-   مقدار **باید صریحاً به `true` تغییر کند**:
+   **چک‌لیست امنیتی الزامی Production (قبل از باز کردن سایت به کاربر واقعی):**
+   دو مقدار زیر در `.env.example` روی مقدار امنِ توسعه محلی هستند و
+   **باید صریحاً روی هاست واقعی (HTTPS اجباری طبق همین سند) تغییر کنند** —
+   کپی مستقیم `.env.example` بدون این دو تغییر یک نقص امنیتی واقعی است، نه
+   صرفاً یک تنظیم اختیاری:
+
+   - [ ] **`APP_DEBUG=false`**
+     دلیل فنی: وقتی `true` باشد، پیام خام Exception (نه Stack Trace کامل،
+     ولی همچنان جزئیات داخلی) در پاسخ خطای ۵۰۰ API افشا می‌شود (رجوع به
+     `bootstrap/app.php`، Handler عمومی `\Throwable`). مقدار پیش‌فرض
+     `.env.example` (`true`) فقط برای توسعه محلی است.
+   - [ ] **`SESSION_SECURE_COOKIE=true`** (رفع اشکال Revision 3 مورد ۸)
+     دلیل فنی: وقتی `true` است، مرورگر Cookie Session را فقط روی اتصال HTTPS
+     می‌فرستد (محافظت در برابر Session Hijacking روی شبکه ناامن). مقدار
+     پیش‌فرض `.env.example` (`false`) فقط برای توسعه محلی بدون HTTPS است.
+
    ```
+   APP_DEBUG=false
    SESSION_SECURE_COOKIE=true
    ```
-   دلیل فنی: وقتی `true` است، مرورگر Cookie Session را فقط روی اتصال HTTPS
-   می‌فرستد (محافظت در برابر Session Hijacking روی شبکه ناامن). اگر این
-   مقدار در Production عمداً `true` نشود، این یک نقص امنیتی واقعی است، نه
-   صرفاً یک تنظیم اختیاری. **خلاصه قانون: Local = `false`, Production = `true` — هرگز برعکس.**
+
+   **خلاصه قانون برای هر دو مقدار: Local = مقدار پیش‌فرض `.env.example`، Production = مقدار مقابل آن — هرگز برعکس.**
 5. `php artisan key:generate`
 6. **`php artisan install:api`** — دستور رسمی نصب Laravel Sanctum. جدول
    `personal_access_tokens` **از خروجی واقعی همین دستور** (نه از یک
