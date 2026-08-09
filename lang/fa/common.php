@@ -1,8 +1,11 @@
 <?php
 
 return [
-    'brand_name' => 'Koolbar Vancouver',
+    'brand_name' => 'کوله‌چی',
     'skip_to_content' => 'رفتن به محتوای اصلی',
+    'bottom_nav_label' => 'ناوبری اصلی',
+    'nav_home' => 'خانه',
+    'nav_messages' => 'پیام‌ها',
     'nav_dashboard' => 'داشبورد',
     'nav_profile' => 'پروفایل',
     'nav_advertisements' => 'آگهی‌ها',

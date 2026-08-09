@@ -16,7 +16,7 @@
     <style>
         * { box-sizing: border-box; }
         body {
-            font-family: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+            font-family: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
             background: #F9FAFB;
             color: #111827;
             min-height: 100vh;

@@ -9,7 +9,7 @@
 <body class="bg-white text-gray-900 font-sans min-h-screen flex items-center justify-center p-4">
     <main class="w-full max-w-md">
         <div class="text-center mb-6">
-            <span class="inline-block px-4 py-2 rounded bg-brand-red text-white font-bold">Koolbar Vancouver</span>
+            <span class="inline-block px-4 py-2 rounded bg-brand-red text-white font-bold">{{ __('common.brand_name') }}</span>
         </div>
         <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-6">
             <h1 class="text-xl font-bold mb-4 text-center">{{ __('auth.confirm_password_title') }}</h1>

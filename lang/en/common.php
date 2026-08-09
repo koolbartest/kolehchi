@@ -1,8 +1,11 @@
 <?php
 
 return [
-    'brand_name' => 'Koolbar Vancouver',
+    'brand_name' => 'Kolehchi',
     'skip_to_content' => 'Skip to main content',
+    'bottom_nav_label' => 'Main navigation',
+    'nav_home' => 'Home',
+    'nav_messages' => 'Messages',
     'nav_dashboard' => 'Dashboard',
     'nav_profile' => 'Profile',
     'nav_advertisements' => 'Advertisements',

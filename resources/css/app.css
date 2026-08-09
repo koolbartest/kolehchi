@@ -1,18 +1,18 @@
-/* خودمیزبانی فونت Vazirmatn (Sprint 21 — رفع اشکال Performance Audit): قبلاً
-   --font-sans به "Vazirmatn" اشاره می‌کرد بدون این‌که هیچ @font-face یا
-   منبع واقعی برای آن تعریف شده باشد، پس مرورگر همیشه بی‌صدا به فونت سیستم
-   سقوط می‌کرد — روی ویندوز/مک این یعنی پوشش ضعیف گلیف فارسی. فقط چهار وزنی
-   که واقعاً در کلاس‌های Tailwind استفاده می‌شوند (400 پیش‌فرض، 500، 600، 700)
-   و فقط زیرمجموعه Arabic (نه Latin/Cyrillic و...) Import شده تا حجم دانلود
-   کم بماند؛ هر Vite این فایل‌های woff2 را Hash و در public/build کپی می‌کند —
-   بدون هیچ درخواست شبکه به CDN خارجی (سازگار با هدف حریم خصوصی/Performance
-   این Sprint). font-display: swap در خود این فایل‌ها از قبل تنظیم شده.
-   شماره نسخه‌های ثابت (نه ^) عمداً استفاده شده تا یک Upgrade فونت به‌طور
-   نامنتظره Unicode-range یا نام Family را عوض نکند. */
-@import "@fontsource/vazirmatn/arabic-400.css";
-@import "@fontsource/vazirmatn/arabic-500.css";
-@import "@fontsource/vazirmatn/arabic-600.css";
-@import "@fontsource/vazirmatn/arabic-700.css";
+/* خودمیزبانی فونت IBM Plex Sans Arabic (بازبینی بصری: Estedad Variable هم
+   «ارزان/عمومی» توصیف شد). این فونت قبلاً برای همین منظور نصب شده بود
+   (بدون افزودن بستهٔ npm تازه در این بازبینی)؛ Estedad Variable حذف شد.
+   برخلاف Estedad (یک فایل Variable با محور وزن پیوسته)، این بسته مثل
+   Vazirmatn قدیمی هر وزن را در فایل جدا می‌دهد، پس فقط دقیقاً همان
+   وزن‌هایی Import شده‌اند که در کلاس‌های Tailwind به‌کار می‌روند (۴۰۰ و ۵۰۰
+   برای همه‌جا، ۶۰۰ فقط برای موارد گزینشی مثل نشان برند در Header) و فقط
+   زیرمجموعهٔ Arabic (نه Latin) — دقیقاً همان فلسفهٔ کم‌حجمِ راه‌اندازی اصلی
+   Vazirmatn، چون این بسته هم بر خلاف Estedad فاقد unicode-range است و
+   Import هم‌زمان Arabic+Latin بدون آن می‌توانست حجم دانلود غیرضروری اضافه
+   کند. بدون هیچ درخواست شبکه به CDN خارجی؛ Vite این فایل‌های woff2 را
+   Hash و در public/build کپی می‌کند. */
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
 
 @import "tailwindcss";
 
@@ -21,20 +21,48 @@
 @source "../../app/**/*.php";
 
 @theme {
-    /* برند Koolbar Vancouver: قرمز و سفید، بدون آبی به‌عنوان رنگ اصلی */
+    /* برند کوله‌چی: قرمز و سفید، بدون آبی به‌عنوان رنگ اصلی. brand-red در
+       ۴۸ فایل/صفحهٔ دیگر محصول (Admin، Auth، Dashboard، ...) استفاده می‌شود
+       پس مقدارش عمداً دست‌نخورده مانده. */
     --color-brand-red: #C8102E;
     --color-brand-red-dark: #9E0B22;
     --color-brand-white: #FFFFFF;
 
+    /* جهت بصری تازه («سینمایی، گرم، Premium، Travel-driven» — تأیید صریح):
+       پایهٔ تیرهٔ Navy/Charcoal لایه‌ای + یک خانوادهٔ طلایی/Champagne گرم
+       به‌عنوان تنها رنگ برند. قرمز فقط برای خطا/هشدار (danger پایین) باقی
+       می‌ماند، نه برند/CTA. این توکن‌ها در Landing و Chrome مشترک (Header/
+       Bottom-nav — طبق درخواست صریح «align bottom nav with the new
+       premium dark/warm design») به‌کار می‌روند؛ بقیهٔ محصول دست‌نخورده
+       مانده. دو سایهٔ طلایی داریم چون یک مقدار به‌تنهایی روی هر دو زمینه
+       (تیره/روشن) کنتراست کافی نمی‌دهد: gold (روشن‌تر) برای متن/آیکون روی
+       سطوح تیره و برای پرشدن دکمه‌ها (با متن near-black)؛ gold-deep
+       (تیره‌تر) برای متن/آیکون روی سطوح روشن — هر دو در برابر AA بررسی
+       عددی شدند (gold روی void ≈۷.۸:۱، gold-deep روی سفید ≈۵.۸:۱). */
+    --color-void: #0A0C13;
+    --color-navy-surface: #12151F;
+    --color-navy-surface-2: #1B1F2C;
+    --color-navy-border: #2A2F3D;
+    --color-cream: #F5F3EE;
+    --color-cream-muted: #A3A0AE;
+    --color-gold: #D4A85A;
+    --color-gold-light: #E8C982;
+    --color-gold-dark: #A87F3E;
+    --color-gold-deep: #8C6A2E;
+
     /* توکن‌های رنگ معنایی (Sprint 21A — پایه سیستم رنگ). این متغیرها امروز
        فقط مقدار حالت روشن دارند؛ جفت مقدار حالت تیره در فاز Dark Mode
-       (21P) بدون نیاز به تغییر نامِ این توکن‌ها اضافه خواهد شد. */
+       (21P) بدون نیاز به تغییر نامِ این توکن‌ها اضافه خواهد شد. این توکن‌ها
+       (surface/text/border روشن) برای بخش‌های روشن Landing (خدمات، آگهی‌های
+       اخیر) و بقیهٔ محصول همچنان استفاده می‌شوند؛ بخش‌های تیرهٔ Landing از
+       توکن‌های Navy/Cream/Gold بالا استفاده می‌کنند، نه از اینجا. */
     --color-surface: #FFFFFF;
-    --color-surface-alt: #F9FAFB;
+    --color-surface-alt: #FCFCFD;
+    --color-surface-warm: #F5F6F8;
     --color-surface-inverse: #111827;
     --color-border: #E5E7EB;
     --color-text: #111827;
-    --color-text-muted: #6B7280;
+    --color-text-muted: #64748B;
     --color-text-inverse: #FFFFFF;
     --color-success: #15803D;
     --color-success-surface: #F0FDF4;
@@ -45,7 +73,13 @@
     --color-info: #374151;
     --color-info-surface: #F3F4F6;
 
-    --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+    /* Sprint 22 — Landing Page Redesign: سایه‌های محدود و بدون افراط برای
+       ایجاد عمق ملایم (کارت‌ها/هدر/ناوبری پایین)، به‌جای shadow-lg/xl
+       پیش‌فرض Tailwind که برای این محصول بیش‌ازحد سنگین به‌نظر می‌رسید. */
+    --shadow-soft: 0 1px 3px rgba(17, 24, 39, 0.06), 0 6px 16px -4px rgba(17, 24, 39, 0.08);
+    --shadow-elevated: 0 12px 28px -6px rgba(17, 24, 39, 0.16), 0 4px 10px -2px rgba(17, 24, 39, 0.08);
+
+    --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 
     /* مقیاس تایپوگرافی (Sprint 21A). ارتفاع خط کمی بلندتر از پیش‌فرض
        Tailwind تنظیم شده چون اسکریپت فارسی به فضای عمودی بیشتری نسبت به

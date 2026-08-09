@@ -22,31 +22,54 @@
     $isActive = fn (string $pattern) => request()->routeIs($pattern);
 @endphp
 
+{{--
+    بازبینی مطابق تصویر مرجع تأییدشده — سه‌ناحیه‌ای: نشان/وردمارک (شروع،
+    راست در RTL) ← پیوندهای اصلی (مرکز، با فاصلهٔ سخاوتمندانه) ← اقدام
+    (پایان، چپ). دایرهٔ «K» یک Monogram موقت CSS-محض است، نه لوگوی نهایی
+    (که هنوز طراحی نشده) — فقط برای هم‌راستایی با ترکیب‌بندی تصویر مرجع.
+    دکمهٔ «ثبت‌نام» اکنون Outline (طبق تصویر مرجع) به‌جای پرشده. هیچ Route،
+    شرط auth/guest یا ساختار منو تغییر نکرده — فقط کلاس‌های ظاهری.
+--}}
 <header
-    class="bg-brand-red text-text-inverse"
+    class="bg-gradient-to-b from-navy-surface to-void border-b border-navy-border sticky top-0 z-40"
     x-data="{ mobileOpen: false, userMenuOpen: false }"
     @keydown.escape.window="mobileOpen = false; userMenuOpen = false"
 >
-    <nav class="max-w-5xl mx-auto flex items-center justify-between p-4 gap-4" aria-label="{{ __('common.nav_dashboard') }}">
-        <a href="{{ route('home') }}" class="font-bold shrink-0" wire:navigate>{{ __('common.brand_name') }}</a>
+    <nav class="max-w-6xl mx-auto flex items-center justify-between py-4 md:py-5 px-4 md:px-8 gap-4" aria-label="{{ __('common.nav_dashboard') }}">
+        {{-- جایگاه رزرو‌شدهٔ لوگو — طبق دستور صریح، لوگوی نهایی هنوز ارائه
+             نشده؛ این فقط یک Placeholder با اندازه/موقعیت نزدیک به تصویر
+             مرجع است (بدون طراحی/کپی لوگوی واقعی)، تا وقتی Asset نهایی
+             جایگزین شود. --}}
+        <a href="{{ route('home') }}" class="shrink-0 flex items-center gap-3" wire:navigate>
+            <span class="flex items-center justify-center w-12 h-12 rounded-full border-2 border-gold text-gold font-semibold text-xl shrink-0" aria-hidden="true">
+                K
+            </span>
+            <span class="flex flex-col leading-none">
+                <span class="font-semibold text-xl text-gold tracking-tight">{{ __('common.brand_name') }}</span>
+                <span class="text-caption text-cream-muted tracking-widest">KOLEHCHI</span>
+            </span>
+        </a>
 
-        {{-- دسکتاپ --}}
-        <div class="hidden md:flex items-center gap-4 text-sm">
+        {{-- پیوندهای اصلی — دسکتاپ، در مرکز نوار --}}
+        <div class="hidden md:flex flex-1 items-center justify-center gap-8 text-base font-medium">
             @foreach($mainLinks as $link)
                 <a
                     href="{{ route($link['route']) }}"
-                    class="flex items-center gap-1.5 py-1 {{ $isActive($link['route']) ? 'font-semibold border-b-2 border-white' : 'opacity-90 hover:opacity-100' }}"
+                    class="flex items-center gap-1.5 py-1 border-b-2 {{ $isActive($link['route']) ? 'font-semibold text-gold border-gold' : 'text-cream-muted border-transparent hover:text-gold hover:border-navy-border' }}"
                     wire:navigate
                 >
                     <x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="w-4 h-4" aria-hidden="true" />
                     {{ $link['label'] }}
                 </a>
             @endforeach
+        </div>
 
+        {{-- اقدام — دسکتاپ، پایان نوار --}}
+        <div class="hidden md:flex items-center gap-4 shrink-0">
             @auth
                 <a
                     href="{{ route('advertisements.create') }}"
-                    class="flex items-center gap-1.5 bg-white text-brand-red rounded px-3 py-1.5 font-semibold hover:opacity-90"
+                    class="flex items-center gap-1.5 bg-gold text-void rounded-lg px-5 py-2.5 font-medium hover:bg-gold-dark transition-colors"
                     wire:navigate
                 >
                     <x-heroicon-o-plus-circle class="w-4 h-4" aria-hidden="true" />
@@ -57,24 +80,24 @@
                     <button
                         type="button"
                         @click="userMenuOpen = !userMenuOpen"
-                        class="flex items-center gap-1 py-1"
+                        class="flex items-center gap-1 py-1 rounded-full text-cream-muted hover:text-gold"
                         :aria-expanded="userMenuOpen.toString()"
                         aria-haspopup="true"
                         aria-label="{{ __('common.user_menu') }}"
                     >
-                        <x-heroicon-o-user-circle class="w-5 h-5" aria-hidden="true" />
+                        <x-heroicon-o-user-circle class="w-6 h-6" aria-hidden="true" />
                     </button>
 
                     <div
                         x-show="userMenuOpen"
                         x-cloak
                         x-transition
-                        class="absolute left-0 mt-2 w-64 bg-surface text-text border border-border rounded-lg shadow-lg py-2 z-30"
+                        class="absolute left-0 mt-2 w-64 bg-navy-surface-2 text-cream border border-navy-border rounded-lg shadow-elevated py-2 z-30"
                     >
                         @foreach($accountLinks as $link)
                             <a
                                 href="{{ route($link['route']) }}"
-                                class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface-alt {{ $isActive($link['route']) ? 'font-semibold text-brand-red' : '' }}"
+                                class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-navy-surface {{ $isActive($link['route']) ? 'font-semibold text-gold' : '' }}"
                                 wire:navigate
                                 @click="userMenuOpen = false"
                             >
@@ -86,7 +109,7 @@
                         @if($isStaff)
                             <a
                                 href="{{ route('admin.dashboard') }}"
-                                class="flex items-center gap-2 px-4 py-2 text-sm border-t border-border hover:bg-surface-alt {{ $isActive('admin.*') ? 'font-semibold text-brand-red' : '' }}"
+                                class="flex items-center gap-2 px-4 py-2 text-sm border-t border-navy-border hover:bg-navy-surface {{ $isActive('admin.*') ? 'font-semibold text-gold' : '' }}"
                                 wire:navigate
                             >
                                 <x-heroicon-o-cog-6-tooth class="w-4 h-4" aria-hidden="true" />
@@ -94,9 +117,9 @@
                             </a>
                         @endif
 
-                        <form method="POST" action="{{ route('logout') }}" class="border-t border-border">
+                        <form method="POST" action="{{ route('logout') }}" class="border-t border-navy-border">
                             @csrf
-                            <button type="submit" class="flex items-center gap-2 w-full text-right px-4 py-2 text-sm hover:bg-surface-alt">
+                            <button type="submit" class="flex items-center gap-2 w-full text-right px-4 py-2 text-sm hover:bg-navy-surface">
                                 <x-heroicon-o-arrow-left-on-rectangle class="w-4 h-4" aria-hidden="true" />
                                 {{ __('common.logout') }}
                             </button>
@@ -104,11 +127,11 @@
                     </div>
                 </div>
             @else
-                <a href="{{ route('login') }}" class="flex items-center gap-1.5 opacity-90 hover:opacity-100" wire:navigate>
+                <a href="{{ route('login') }}" class="flex items-center gap-1.5 text-base text-cream-muted hover:text-gold" wire:navigate>
                     <x-heroicon-o-arrow-right-on-rectangle class="w-4 h-4" aria-hidden="true" />
                     {{ __('common.login_button') }}
                 </a>
-                <a href="{{ route('register') }}" class="flex items-center gap-1.5 bg-white text-brand-red rounded px-3 py-1.5 font-semibold hover:opacity-90" wire:navigate>
+                <a href="{{ route('register') }}" class="flex items-center gap-1.5 bg-gold text-void rounded-lg px-5 py-2.5 font-medium hover:bg-gold-dark transition-colors" wire:navigate>
                     <x-heroicon-o-user-plus class="w-4 h-4" aria-hidden="true" />
                     {{ __('common.register_button') }}
                 </a>
@@ -119,7 +142,7 @@
         <button
             type="button"
             @click="mobileOpen = !mobileOpen"
-            class="md:hidden rounded p-2 w-10 h-10 flex items-center justify-center"
+            class="md:hidden shrink-0 rounded p-2 w-10 h-10 flex items-center justify-center text-cream hover:text-gold"
             :aria-expanded="mobileOpen.toString()"
             aria-controls="site-nav-drawer"
             aria-label="{{ __('common.toggle_navigation') }}"
@@ -134,7 +157,7 @@
         x-show="mobileOpen"
         x-cloak
         @click="mobileOpen = false"
-        class="fixed inset-0 bg-black/50 z-20 md:hidden"
+        class="fixed inset-0 bg-black/60 z-20 md:hidden"
     ></div>
 
     {{-- کشوی موبایل --}}
@@ -142,12 +165,15 @@
         id="site-nav-drawer"
         x-show="mobileOpen"
         x-cloak
-        class="fixed inset-y-0 right-0 z-30 w-72 max-w-[85vw] bg-surface text-text p-4 overflow-y-auto transform transition-transform duration-200 ease-in-out md:hidden"
+        class="fixed inset-y-0 right-0 z-30 w-72 max-w-[85vw] bg-navy-surface text-cream p-4 overflow-y-auto shadow-elevated transform transition-transform duration-200 ease-in-out md:hidden"
         :class="mobileOpen ? 'translate-x-0' : 'translate-x-full'"
     >
         <div class="flex items-center justify-between mb-4">
-            <span class="font-bold">{{ __('common.brand_name') }}</span>
-            <button type="button" @click="mobileOpen = false" aria-label="{{ __('common.toggle_navigation') }}">
+            <span class="flex items-center gap-2">
+                <span class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-gold text-gold font-semibold text-sm" aria-hidden="true">K</span>
+                <span class="font-semibold text-gold">{{ __('common.brand_name') }}</span>
+            </span>
+            <button type="button" @click="mobileOpen = false" aria-label="{{ __('common.toggle_navigation') }}" class="text-cream-muted hover:text-gold">
                 <x-heroicon-o-x-mark class="w-5 h-5" aria-hidden="true" />
             </button>
         </div>
@@ -156,7 +182,7 @@
             @foreach($mainLinks as $link)
                 <a
                     href="{{ route($link['route']) }}"
-                    class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive($link['route']) ? 'bg-surface-alt font-semibold text-brand-red' : 'hover:bg-surface-alt' }}"
+                    class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive($link['route']) ? 'bg-navy-surface-2 font-semibold text-gold' : 'hover:bg-navy-surface-2' }}"
                     wire:navigate
                     @click="mobileOpen = false"
                 >
@@ -168,7 +194,7 @@
             @auth
                 <a
                     href="{{ route('advertisements.create') }}"
-                    class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive('advertisements.create') ? 'bg-surface-alt font-semibold text-brand-red' : 'hover:bg-surface-alt' }}"
+                    class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive('advertisements.create') ? 'bg-navy-surface-2 font-semibold text-gold' : 'hover:bg-navy-surface-2' }}"
                     wire:navigate
                     @click="mobileOpen = false"
                 >
@@ -176,12 +202,12 @@
                     {{ __('common.nav_create_advertisement') }}
                 </a>
 
-                <div class="border-t border-border my-2"></div>
+                <div class="border-t border-navy-border my-2"></div>
 
                 @foreach($accountLinks as $link)
                     <a
                         href="{{ route($link['route']) }}"
-                        class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive($link['route']) ? 'bg-surface-alt font-semibold text-brand-red' : 'hover:bg-surface-alt' }}"
+                        class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive($link['route']) ? 'bg-navy-surface-2 font-semibold text-gold' : 'hover:bg-navy-surface-2' }}"
                         wire:navigate
                         @click="mobileOpen = false"
                     >
@@ -193,7 +219,7 @@
                 @if($isStaff)
                     <a
                         href="{{ route('admin.dashboard') }}"
-                        class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive('admin.*') ? 'bg-surface-alt font-semibold text-brand-red' : 'hover:bg-surface-alt' }}"
+                        class="flex items-center gap-2 rounded px-3 py-2 text-sm {{ $isActive('admin.*') ? 'bg-navy-surface-2 font-semibold text-gold' : 'hover:bg-navy-surface-2' }}"
                         wire:navigate
                         @click="mobileOpen = false"
                     >
@@ -202,23 +228,23 @@
                     </a>
                 @endif
 
-                <div class="border-t border-border my-2"></div>
+                <div class="border-t border-navy-border my-2"></div>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="flex items-center gap-2 w-full text-right rounded px-3 py-2 text-sm hover:bg-surface-alt">
+                    <button type="submit" class="flex items-center gap-2 w-full text-right rounded px-3 py-2 text-sm hover:bg-navy-surface-2">
                         <x-heroicon-o-arrow-left-on-rectangle class="w-4 h-4" aria-hidden="true" />
                         {{ __('common.logout') }}
                     </button>
                 </form>
             @else
-                <div class="border-t border-border my-2"></div>
+                <div class="border-t border-navy-border my-2"></div>
 
-                <a href="{{ route('login') }}" class="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-surface-alt" wire:navigate @click="mobileOpen = false">
+                <a href="{{ route('login') }}" class="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-navy-surface-2" wire:navigate @click="mobileOpen = false">
                     <x-heroicon-o-arrow-right-on-rectangle class="w-4 h-4" aria-hidden="true" />
                     {{ __('common.login_button') }}
                 </a>
-                <a href="{{ route('register') }}" class="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-surface-alt" wire:navigate @click="mobileOpen = false">
+                <a href="{{ route('register') }}" class="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-navy-surface-2" wire:navigate @click="mobileOpen = false">
                     <x-heroicon-o-user-plus class="w-4 h-4" aria-hidden="true" />
                     {{ __('common.register_button') }}
                 </a>
