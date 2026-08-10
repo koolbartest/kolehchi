@@ -25,29 +25,52 @@
 {{--
     بازبینی مطابق تصویر مرجع تأییدشده — سه‌ناحیه‌ای: نشان/وردمارک (شروع،
     راست در RTL) ← پیوندهای اصلی (مرکز، با فاصلهٔ سخاوتمندانه) ← اقدام
-    (پایان، چپ). دایرهٔ «K» یک Monogram موقت CSS-محض است، نه لوگوی نهایی
-    (که هنوز طراحی نشده) — فقط برای هم‌راستایی با ترکیب‌بندی تصویر مرجع.
-    دکمهٔ «ثبت‌نام» اکنون Outline (طبق تصویر مرجع) به‌جای پرشده. هیچ Route،
-    شرط auth/guest یا ساختار منو تغییر نکرده — فقط کلاس‌های ظاهری.
+    (پایان، چپ). دکمهٔ «ثبت‌نام» اکنون Outline (طبق تصویر مرجع) به‌جای
+    پرشده. هیچ Route، شرط auth/guest یا ساختار منو تغییر نکرده — فقط
+    کلاس‌های ظاهری.
+
+    لوگوی واقعی — Monogram موقت دایرهٔ CSS «K» جایگزین شده با Asset واقعی
+    تأییدشدهٔ کوله‌چی (public/images/brand/kolehchi-logo.png، مستقیماً از
+    فایل تأمین‌شدهٔ کاربر کپی شده، بدون بازطراحی/بازتولید). چون این تصویر
+    خودش یک نشان کامل (K طلایی + تیک قرمز روی پس‌زمینهٔ تیره) است، هیچ
+    Border/دایرهٔ CSS اضافه دورش کشیده نشده — object-contain به‌تنهایی
+    نسبت طبیعی تصویر را حفظ می‌کند. کپشن انگلیسی «KOLEHCHI» (ردیف دوم
+    زیر نام فارسی) که صرفاً تکرار تزئینی همان نام بود حذف شد چون کنار
+    لوگوی واقعی افزونه/تکراری به‌نظر می‌رسید؛ خودِ نام فارسی
+    (common.brand_name — متن تأییدشدهٔ واقعی، نه Placeholder) نگه داشته
+    شده چون نقش عملکردی/خوانایی دارد.
 --}}
 <header
     class="bg-gradient-to-b from-navy-surface to-void border-b border-navy-border sticky top-0 z-40"
     x-data="{ mobileOpen: false, userMenuOpen: false }"
     @keydown.escape.window="mobileOpen = false; userMenuOpen = false"
 >
-    <nav class="max-w-6xl mx-auto flex items-center justify-between py-4 md:py-5 px-4 md:px-8 gap-4" aria-label="{{ __('common.nav_dashboard') }}">
-        {{-- جایگاه رزرو‌شدهٔ لوگو — طبق دستور صریح، لوگوی نهایی هنوز ارائه
-             نشده؛ این فقط یک Placeholder با اندازه/موقعیت نزدیک به تصویر
-             مرجع است (بدون طراحی/کپی لوگوی واقعی)، تا وقتی Asset نهایی
-             جایگزین شود. --}}
-        <a href="{{ route('home') }}" class="shrink-0 flex items-center gap-3" wire:navigate>
-            <span class="flex items-center justify-center w-12 h-12 rounded-full border-2 border-gold text-gold font-semibold text-xl shrink-0" aria-hidden="true">
-                K
-            </span>
-            <span class="flex flex-col leading-none">
-                <span class="font-semibold text-xl text-gold tracking-tight">{{ __('common.brand_name') }}</span>
-                <span class="text-caption text-cream-muted tracking-widest">KOLEHCHI</span>
-            </span>
+    {{-- gap-2 md:gap-4 (نه gap-4 ثابت): در موبایل با px-4 (فاصلهٔ امن لبهٔ
+         راست/چپ)، این Gap ریشهٔ واقعی خروج لوگو از Viewport را رفع می‌کند —
+         نه با overflow-hidden/Clip، بلکه با کم‌کردن حداقل عرض لازم برای
+         گروه نشان (لوگو+نام) که قبلاً همراه با گره دکمهٔ همبرگر و px-4
+         نوار در عرض‌های خیلی باریک (۳۲۰-۴۳۰px) کافی نبود. --}}
+    <nav class="max-w-6xl mx-auto flex items-center justify-between py-4 md:py-5 px-4 md:px-8 gap-2 md:gap-4" aria-label="{{ __('common.nav_dashboard') }}">
+        {{-- گروه نشان — عرض حداقلی موردنیاز در موبایل کاهش یافته (لوگوی
+             ۳۶px به‌جای ۴۰px طبق محدودهٔ خواستهٔ ۳۲-۳۶px، Gap داخلی ۸px
+             به‌جای ۱۲px، اندازهٔ متن نام فارسی در موبایل ۱۶px به‌جای ۲۰px)
+             تا مجموع «لوگو+Gap+نام» با فاصلهٔ امن px-4 نوار و دکمهٔ همبرگر
+             در همان عرض قابل‌مشاهده جا شود؛ دسکتاپ (md:) دقیقاً همان اندازهٔ
+             قبلی را حفظ کرده. نام فارسی «کوله‌چی» بدون هیچ تغییر ترتیب
+             نویسه‌ای است — فقط اندازهٔ فونت با Breakpoint فرق می‌کند.
+             width/height صریح روی <img> (علاوه بر کلاس‌های Tailwind) فضای
+             لوگو را همان لحظهٔ Parse اولیهٔ HTML (پیش از اعمال کامل CSS/
+             بارگذاری تصویر) رزرو می‌کند تا هیچ جابه‌جایی/فشردگی ناگهانی
+             گروه نشان هنگام لود تصویر رخ ندهد. --}}
+        <a href="{{ route('home') }}" class="shrink-0 flex items-center gap-2 md:gap-3" wire:navigate>
+            <img
+                src="{{ asset('images/brand/kolehchi-logo.png') }}"
+                alt="{{ __('common.brand_name') }}"
+                width="36"
+                height="36"
+                class="h-9 w-9 md:h-12 md:w-12 object-contain shrink-0"
+            >
+            <span class="font-semibold text-base md:text-xl text-gold tracking-tight">{{ __('common.brand_name') }}</span>
         </a>
 
         {{-- پیوندهای اصلی — دسکتاپ، در مرکز نوار --}}
@@ -170,7 +193,11 @@
     >
         <div class="flex items-center justify-between mb-4">
             <span class="flex items-center gap-2">
-                <span class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-gold text-gold font-semibold text-sm" aria-hidden="true">K</span>
+                <img
+                    src="{{ asset('images/brand/kolehchi-logo.png') }}"
+                    alt="{{ __('common.brand_name') }}"
+                    class="h-8 w-8 object-contain shrink-0"
+                >
                 <span class="font-semibold text-gold">{{ __('common.brand_name') }}</span>
             </span>
             <button type="button" @click="mobileOpen = false" aria-label="{{ __('common.toggle_navigation') }}" class="text-cream-muted hover:text-gold">

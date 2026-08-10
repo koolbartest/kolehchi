@@ -26,7 +26,11 @@
          حدسی) — چون خودِ main این مقدار را همیشه اعمال می‌کند، این اصلاح
          روی هر دو حالت موبایل/دسکتاپ درست است. --}}
     <section aria-labelledby="hero-heading" class="-mt-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void">
-        <div class="max-w-6xl mx-auto px-4 md:px-10 py-8 md:py-10">
+        {{-- pb کاهش‌یافته (نسبت به pt که دست‌نخورده) — طبق فیدبک صریح
+             («فاصلهٔ خالی زیاد بین کارت‌های شناور هیرو و عنوان خدمات»)،
+             فقط پایین هیرو جمع‌تر شده؛ متن/دکمه/تصویر/کارت‌های شناور خودِ
+             هیرو (که بالای همین Grid‌اند) هیچ تغییری نکرده‌اند. --}}
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-8 md:pt-10 pb-4 md:pb-5">
             {{-- ستون‌ها دیگر ۵۰/۵۰ نیستند — طبق فیدبک صریح («تصویر مثل یک عکس
                  کوچک مستطیلی به‌نظر می‌رسد»)، ستون تصویر اکنون سهم بیشتری
                  دارد (۱٫۱۵fr در برابر ۰٫۸۵fr متن) تا در همان تناسب طبیعی
@@ -164,8 +168,13 @@
             </div>
         </div>
 
-        {{-- گذر پایانی — فقط یک خط نازک طلایی، بدون Gradient/مه. --}}
-        <div class="flex justify-center pb-6 md:pb-8" aria-hidden="true">
+        {{-- گذر پایانی — تنها خط طلایی مرز هیرو/خدمات. طبق فیدبک صریح («دو
+             خط/نشان طلایی کوچک در این گذر»)، نوار تزئینی کوچک بالای عنوان
+             خدمات (که پیش‌تر بلافاصله بعد از همین خط می‌آمد) حذف شده — این
+             تنها یکی از آن دو بود که به‌عنوان مرز بخش‌ها در کل صفحه نگه
+             داشته می‌شود (هم‌سو با الگوی هر مرز بخش دیگر). pb هم کاهش
+             یافته تا فاصلهٔ کل تا عنوان خدمات جمع‌تر شود. --}}
+        <div class="flex justify-center pb-3 md:pb-4" aria-hidden="true">
             <span class="w-24 md:w-32 h-px bg-gold/50"></span>
         </div>
     </section>
@@ -192,10 +201,12 @@
          خارجی، همسفر، مسافر، ارسال بار]. (این اصلاح یک اشتباه دور قبل است:
          نسخهٔ سه‌کارتی قبلی این ترتیب را برعکس داشت.) --}}
     <section aria-labelledby="value-heading" class="[margin-inline:calc(50%_-_50vw)] bg-void">
-        <div class="max-w-6xl mx-auto px-4 md:px-10 py-8 md:py-10">
-            <div class="flex justify-center mb-3" aria-hidden="true">
-                <span class="w-10 h-1 rounded-full bg-gold"></span>
-            </div>
+        {{-- pt کاهش‌یافته (نسبت به pb که دست‌نخورده) — همراه با حذف نوار
+             تزئینی کوچک بالای عنوان (رجوع به یادداشت گذر پایانی هیرو)، فاصلهٔ
+             کل بین کارت‌های شناور هیرو و این عنوان اکنون در محدودهٔ
+             ~۴۰-۶۰px هدف قرار می‌گیرد؛ pb (مرز خدمات/روند-کار) دست‌نخورده
+             مانده چون خارج از محدودهٔ همین اصلاح است. --}}
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-4 md:pt-5 pb-8 md:pb-10">
             <h2 id="value-heading" class="text-h2 font-normal text-center text-cream mb-6 md:mb-8">
                 {{ __('landing.value_heading') }}
             </h2>
