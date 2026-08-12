@@ -15,7 +15,7 @@ Artisan::command('inspire', function () {
 | Runs hourly to reactivate users whose temporary suspension has expired.
 | Requires the server cron to execute `php artisan schedule:run`.
 */
-Schedule::command('koolbar:expire-suspensions')->hourly();
+Schedule::command('koolbar:expire-suspensions')->hourly()->withoutOverlapping();
 
 /*
 |--------------------------------------------------------------------------
@@ -26,7 +26,7 @@ Schedule::command('koolbar:expire-suspensions')->hourly();
 | App\Console\Commands\ExpireTravelerVerificationsCommand.
 | Requires the server cron to execute `php artisan schedule:run`.
 */
-Schedule::command('koolbar:expire-traveler-verifications')->daily();
+Schedule::command('koolbar:expire-traveler-verifications')->daily()->withoutOverlapping();
 
 /*
 |--------------------------------------------------------------------------
