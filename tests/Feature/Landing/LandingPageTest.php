@@ -2,19 +2,23 @@
 
 namespace Tests\Feature\Landing;
 
-use App\Models\Advertisement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Sprint 21A — production landing page (`/`). Covers the page's own new
- * content (hero, value cards, how-it-works, trust section, footer) and,
- * most importantly, that the recent-listings preview strictly reuses
- * AdvertisementQueryService::publicQuery()'s existing publiclyVisible()
- * scope (see App\Http\Livewire\Landing docblock) rather than any new
- * query — a non-public advertisement must never appear here, exactly as
- * it must never appear on Advertisements\Browse.
+ * Sprint 21A — production landing page (`/`). Covers the page's own
+ * content (hero, value cards, how-it-works, trust section, footer).
+ *
+ * The recent-listings preview section ("جدیدترین آگهی‌ها") that previously
+ * reused AdvertisementQueryService::publicQuery() was removed per explicit
+ * feedback — the Hero's own "مشاهده آگهی‌ها" CTA already routes to the same
+ * public browse page, making that lower preview redundant and the page
+ * unnecessarily long. AdvertisementQueryService and the /advertisements
+ * browse page are untouched; only this Landing page's own use of that
+ * service was dropped, along with the two tests that covered it
+ * (test_recent_listings_preview_shows_a_published_advertisement,
+ * test_recent_listings_preview_never_shows_a_non_public_advertisement).
  */
 class LandingPageTest extends TestCase
 {
@@ -32,7 +36,6 @@ class LandingPageTest extends TestCase
         $response->assertSee(__('advertisements.type_companion'));
         $response->assertSee(__('landing.how_it_works_heading'));
         $response->assertSee(__('landing.trust_heading'));
-        $response->assertSee(__('landing.recent_heading'));
         $response->assertSee(__('landing.privacy_title'));
         $response->assertSee(__('landing.terms_title'));
     }
@@ -58,34 +61,6 @@ class LandingPageTest extends TestCase
         $response->assertSee(__('landing.cta_post_ad'));
         $response->assertSee(__('landing.cta_dashboard'));
         $response->assertDontSee(__('landing.cta_register'));
-    }
-
-    public function test_recent_listings_preview_shows_a_published_advertisement(): void
-    {
-        $advertisement = Advertisement::factory()->cargo()->published()->create([
-            'title' => 'Recent Published Cargo Ad',
-        ]);
-
-        $response = $this->get(route('home'));
-
-        $response->assertOk();
-        $response->assertSee('Recent Published Cargo Ad');
-        $response->assertDontSee(__('landing.recent_empty'));
-    }
-
-    public function test_recent_listings_preview_never_shows_a_non_public_advertisement(): void
-    {
-        Advertisement::factory()->create(['title' => 'Still Pending Review Ad']);
-        Advertisement::factory()->rejected()->create(['title' => 'Rejected Ad']);
-        Advertisement::factory()->expired()->create(['title' => 'Expired Ad']);
-
-        $response = $this->get(route('home'));
-
-        $response->assertOk();
-        $response->assertDontSee('Still Pending Review Ad');
-        $response->assertDontSee('Rejected Ad');
-        $response->assertDontSee('Expired Ad');
-        $response->assertSee(__('landing.recent_empty'));
     }
 
     public function test_home_banner_sponsor_placement_is_unchanged(): void

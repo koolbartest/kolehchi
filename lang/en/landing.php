@@ -13,7 +13,7 @@ Wherever you are in the world',
     'cta_post_ad' => 'Post a new advertisement',
     'cta_dashboard' => 'Go to dashboard',
 
-    'value_heading' => 'One advertisement type for every need',
+    'value_heading' => 'One need, one solution',
     'value_cargo_body' => 'Send your cargo with a verified traveler between Iran and your country.',
     'value_traveler_body' => 'Announce your trip and connect with people who need a companion or cargo carried.',
     'value_companion_body' => 'Find a travel companion to coordinate and travel with.',

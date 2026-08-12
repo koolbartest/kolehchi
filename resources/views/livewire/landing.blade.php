@@ -30,7 +30,12 @@
              («فاصلهٔ خالی زیاد بین کارت‌های شناور هیرو و عنوان خدمات»)،
              فقط پایین هیرو جمع‌تر شده؛ متن/دکمه/تصویر/کارت‌های شناور خودِ
              هیرو (که بالای همین Grid‌اند) هیچ تغییری نکرده‌اند. --}}
-        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-8 md:pt-10 pb-4 md:pb-5">
+        {{-- pt موبایل کاهش‌یافته (نسبت به md:pt-10 که دست‌نخورده) — طبق
+             فیدبک صریح («فاصلهٔ هدر تا بج کاهش یابد»)؛ هیچ تغییری روی
+             دسکتاپ. pb اکنون در هر دو اندازه کاهش یافته — طبق فیدبک صریح
+             («بعد از حذف کارت مسیر، فاصلهٔ پایین هیرو تا خدمات هم در
+             دسکتاپ جمع‌تر شود تا عنوان زودتر دیده شود»). --}}
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-5 md:pt-10 pb-2 md:pb-3">
             {{-- ستون‌ها دیگر ۵۰/۵۰ نیستند — طبق فیدبک صریح («تصویر مثل یک عکس
                  کوچک مستطیلی به‌نظر می‌رسد»)، ستون تصویر اکنون سهم بیشتری
                  دارد (۱٫۱۵fr در برابر ۰٫۸۵fr متن) تا در همان تناسب طبیعی
@@ -39,112 +44,144 @@
             <div class="grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-y-6 gap-x-6 md:gap-x-10 items-center">
                 {{-- ستون متن — طبق تصویر مرجع سمت چپ (md:col-start-2). --}}
                 <div class="order-1 md:col-start-2 md:row-start-1 text-center md:text-start">
-                    <div class="inline-flex items-center gap-1.5 border border-gold/40 rounded-full px-3 py-1.5 text-gold text-caption font-medium tracking-wide mb-4 md:mb-5">
-                        <x-heroicon-o-shield-check class="w-3.5 h-3.5" aria-hidden="true" />
-                        {{ __('landing.hero_badge') }}
-                    </div>
-
-                    <h1 id="hero-heading" class="text-3xl sm:text-4xl md:text-[2.75rem] font-normal leading-[1.3] text-cream whitespace-pre-line mb-4">
+                    {{-- بج «ارتباط بدون مرز» طبق تصمیم نهایی صریح («بعد از
+                         چند تلاش ساختاری، موقعیت آن روی هر دو اندازه هنوز
+                         نادرست است») به‌طور کامل از Hero حذف شد — نه فقط
+                         Margin/Gap اطرافش، بلکه خودِ Wrapper/آیکون/متنش هم.
+                         چیزی جایگزین آن نشده و هیچ فضای خالی/ردیف خالی به
+                         جایش باقی نمانده؛ H1 اکنون اولین عنصر واقعی ستون
+                         متن است، بدون Wrapper اضافه دورش (چون دیگر فرزند
+                         دومی برای گروه‌بندی با آن وجود ندارد). کلید ترجمهٔ
+                         landing.hero_badge عمداً در lang/*/landing.php
+                         دست‌نخورده باقی مانده (طبق دستور صریح «کوچک‌ترین
+                         تغییر امن»)، فقط مصرف آن در همین View حذف شده.
+                         تایپوگرافی هیرو — بازبینی دوم طبق فیدبک صریح: Estedad
+                         همچنان در پروژه نصب نیست (رجوع به یادداشت
+                         resources/css/app.css — عمداً حذف شده؛ بدون افزودن
+                         Dependency تازه)؛ با سیستم فونت موجود (IBM Plex Sans
+                         Arabic)، عنوان font-medium (۵۰۰) با leading-[1.45]
+                         است — دست‌نخورده نسبت به دور قبل. --}}
+                    <h1 id="hero-heading" class="text-3xl sm:text-4xl md:text-[2.75rem] font-medium leading-[1.45] tracking-normal text-cream whitespace-pre-line mb-4">
                         {{ __('landing.hero_heading') }}
                     </h1>
-                    <p class="text-small md:text-lg text-cream-muted leading-snug md:leading-relaxed max-w-md mx-auto md:mx-0 mb-6 md:mb-7">
+                    <p class="text-small md:text-lg text-cream-muted leading-relaxed max-w-md mx-auto md:mx-0 mb-6 md:mb-7">
                         {{ __('landing.hero_subheading') }}
                     </p>
 
-                    {{-- CTA — طبق تصویر مرجع، ثانویه اکنون یک دکمهٔ Outline
-                         است (نه صرفاً لینک متنی)، اصلی توپر طلایی با فلش. --}}
-                    <div class="flex flex-wrap items-center justify-center md:justify-start gap-3">
-                        @auth
-                            <a
-                                href="{{ route('advertisements.create') }}"
-                                class="inline-flex items-center gap-1.5 bg-gold text-void px-6 py-3 rounded-lg font-medium hover:bg-gold-dark transition-colors"
-                                wire:navigate
-                            >
-                                {{ __('landing.cta_post_ad') }}
-                                <x-heroicon-o-arrow-left class="w-4 h-4" aria-hidden="true" />
-                            </a>
-                            <a
-                                href="{{ route('dashboard') }}"
-                                class="inline-flex items-center gap-1.5 border-2 border-gold/60 text-gold px-6 py-3 rounded-lg font-medium hover:bg-gold hover:text-void hover:border-gold transition-colors"
-                                wire:navigate
-                            >
-                                {{ __('landing.cta_dashboard') }}
-                            </a>
-                        @else
-                            <a
-                                href="{{ route('register') }}"
-                                class="inline-flex items-center gap-1.5 bg-gold text-void px-6 py-3 rounded-lg font-medium hover:bg-gold-dark transition-colors"
-                                wire:navigate
-                            >
-                                {{ __('landing.cta_register') }}
-                                <x-heroicon-o-arrow-left class="w-4 h-4" aria-hidden="true" />
-                            </a>
-                            <a
-                                href="{{ route('advertisements.index') }}"
-                                class="inline-flex items-center gap-1.5 border-2 border-gold/60 text-gold px-6 py-3 rounded-lg font-medium hover:bg-gold hover:text-void hover:border-gold transition-colors"
-                                wire:navigate
-                            >
-                                {{ __('landing.cta_browse') }}
-                            </a>
-                        @endauth
-                    </div>
+                    {{-- CTA + کارت‌های شناور — طبق فیدبک صریح، در دسکتاپ این
+                         چهار عضو (دو دکمهٔ CTA + دو کارت مسافر/بار) عضو
+                         مستقیم یک Grid ۲×۲ یکپارچه‌اند (عرض/ارتفاع مساوی،
+                         Gap متوازن). دو Wrapper داخلی (دکمه‌ها، کارت‌ها) در
+                         موبایل رفتار قبلی خودشان (Flex-wrap مرکزچین برای
+                         دکمه‌ها، Grid دوستونه برای کارت‌ها) را دقیقاً حفظ
+                         می‌کنند؛ در دسکتاپ با md:contents بدون‌جعبه می‌شوند
+                         تا فرزندان واقعی‌شان (۲دکمه+۲کارت) مستقیماً عضو
+                         همین Grid بیرونی شوند. md:auto-rows-fr هر دو ردیف
+                         Grid را هم‌ارتفاع می‌کند — همان ترازبندی ۲×۲
+                         تأییدشده. Slot اسپانسر (که معمولاً چون آگهی فعالی
+                         ندارد چیزی رندر نمی‌کند) بعد از این بلوک منتقل شده —
+                         بدون اثر بصری روی چیدمان موبایل تأییدشده یا محتوای/
+                         رفتار خودِ Slot. --}}
+                    <div class="md:grid md:grid-cols-2 md:auto-rows-fr md:gap-3">
+                        {{-- دکمه‌های CTA — طبق تصویر مرجع، ثانویه Outline
+                             است، اصلی توپر طلایی با فلش. --}}
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 md:contents">
+                            @auth
+                                <a
+                                    href="{{ route('advertisements.create') }}"
+                                    class="inline-flex items-center justify-center gap-1.5 bg-gold text-void px-6 py-3 rounded-lg font-medium hover:bg-gold-dark transition-colors md:w-full md:h-full"
+                                    wire:navigate
+                                >
+                                    {{ __('landing.cta_post_ad') }}
+                                    <x-heroicon-o-arrow-left class="w-4 h-4" aria-hidden="true" />
+                                </a>
+                                <a
+                                    href="{{ route('dashboard') }}"
+                                    class="inline-flex items-center justify-center gap-1.5 border-2 border-gold/60 text-gold px-6 py-3 rounded-lg font-medium hover:bg-gold hover:text-void hover:border-gold transition-colors md:w-full md:h-full"
+                                    wire:navigate
+                                >
+                                    {{ __('landing.cta_dashboard') }}
+                                </a>
+                            @else
+                                <a
+                                    href="{{ route('register') }}"
+                                    class="inline-flex items-center justify-center gap-1.5 bg-gold text-void px-6 py-3 rounded-lg font-medium hover:bg-gold-dark transition-colors md:w-full md:h-full"
+                                    wire:navigate
+                                >
+                                    {{ __('landing.cta_register') }}
+                                    <x-heroicon-o-arrow-left class="w-4 h-4" aria-hidden="true" />
+                                </a>
+                                <a
+                                    href="{{ route('advertisements.index') }}"
+                                    class="inline-flex items-center justify-center gap-1.5 border-2 border-gold/60 text-gold px-6 py-3 rounded-lg font-medium hover:bg-gold hover:text-void hover:border-gold transition-colors md:w-full md:h-full"
+                                    wire:navigate
+                                >
+                                    {{ __('landing.cta_browse') }}
+                                </a>
+                            @endauth
+                        </div>
 
-                    {{-- تصویر ترکیبی هیرو — نسخهٔ موبایل. فیدبک صریح: «تصویر
-                         غنی تأییدشده از هیروی موبایل ناپدید شده». همان Asset
-                         برش‌خوردهٔ دسکتاپ (نه تصویر/طرح تازه) اینجا با ارتفاع
-                         محدود (max-h-56) و object-cover دوباره اضافه شده تا
-                         موبایل هم بدون بیش‌ازحد بلندشدن هیرو، همان کره/پرواز/
-                         لپ‌تاپ/موبایل/چمدان/سپر را ببیند. --}}
-                    <div class="md:hidden mt-6 -mx-4">
-                        <img
-                            src="{{ asset('images/landing/reference/hero-composite.jpg') }}"
-                            alt=""
-                            class="w-full max-h-56 object-cover"
-                            aria-hidden="true"
-                        >
-                    </div>
+                        {{-- تصویر ترکیبی هیرو — نسخهٔ موبایل. فیدبک صریح: «تصویر
+                             غنی تأییدشده از هیروی موبایل ناپدید شده». همان Asset
+                             برش‌خوردهٔ دسکتاپ (نه تصویر/طرح تازه) اینجا با ارتفاع
+                             محدود (max-h-56) و object-cover دوباره اضافه شده تا
+                             موبایل هم بدون بیش‌ازحد بلندشدن هیرو، همان کره/پرواز/
+                             لپ‌تاپ/موبایل/چمدان/سپر را ببیند. md:hidden یعنی این
+                             عنصر در دسکتاپ اصلاً رندر نمی‌شود، پس در Grid ۲×۲
+                             دسکتاپ هیچ سلولی اشغال نمی‌کند. --}}
+                        <div class="md:hidden mt-4 -mx-4">
+                            <img
+                                src="{{ asset('images/landing/reference/hero-composite.jpg') }}"
+                                alt=""
+                                class="w-full max-h-56 object-cover"
+                                aria-hidden="true"
+                            >
+                        </div>
 
-                    {{-- Phase 18E — home banner sponsor placement slot; renders nothing when no ad is currently eligible. Unchanged. --}}
-                    <div class="max-w-md mx-auto md:mx-0 mt-6">
-                        <livewire:commercial-advertisements.placement-slot placement="home_banner" />
-                    </div>
-
-                    {{-- کارت‌های شناور (مسافر/مسیر/بار) — طبق تصویر مرجع، زیر
-                         CTA در ستون متن. عکس آواتار از تصویر مرجع برش خورده؛
-                         متن‌ها از کلیدهای تأییدشدهٔ موجود (مسیر نمونهٔ
-                         تبریز↔میلان، نه YVR/IKA ساختگی مرجع). --}}
-                    <div class="flex flex-wrap justify-center md:justify-start gap-3 mt-6">
-                        <div class="flex items-center gap-3 rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-3.5">
-                            <span class="relative shrink-0">
-                                <img src="{{ asset('images/landing/reference/avatar-traveler.jpg') }}" alt="" class="w-11 h-11 rounded-full object-cover" aria-hidden="true">
-                                <span class="absolute -bottom-1 -end-1 flex items-center justify-center w-5 h-5 rounded-full bg-brand-red ring-2 ring-navy-surface">
-                                    <x-heroicon-o-shield-check class="w-2.5 h-2.5 text-text-inverse" aria-hidden="true" />
+                        {{-- کارت‌های شناور (مسافر/بار) — عکس آواتار از تصویر
+                             مرجع برش خورده؛ متن‌ها از کلیدهای تأییدشدهٔ
+                             موجود. کارت «مسیرهای نمونه» طبق فیدبک صریح
+                             به‌طور کامل حذف شد (نه فقط مخفی در موبایل) — هم
+                             چون در موبایل اضافه بود، هم چون در دسکتاپ باعث
+                             می‌شد کارت «ارسال بار» به ردیف دوم Wrap شود.
+                             چیزی جایگزین آن نشده. --}}
+                        <div class="grid grid-cols-2 gap-2 mt-4 md:mt-0 md:contents">
+                            {{-- پدینگ/آواتار/Gap موبایل کمی کوچک‌تر (فقط برای
+                                 جاگیری متوازن در Grid دو‌ستونه ۳۲۰px)، دسکتاپ
+                                 عرض/ارتفاع کامل سلول خودش را پر می‌کند (طبق
+                                 الزام «عرض/ارتفاع مساوی» Grid ۲×۲). سپر تیک
+                                 قرمز (نشان احرازهویت) اندازهٔ ثابت خودش را
+                                 حفظ کرده. طبق فیدبک تایپوگرافی، برچسب
+                                 برجستهٔ «مسافر» و کپشن «احراز هویت مسافران»
+                                 font-medium (۵۰۰) با leading بازتر دارند. --}}
+                            <div class="flex items-center gap-2 md:gap-3 rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-2.5 md:p-3.5 w-full md:w-full md:h-full">
+                                <span class="relative shrink-0">
+                                    <img src="{{ asset('images/landing/reference/avatar-traveler.jpg') }}" alt="" class="w-9 h-9 md:w-11 md:h-11 rounded-full object-cover" aria-hidden="true">
+                                    <span class="absolute -bottom-1 -end-1 flex items-center justify-center w-5 h-5 rounded-full bg-brand-red ring-2 ring-navy-surface">
+                                        <x-heroicon-o-shield-check class="w-2.5 h-2.5 text-text-inverse" aria-hidden="true" />
+                                    </span>
                                 </span>
-                            </span>
-                            <div>
-                                <p class="text-small font-medium text-cream">{{ __('advertisements.type_traveler') }}</p>
-                                <p class="text-caption text-gold">{{ __('landing.trust_verification_title') }}</p>
+                                <div>
+                                    <p class="text-small font-medium leading-snug text-cream">{{ __('advertisements.type_traveler') }}</p>
+                                    <p class="text-caption font-medium leading-snug text-gold">{{ __('landing.trust_verification_title') }}</p>
+                                </div>
                             </div>
-                        </div>
 
-                        <div class="rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-3.5">
-                            <p class="text-caption text-cream-muted mb-1.5">{{ __('landing.example_route_label') }}</p>
-                            <div class="flex items-center gap-2 text-cream">
-                                <span class="text-small font-medium">{{ __('landing.example_destination_label') }}</span>
-                                <x-heroicon-o-paper-airplane class="w-4 h-4 text-gold rotate-180 shrink-0" aria-hidden="true" />
-                                <span class="text-small font-medium">{{ __('landing.example_origin_label') }}</span>
+                            <div class="rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-2.5 md:p-3.5 w-full md:w-full md:h-full flex flex-col md:justify-center">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <x-heroicon-o-archive-box class="w-4 h-4 text-gold" aria-hidden="true" />
+                                    <span class="text-small font-medium text-cream">{{ __('advertisements.type_cargo') }}</span>
+                                </div>
+                                <div class="h-1.5 rounded-full bg-navy-surface-2 overflow-hidden">
+                                    <div class="h-full w-2/3 rounded-full bg-gold"></div>
+                                </div>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-3.5 w-40">
-                            <div class="flex items-center gap-2 mb-2">
-                                <x-heroicon-o-archive-box class="w-4 h-4 text-gold" aria-hidden="true" />
-                                <span class="text-small font-medium text-cream">{{ __('advertisements.type_cargo') }}</span>
-                            </div>
-                            <div class="h-1.5 rounded-full bg-navy-surface-2 overflow-hidden">
-                                <div class="h-full w-2/3 rounded-full bg-gold"></div>
-                            </div>
-                        </div>
+                    {{-- Phase 18E — home banner sponsor placement slot; renders nothing when no ad is currently eligible. --}}
+                    <div class="max-w-md mx-auto md:mx-0 mt-4 md:mt-6">
+                        <livewire:commercial-advertisements.placement-slot placement="home_banner" />
                     </div>
                 </div>
 
@@ -168,13 +205,14 @@
             </div>
         </div>
 
-        {{-- گذر پایانی — تنها خط طلایی مرز هیرو/خدمات. طبق فیدبک صریح («دو
-             خط/نشان طلایی کوچک در این گذر»)، نوار تزئینی کوچک بالای عنوان
-             خدمات (که پیش‌تر بلافاصله بعد از همین خط می‌آمد) حذف شده — این
-             تنها یکی از آن دو بود که به‌عنوان مرز بخش‌ها در کل صفحه نگه
-             داشته می‌شود (هم‌سو با الگوی هر مرز بخش دیگر). pb هم کاهش
-             یافته تا فاصلهٔ کل تا عنوان خدمات جمع‌تر شود. --}}
-        <div class="flex justify-center pb-3 md:pb-4" aria-hidden="true">
+        {{-- گذر پایانی — طبق فیدبک صریح («در موبایل یک خط تیره/سیاه اضافه
+             بین کارت‌های شناور و عنوان خدمات دیده می‌شود») این خط اکنون
+             فقط در دسکتاپ نمایش داده می‌شود (hidden md:flex) — همان خط
+             نازک طلایی (bg-gold/50) که روی پس‌زمینهٔ تیرهٔ Navy در اندازهٔ
+             کوچک موبایل کم‌کنتراست/تیره به‌نظر می‌رسید، نه یک المان سیاه
+             جداگانه. بدون جایگزین برای موبایل — گذر هیرو به خدمات اکنون
+             در موبایل بدون هیچ خط تزئینی است. --}}
+        <div class="hidden md:flex justify-center md:pb-3" aria-hidden="true">
             <span class="w-24 md:w-32 h-px bg-gold/50"></span>
         </div>
     </section>
@@ -206,7 +244,7 @@
              کل بین کارت‌های شناور هیرو و این عنوان اکنون در محدودهٔ
              ~۴۰-۶۰px هدف قرار می‌گیرد؛ pb (مرز خدمات/روند-کار) دست‌نخورده
              مانده چون خارج از محدودهٔ همین اصلاح است. --}}
-        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-4 md:pt-5 pb-8 md:pb-10">
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-3 md:pt-4 pb-4 md:pb-5">
             <h2 id="value-heading" class="text-h2 font-normal text-center text-cream mb-6 md:mb-8">
                 {{ __('landing.value_heading') }}
             </h2>
@@ -224,7 +262,7 @@
                     <div class="flex-1 p-3.5">
                         <div class="flex items-center gap-1.5">
                             <x-heroicon-o-megaphone class="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
-                            <h3 class="text-small font-medium text-cream">تبلیغات هدفمند</h3>
+                            <h3 class="text-small font-medium leading-snug text-cream">تبلیغات هدفمند</h3>
                         </div>
                     </div>
                 </div>
@@ -235,7 +273,7 @@
                     <div class="flex-1 p-3.5">
                         <div class="flex items-center gap-1.5">
                             <x-heroicon-o-star class="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
-                            <h3 class="text-small font-medium text-cream">رویدادها</h3>
+                            <h3 class="text-small font-medium leading-snug text-cream">رویدادها</h3>
                         </div>
                     </div>
                 </div>
@@ -246,7 +284,7 @@
                     <div class="flex-1 p-3.5">
                         <div class="flex items-center gap-1.5">
                             <x-heroicon-o-shopping-cart class="w-4 h-4 text-gold shrink-0" aria-hidden="true" />
-                            <h3 class="text-small font-medium text-cream">خرید از سایت‌های خارجی</h3>
+                            <h3 class="text-small font-medium leading-snug text-cream">خرید از سایت‌های خارجی</h3>
                         </div>
                     </div>
                 </div>
@@ -254,7 +292,7 @@
                 <div class="flex flex-col h-full rounded-2xl border border-gold/25 bg-navy-surface overflow-hidden">
                     <img src="{{ asset('images/landing/reference/service-companion.jpg') }}" alt="" class="w-full h-28 md:h-32 object-cover shrink-0" aria-hidden="true">
                     <div class="flex flex-col flex-1 p-3.5">
-                        <h3 class="text-small font-medium text-cream mb-1">{{ __('advertisements.type_companion') }}</h3>
+                        <h3 class="text-small font-medium leading-snug text-cream mb-1">{{ __('advertisements.type_companion') }}</h3>
                         <p class="text-caption text-cream-muted line-clamp-2 mb-2">{{ __('landing.value_companion_body') }}</p>
                         <span class="inline-flex items-center gap-1 text-caption text-gold font-medium mt-auto" aria-hidden="true">
                             {{ __('landing.recent_view_all') }}
@@ -266,7 +304,7 @@
                 <div class="flex flex-col h-full rounded-2xl border border-gold/25 bg-navy-surface overflow-hidden">
                     <img src="{{ asset('images/landing/reference/service-traveler.jpg') }}" alt="" class="w-full h-28 md:h-32 object-cover shrink-0" aria-hidden="true">
                     <div class="flex flex-col flex-1 p-3.5">
-                        <h3 class="text-small font-medium text-cream mb-1">{{ __('advertisements.type_traveler') }}</h3>
+                        <h3 class="text-small font-medium leading-snug text-cream mb-1">{{ __('advertisements.type_traveler') }}</h3>
                         <p class="text-caption text-cream-muted line-clamp-2 mb-2">{{ __('landing.value_traveler_body') }}</p>
                         <span class="inline-flex items-center gap-1 text-caption text-gold font-medium mt-auto" aria-hidden="true">
                             {{ __('landing.recent_view_all') }}
@@ -278,7 +316,7 @@
                 <div class="flex flex-col h-full rounded-2xl border border-gold/25 bg-navy-surface overflow-hidden">
                     <img src="{{ asset('images/landing/reference/service-cargo.jpg') }}" alt="" class="w-full h-28 md:h-32 object-cover shrink-0" aria-hidden="true">
                     <div class="flex flex-col flex-1 p-3.5">
-                        <h3 class="text-small font-medium text-cream mb-1">{{ __('advertisements.type_cargo') }}</h3>
+                        <h3 class="text-small font-medium leading-snug text-cream mb-1">{{ __('advertisements.type_cargo') }}</h3>
                         <p class="text-caption text-cream-muted line-clamp-2 mb-2">{{ __('landing.value_cargo_body') }}</p>
                         <span class="inline-flex items-center gap-1 text-caption text-gold font-medium mt-auto" aria-hidden="true">
                             {{ __('landing.recent_view_all') }}
@@ -289,12 +327,6 @@
             </div>
         </div>
 
-        {{-- گذر پایانی این بخش — تنها خط طلایی مرز خدمات/روند-کار. طبق فیدبک
-             صریح («duplicate gold divider lines»)، بخش روند-کار دیگر خط
-             بالای خودش را ندارد؛ همین یک خط، تنها نشانگر این مرز است. --}}
-        <div class="flex justify-center pb-4 md:pb-6" aria-hidden="true">
-            <span class="w-24 md:w-32 h-px bg-gold/50"></span>
-        </div>
     </section>
 
     {{-- روند کار — طبق فیدبک صریح («How-it-works must not be white»)، اکنون
@@ -304,11 +336,13 @@
          (Border/متن gold — نسخهٔ روشن‌تر gold-deep قبلی روی زمینهٔ تیره
          کنتراست کافی نداشت). عنوان/متن کامل هر مرحله همچنان sr-only.
 
-         خط طلایی بالای این بخش عمداً حذف شده (نه صرفاً کوچک‌شده): بخش قبلی
-         (خدمات) همین مرز را با خط پایانی خودش نشان می‌دهد؛ وجود هر دو خط
-         پشت‌سرهم دقیقاً همان «duplicate gold divider lines» گزارش‌شده بود. --}}
+         طبق فیدبک صریح («فضای تزئینی غیرضروری قبل و بعد از روند-کار»)، خط
+         طلایی مرز خدمات/روند-کار (که قبلاً انتهای بخش خدمات بود) به‌طور
+         کامل حذف شده — نه فقط کوچک‌شده، هیچ جایگزینی هم اضافه نشده. گذار
+         اکنون صرفاً با فاصلهٔ عمودی جمع‌تر (pt/pb هر دو بخش کاهش‌یافته)
+         طبیعی به‌نظر می‌رسد. --}}
     <section aria-labelledby="how-it-works-heading" class="[margin-inline:calc(50%_-_50vw)] bg-void">
-        <div class="max-w-6xl mx-auto px-4 md:px-10 py-8 md:py-10">
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-4 md:pt-5 pb-4 md:pb-5">
             <h2 id="how-it-works-heading" class="text-h2 font-normal text-center text-cream mb-6 md:mb-8">
                 {{ __('landing.how_it_works_heading') }}
             </h2>
@@ -351,9 +385,6 @@
             </ol>
         </div>
 
-        <div class="flex justify-center pb-4 md:pb-6" aria-hidden="true">
-            <span class="w-24 md:w-32 h-px bg-gold/50"></span>
-        </div>
     </section>
 
     {{-- اعتماد و امنیت — بازگشت به زمینهٔ تیرهٔ Void (هم‌آهنگ با هیرو، دو
@@ -366,15 +397,23 @@
          (اجباری‌بودن برای مسافران، بررسی مدارک پیش از انتشار، نشان برای
          تأییدشده‌ها) دست‌نخورده است.
 
-         خط طلایی بالای این بخش هم حذف شده (همان دلیل روند-کار): خط پایانی
-         بخش روند-کار همین مرز را قبلاً نشان می‌دهد. --}}
+         طبق فیدبک صریح، خط طلایی بالای این بخش (مرز روند-کار/اعتماد) هم
+         به‌طور کامل حذف شده — بدون جایگزین؛ pt بخش هم کاهش یافته تا این
+         گذار هم مثل خدمات/روند-کار جمع‌تر و طبیعی‌تر به‌نظر برسد. --}}
     <section aria-labelledby="trust-heading" class="[margin-inline:calc(50%_-_50vw)] bg-void">
-        <div class="max-w-6xl mx-auto px-4 md:px-10 py-6 md:py-8">
-            <h2 id="trust-heading" class="text-h2 font-normal text-center text-cream mb-6 md:mb-8">
+        <div class="max-w-6xl mx-auto px-4 md:px-10 pt-4 md:pt-5 pb-5 md:pb-6">
+            <h2 id="trust-heading" class="text-h2 font-normal text-center text-cream mb-4 md:mb-8">
                 {{ __('landing.trust_heading') }}
             </h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-4 divide-y sm:divide-y-0 sm:divide-x divide-navy-border">
-                <div class="first:pt-0 flex flex-col items-center text-center gap-2 pt-8 sm:pt-0 sm:px-6">
+            {{-- فشرده‌سازی موبایل — طبق فیدبک صریح («بخش اعتماد در موبایل
+                 خیلی طولانی است»): علت واقعی، جمع دو فاصلهٔ همزمان بین هر
+                 دو آیتم پشت‌سرهم بود — هم gap-8 خودِ Grid (۳۲px) و هم pt-8
+                 مستقل هر آیتم (۳۲px دیگر) با هم اعمال می‌شدند (۶۴px جمعِ
+                 واقعی، نه ۳۲px). اکنون gap-3 (۱۲px) + pt-5 (۲۰px) = ۳۲px،
+                 نصف مقدار قبلی، بدون تغییر خوانایی متن/آیکون‌ها. دسکتاپ
+                 (sm:gap-4 / sm:pt-0) دست‌نخورده مانده. --}}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 divide-y sm:divide-y-0 sm:divide-x divide-navy-border">
+                <div class="first:pt-0 flex flex-col items-center text-center gap-2 pt-5 sm:pt-0 sm:px-6">
                     {{-- آیکون از shield-check عمومی به identification (کارت
                          هویت/سفر) تغییر کرد تا صریحاً «بررسی مدارک سفر» را
                          نشان دهد، نه یک نماد امنیتی مبهم؛ رنگ آن brand-red
@@ -384,12 +423,12 @@
                     <h3 class="text-small font-medium text-cream">{{ __('landing.trust_verification_title') }}</h3>
                     <p class="text-caption text-cream-muted max-w-[14rem]">{{ __('landing.trust_verification_body') }}</p>
                 </div>
-                <div class="flex flex-col items-center text-center gap-2 pt-8 sm:pt-0 sm:px-6">
+                <div class="flex flex-col items-center text-center gap-2 pt-5 sm:pt-0 sm:px-6">
                     <x-heroicon-o-lock-closed class="w-6 h-6 text-gold" aria-hidden="true" />
                     <h3 class="text-small font-medium text-cream">{{ __('landing.trust_privacy_title') }}</h3>
                     <p class="text-caption text-cream-muted max-w-[14rem]">{{ __('landing.trust_privacy_body') }}</p>
                 </div>
-                <div class="flex flex-col items-center text-center gap-2 pt-8 sm:pt-0 sm:px-6">
+                <div class="flex flex-col items-center text-center gap-2 pt-5 sm:pt-0 sm:px-6">
                     {{-- از flag (تداعی «گزارش» تنها) به eye تغییر کرد — نظارت/
                          حفاظت پلتفرم را نشان می‌دهد، مدرن و بدون تداعی
                          انتظامی/تهاجمی، طبق فیدبک صریح. --}}
@@ -400,68 +439,52 @@
             </div>
         </div>
 
-        {{-- گذر پایین — تنها خط مرز اعتماد/جدیدترین‌آگهی‌ها. --}}
-        <div class="flex justify-center pb-3 md:pb-5" aria-hidden="true">
-            <span class="w-24 md:w-32 h-px bg-gold/50"></span>
-        </div>
     </section>
 
-    {{-- پیش‌نمایش جدیدترین آگهی‌های عمومی — فقط از طریق
-         AdvertisementQueryService::publicQuery() موجود (بدون Query/منطق تازه).
-         طبق فیدبک صریح («Latest advertisements... must never be hidden/white»)
-         اکنون همان زمینهٔ تیرهٔ Navy تمام‌عرض؛ فقط قالب‌بندی رنگ تغییر کرده،
-         Query/داده دست‌نخورده است. خط طلایی بالای این بخش هم حذف شده —
-         خط پایانی بخش اعتماد همین مرز را قبلاً نشان می‌دهد. --}}
-    {{-- طبق فیدبک صریح («Empty Latest ads section... too tall»)، Padding
-         بیرونی و فاصلهٔ عنوان اکنون به حالت خالی/پر مشروط است: منطق و
-         Query (publicQuery()) دست‌نخورده، فقط وقتی آگهی‌ای نیست، فاصله‌ها
-         جمع‌تر می‌شوند تا عنوان + پیام خالی + لینک «مشاهده همه» بدون فضای
-         خالی بزرگ زیرشان، متعادل به‌نظر برسند. حالت واقعی/پر (که در Production
-         رخ می‌دهد) دقیقاً همان Padding قبلی را حفظ کرده است. --}}
-    <section aria-labelledby="recent-heading" class="[margin-inline:calc(50%_-_50vw)] bg-void">
-        <div class="max-w-6xl mx-auto px-4 md:px-10 py-6 md:py-8">
-            <div class="flex items-center justify-between {{ $recentListings->isEmpty() ? 'mb-3' : 'mb-6' }}">
-                <h2 id="recent-heading" class="text-h2 font-normal text-cream">{{ __('landing.recent_heading') }}</h2>
-                <a href="{{ route('advertisements.index') }}" class="text-small text-gold font-medium hover:underline" wire:navigate>
-                    {{ __('landing.recent_view_all') }}
-                </a>
-            </div>
+    {{-- پانوشت — طبق فیدبک صریح («محتوای پانوشت هنوز چند ردیف است»)، هر
+         چهار عضو (نام‌برند، حریم‌خصوصی، قوانین، کپی‌رایت) اکنون عضو مستقیم
+         یک ردیف Flex واحدند (نه سه بلوک جدا با mb بین‌شان)، با جداکنندهٔ
+         عمودی ظریف (خط ۱px، نه کاراکتر «|» متنی، تا مستقل از فونت/Bidi
+         همیشه یکسان رندر شود) بین هر دو عضو. در دسکتاپ (max-w-6xl) این
+         ردیف همیشه در یک خط جا می‌شود. flex-wrap حفظ شده تا در موبایل
+         بسیار باریک (که متن کامل واقعاً جا نمی‌شود) به‌جای Overflow افقی،
+         با ظرافت به دو خط بشکند — بدون هیچ Overflow. Padding عمودی هم
+         کاهش یافته (py-5→py-3/py-4) طبق «کاهش Padding غیرضروری پانوشت».
 
-            @if($recentListings->isEmpty())
-                <p class="text-small text-cream-muted">{{ __('landing.recent_empty') }}</p>
-            @else
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-                    @foreach($recentListings as $advertisement)
-                        <a href="{{ route('advertisements.show', $advertisement) }}" wire:navigate wire:key="recent-ad-{{ $advertisement->id }}" class="block h-full rounded-lg border border-navy-border bg-navy-surface hover:border-gold/50 transition-colors p-4 md:p-5">
-                            <div class="text-caption text-gold font-medium mb-1">
-                                {{ __('advertisements.type_'.$advertisement->type) }}
-                            </div>
-                            <h3 class="font-medium mb-1 text-cream">{{ $advertisement->title }}</h3>
-                            <p class="text-small text-cream-muted">
-                                {{ __('advertisements.route_line', [
-                                    'from' => $advertisement->origin_city ?? $advertisement->origin_country ?? '-',
-                                    'to' => $advertisement->destination_city ?? $advertisement->destination_country ?? '-',
-                                ]) }}
-                            </p>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </div>
-    </section>
+         ریشهٔ واقعی «نوار سفید نزدیک پایین موبایل، بالای Bottom Nav» (دور
+         قبل) و رفع اشکال آن: layouts/app.blade.php's <main> خودش
+         pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] دارد (فضای
+         امن واقعی برای Bottom Nav ثابت، در همهٔ صفحات مشترک). <main>
+         پس‌زمینه ندارد، پس این Padding خودش bg-surface-alt روشن body را
+         نشان می‌داد. رفع دور قبل (-mb با همان مقدار روی پانوشت) درست همان
+         نوار سفید را حذف کرد، اما چون -mb دقیقاً همان فضای امن main را هم
+         خنثی می‌کرد، عملاً هیچ فاصلهٔ واقعی‌ای بین محتوای پانوشت/اعتماد و
+         Bottom Nav باقی نمی‌ماند — دقیقاً همان اشکال «همپوشانی Bottom Nav
+         با آخرین آیتم اعتماد» که این دور گزارش شد.
 
-    {{-- پانوشت — طبق فیدبک صریح، همان زمینهٔ تیرهٔ Navy تا انتهای صفحه ادامه دارد. --}}
-    <footer class="[margin-inline:calc(50%_-_50vw)] bg-void">
-        <div class="flex justify-center pt-4 md:pt-6" aria-hidden="true">
-            <span class="w-24 md:w-32 h-px bg-gold/50"></span>
-        </div>
-        <div class="max-w-6xl mx-auto px-4 py-6 text-center text-small text-cream-muted">
-            <div class="font-medium text-gold tracking-wide mb-3">{{ __('common.brand_name') }}</div>
-            <div class="flex flex-wrap justify-center gap-4 mb-3">
+         رفع اشکال ریشه‌ای این دور: همان -mb حفظ شده (هنوز لازم است تا نوار
+         سفید برنگردد)، اما اکنون یک pb با دقیقاً همان مقدار مستقیماً روی
+         خودِ <footer> (نه main) هم اضافه شده. نتیجهٔ ترکیب این دو روی
+         جعبهٔ پانوشت: ارتفاع واقعی (Border-box) پانوشت به‌اندازهٔ همان فضای
+         امن بزرگ‌تر می‌شود (توسط pb تازه)، در حالی که margin-bottom منفی
+         دقیقاً همان مقدار را از محاسبهٔ ارتفاع خودکار main کم می‌کند —
+         نتیجهٔ خالص: کل همان فضای امن حفظ می‌شود (نه صفر، نه تکراری)، اما
+         این‌بار به‌عنوان Padding داخلی خودِ پانوشت (پس‌زمینهٔ bg-void
+         تیره‌اش این ناحیه را هم می‌پوشاند) نه Padding بی‌رنگ main. یعنی نه
+         نوار سفید/خاکستری برمی‌گردد، نه محتوای واقعی زیر Bottom Nav
+         پنهان می‌ماند — بدون Clip/Overflow-hidden، بدون Margin منفی حدسی
+         (هر دو مقدار حتی-دقیق‌تر از main کپی شده‌اند، نه تخمینی). --}}
+    <footer class="[margin-inline:calc(50%_-_50vw)] bg-void -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
+        <div class="max-w-6xl mx-auto px-4 py-3 md:py-4 text-center text-small text-cream-muted">
+            <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+                <span class="font-medium text-gold tracking-wide">{{ __('common.brand_name') }}</span>
+                <span class="w-px h-3 bg-navy-border" aria-hidden="true"></span>
                 <a href="{{ route('privacy') }}" class="hover:text-gold" wire:navigate>{{ __('landing.privacy_title') }}</a>
+                <span class="w-px h-3 bg-navy-border" aria-hidden="true"></span>
                 <a href="{{ route('terms') }}" class="hover:text-gold" wire:navigate>{{ __('landing.terms_title') }}</a>
+                <span class="w-px h-3 bg-navy-border" aria-hidden="true"></span>
+                <span>{{ __('landing.footer_rights', ['year' => now()->format('Y')]) }}</span>
             </div>
-            <p>{{ __('landing.footer_rights', ['year' => now()->format('Y')]) }}</p>
         </div>
     </footer>
 </div>

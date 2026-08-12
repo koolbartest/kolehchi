@@ -2,27 +2,24 @@
 
 namespace App\Http\Livewire;
 
-use App\Services\AdvertisementQueryService;
 use Livewire\Component;
 
 /**
- * Sprint 21A — public landing page (`/`). The recent-listings preview
- * reuses AdvertisementQueryService::publicQuery() exactly as
- * Http\Livewire\Advertisements\Browse does (same publiclyVisible() scope
- * — see that service's docblock), so this page can never surface an
- * advertisement Browse itself wouldn't. No new query or business logic is
- * introduced here; this class only shapes read-only data for the view.
+ * Sprint 21A — public landing page (`/`). Previously included a
+ * recent-listings preview reusing AdvertisementQueryService::publicQuery();
+ * removed per explicit feedback ("the Hero's own مشاهده آگهی‌ها CTA already
+ * routes to the same browse page, making this section redundant"). No
+ * route, page, model, service, or business logic was removed —
+ * AdvertisementQueryService and the /advertisements browse page remain
+ * fully intact and unrelated to this change; only this Landing page's own
+ * use of that service was dropped since nothing else on this page needed
+ * it.
  */
 class Landing extends Component
 {
-    public function render(AdvertisementQueryService $advertisements)
+    public function render()
     {
-        $recentListings = $advertisements->publicQuery()
-            ->with('user')
-            ->limit(6)
-            ->get();
-
-        return view('livewire.landing', ['recentListings' => $recentListings])
+        return view('livewire.landing')
             ->layout('layouts.app');
     }
 }

@@ -45,24 +45,25 @@
     x-data="{ mobileOpen: false, userMenuOpen: false }"
     @keydown.escape.window="mobileOpen = false; userMenuOpen = false"
 >
-    {{-- gap-2 md:gap-4 (نه gap-4 ثابت): در موبایل با px-4 (فاصلهٔ امن لبهٔ
-         راست/چپ)، این Gap ریشهٔ واقعی خروج لوگو از Viewport را رفع می‌کند —
-         نه با overflow-hidden/Clip، بلکه با کم‌کردن حداقل عرض لازم برای
-         گروه نشان (لوگو+نام) که قبلاً همراه با گره دکمهٔ همبرگر و px-4
-         نوار در عرض‌های خیلی باریک (۳۲۰-۴۳۰px) کافی نبود. --}}
-    <nav class="max-w-6xl mx-auto flex items-center justify-between py-4 md:py-5 px-4 md:px-8 gap-2 md:gap-4" aria-label="{{ __('common.nav_dashboard') }}">
-        {{-- گروه نشان — عرض حداقلی موردنیاز در موبایل کاهش یافته (لوگوی
-             ۳۶px به‌جای ۴۰px طبق محدودهٔ خواستهٔ ۳۲-۳۶px، Gap داخلی ۸px
-             به‌جای ۱۲px، اندازهٔ متن نام فارسی در موبایل ۱۶px به‌جای ۲۰px)
-             تا مجموع «لوگو+Gap+نام» با فاصلهٔ امن px-4 نوار و دکمهٔ همبرگر
-             در همان عرض قابل‌مشاهده جا شود؛ دسکتاپ (md:) دقیقاً همان اندازهٔ
-             قبلی را حفظ کرده. نام فارسی «کوله‌چی» بدون هیچ تغییر ترتیب
-             نویسه‌ای است — فقط اندازهٔ فونت با Breakpoint فرق می‌کند.
-             width/height صریح روی <img> (علاوه بر کلاس‌های Tailwind) فضای
-             لوگو را همان لحظهٔ Parse اولیهٔ HTML (پیش از اعمال کامل CSS/
-             بارگذاری تصویر) رزرو می‌کند تا هیچ جابه‌جایی/فشردگی ناگهانی
-             گروه نشان هنگام لود تصویر رخ ندهد. --}}
-        <a href="{{ route('home') }}" class="shrink-0 flex items-center gap-2 md:gap-3" wire:navigate>
+    {{-- gap-1.5 md:gap-4: فاصلهٔ نوار خودش هم کمی تنگ‌تر شده (نسبت به
+         gap-2 دور قبل) تا بودجهٔ عرض بیشتری برای گروه نشان باقی بماند. --}}
+    <nav class="max-w-6xl mx-auto flex items-center justify-between py-4 md:py-5 px-4 md:px-8 gap-1.5 md:gap-4" aria-label="{{ __('common.nav_dashboard') }}">
+        {{-- گروه نشان — رفع اشکال ریشه‌ای (نه صرفاً تنظیم اندازه، که دور
+             قبل هنوز در ۳۲۰-۴۳۰px واقعی کافی نبود): shrink-0 از خودِ <a>
+             برداشته شده (اجازهٔ جمع‌شدن واقعی به گروه داده می‌شود)، اما
+             shrink-0 روی خودِ <img> باقی مانده — یعنی این‌بار به‌جای حدس
+             زدن دوبارهٔ عدد Gap/Font، لوگو صریحاً محافظت‌شده است و هرگز
+             خودش جمع/برش نمی‌خورد؛ min-w-0 روی <a> این اجازه را به Flexbox
+             می‌دهد که فرزند دیگر (متن نام) در صورت نیاز واقعی جمع شود،
+             truncate (overflow-hidden + text-overflow:ellipsis +
+             whitespace-nowrap) روی خودِ <span> نام باعث می‌شود در بدترین
+             حالت فقط متن با «…» کوتاه شود، نه اینکه لوگو از Viewport بیرون
+             برود یا برش بخورد. عملاً چون «کوله‌چی» کوتاه است و Gap/اندازهٔ
+             لوگو هم کمی کاهش یافته، در عمل این Truncate تقریباً هرگز واقعاً
+             فعال نمی‌شود — فقط یک تضمین ساختاری است، نه تغییر ظاهری قابل
+             مشاهده در حالت عادی. width/height صریح روی <img> فضای لوگو را
+             همان لحظهٔ Parse اولیهٔ HTML رزرو می‌کند. --}}
+        <a href="{{ route('home') }}" class="flex items-center gap-1.5 md:gap-3 min-w-0" wire:navigate>
             <img
                 src="{{ asset('images/brand/kolehchi-logo.png') }}"
                 alt="{{ __('common.brand_name') }}"
@@ -70,7 +71,7 @@
                 height="36"
                 class="h-9 w-9 md:h-12 md:w-12 object-contain shrink-0"
             >
-            <span class="font-semibold text-base md:text-xl text-gold tracking-tight">{{ __('common.brand_name') }}</span>
+            <span class="font-semibold text-base md:text-xl text-gold tracking-tight truncate">{{ __('common.brand_name') }}</span>
         </a>
 
         {{-- پیوندهای اصلی — دسکتاپ، در مرکز نوار --}}
