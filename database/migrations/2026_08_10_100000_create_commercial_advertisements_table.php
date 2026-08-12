@@ -85,7 +85,7 @@ return new class extends Migration
             // currently eligible for this placement" filters on exactly
             // this composite. Mirrors the reasoning behind `advertisements`'
             // ['type', 'status', 'published_at'] index.
-            $table->index(['placement', 'status', 'starts_at', 'ends_at']);
+            $table->index(['placement', 'status', 'starts_at', 'ends_at'], 'commercial_ads_placement_window_idx');
 
             // Mirrors `reports.status`'s standalone index — served for the
             // future admin list's status filter (Phase 18C).

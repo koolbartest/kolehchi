@@ -42,7 +42,7 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->index(['advertisement_id', 'status']);
+            $table->index(['advertisement_id', 'status'], 'advertisement_status_idx');
         });
     }
 
