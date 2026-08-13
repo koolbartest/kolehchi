@@ -25,6 +25,16 @@
     // (locale()->translatedFormat())، بدون افزودن هیچ Dependency تازه‌ای
     // برای تقویم جلالی (این پروژه هیچ‌جا از تقویم جلالی استفاده نمی‌کند).
     $joinDate = $currentUser->created_at->locale(app()->getLocale())->translatedFormat('F Y');
+    // نشان‌های سیستمی — هرگز توسط کاربر انتخاب/ویرایش نمی‌شوند، فقط از
+    // App\Services\UserBadgeService (منبع حقیقت واحد، قابل بازاستفاده
+    // توسط وب/API/تلگرام/اپ آینده) خوانده می‌شوند. حداکثر همین سه شناسه
+    // فعلاً وجود دارند، پس محدودیت «حداکثر ۳ نشان» به‌طور طبیعی برقرار است.
+    $badges = app(\App\Services\UserBadgeService::class)->badgesFor($currentUser);
+    $badgeMeta = [
+        \App\Services\UserBadgeService::TRIP_APPROVED_TRAVELER => ['label' => __('profile.badge_trip_approved_traveler'), 'icon' => 'shield-check'],
+        \App\Services\UserBadgeService::VETERAN_MEMBER => ['label' => __('profile.badge_veteran_member'), 'icon' => 'calendar'],
+        \App\Services\UserBadgeService::ACTIVE_MEMBER => ['label' => __('profile.badge_active_member'), 'icon' => 'archive-box'],
+    ];
 @endphp
 <div
     x-data="{ fileName: null }"
@@ -44,6 +54,16 @@
             </div>
             <div class="min-w-0">
                 <h1 class="text-h2 font-bold text-cream truncate">{{ $currentUser->name }}</h1>
+                @if(count($badges))
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        @foreach($badges as $badge)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-navy-surface-2 border border-gold/30 text-gold px-2 py-0.5 text-caption font-medium">
+                                <x-dynamic-component :component="'heroicon-o-'.$badgeMeta[$badge]['icon']" class="w-3 h-3 shrink-0" aria-hidden="true" />
+                                {{ $badgeMeta[$badge]['label'] }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </div>
 
