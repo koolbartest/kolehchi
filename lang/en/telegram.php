@@ -199,4 +199,9 @@ return [
     'link_button' => 'Generate Link',
     'link_expires_note' => 'This link expires in 10 minutes and can only be used once.',
     'link_unavailable' => 'Telegram linking is not available right now.',
+    'status_not_connected' => 'Telegram is not connected',
+    'status_connected' => 'Telegram is connected',
+    'connect_cta' => 'Connect Telegram',
+    'reconnect_cta' => 'Generate a new connection link',
+    'reconnect_helper' => 'You can generate a new link to connect another Telegram account. Your current connection remains active until the new link is confirmed.',
 ];
