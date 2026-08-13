@@ -26,6 +26,9 @@ return [
     'field_rejection_reason' => 'دلیل رد',
     'field_due_for_expiration_from' => 'قابل‌انقضا از',
     'field_no_expiration' => '—',
+    'field_advertisement_view_link' => 'مشاهده آگهی',
+    'field_advertisement_scope_note' => 'تأیید این درخواست فقط برای همین آگهی/سفر معتبر است، نه سفرهای بعدی این کاربر.',
+    'field_no_advertisement_note' => 'بدون آگهی مرتبط، تأیید این درخواست هیچ آگهی مسافری را مجاز به انتشار نمی‌کند.',
 
     'my_requests_title' => 'درخواست‌های احرازهویت من',
     'my_requests_empty' => 'شما هنوز هیچ درخواست احرازهویتی ثبت نکرده‌اید.',

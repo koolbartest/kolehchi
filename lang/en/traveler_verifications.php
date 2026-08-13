@@ -26,6 +26,9 @@ return [
     'field_rejection_reason' => 'Rejection reason',
     'field_due_for_expiration_from' => 'Due for expiration from',
     'field_no_expiration' => '—',
+    'field_advertisement_view_link' => 'View advertisement',
+    'field_advertisement_scope_note' => "This approval applies only to this specific advertisement/trip — not to this user's future trips.",
+    'field_no_advertisement_note' => 'Without a linked advertisement, approving this request will not authorize any traveler advertisement to be published.',
 
     'my_requests_title' => 'My verification requests',
     'my_requests_empty' => 'You have not submitted any verification requests yet.',
