@@ -44,4 +44,5 @@ return [
     'new_password' => 'رمز عبور جدید',
     'new_password_confirmation' => 'تکرار رمز عبور جدید',
     'update_password' => 'به‌روزرسانی رمز عبور',
+    'password_updated_message' => 'رمز عبور با موفقیت به‌روزرسانی شد.',
 ];

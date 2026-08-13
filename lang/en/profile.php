@@ -44,4 +44,5 @@ return [
     'new_password' => 'New Password',
     'new_password_confirmation' => 'Confirm New Password',
     'update_password' => 'Update Password',
+    'password_updated_message' => 'Your password has been updated successfully.',
 ];
