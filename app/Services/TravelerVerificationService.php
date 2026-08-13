@@ -44,7 +44,7 @@ class TravelerVerificationService
 
         Gate::forUser($actor)->authorize('create', TravelerVerification::class);
 
-        $this->guardAdvertisementReference($data['advertisement_id'] ?? null);
+        $this->guardAdvertisementReference($actor, $data['advertisement_id'] ?? null);
 
         return DB::transaction(function () use ($actor, $data) {
             $verification = new TravelerVerification($this->onlyMaterialFields($data));
@@ -229,18 +229,29 @@ class TravelerVerificationService
     }
 
     /**
-     * Read-only existence check against Advertisement — does not modify
+     * Read-only checks against Advertisement — does not modify
      * AdvertisementService/AdvertisementPolicy/AdvertisementQueryService/
-     * the Advertisement model in any way, just guards against an
-     * invalid/dangling FK before insert.
+     * the Advertisement model in any way. Guards against an
+     * invalid/dangling FK before insert, and — since this link is what
+     * AdvertisementEligibilityService::ensureTravelerApprovable() later
+     * trusts as the sole per-advertisement authorization boundary — also
+     * against a caller attaching a verification to an advertisement that
+     * isn't theirs, or isn't even a traveler-type ad. advertisement_id is
+     * client-suppliable input (web form field / API body), so it is never
+     * trusted without these checks, in either submission path.
      */
-    private function guardAdvertisementReference(mixed $advertisementId): void
+    private function guardAdvertisementReference(User $actor, mixed $advertisementId): void
     {
         if ($advertisementId === null) {
             return;
         }
 
-        if (! Advertisement::query()->whereKey($advertisementId)->exists()) {
+        $advertisement = Advertisement::query()->find($advertisementId);
+
+        if (! $advertisement
+            || $advertisement->user_id !== $actor->id
+            || $advertisement->type !== Advertisement::TYPE_TRAVELER
+        ) {
             throw new RuntimeException('Invalid advertisement reference.');
         }
     }

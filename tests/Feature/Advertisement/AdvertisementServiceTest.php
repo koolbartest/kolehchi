@@ -9,6 +9,7 @@ use App\Models\AdminAuditLog;
 use App\Models\Advertisement;
 use App\Models\AdvertisementTelegramPublication;
 use App\Models\Setting;
+use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\AdvertisementService;
 use Carbon\CarbonImmutable;
@@ -304,6 +305,105 @@ class AdvertisementServiceTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->service()->approve($admin, $advertisement);
+    }
+
+    // -----------------------------------------------------------------
+    // Registered Traveler approval — per advertisement (product rule: an
+    // approved verification only authorizes the exact advertisement it is
+    // linked to via TravelerVerification.advertisement_id; a different
+    // advertisement — even with identical route/date/user — is never
+    // authorized by it). Gated behind advertisement_registered_traveler_
+    // required, same as every other AdvertisementEligibilityService rule.
+    // -----------------------------------------------------------------
+
+    public function test_traveler_advertisement_with_its_own_approved_verification_can_be_approved(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        TravelerVerification::factory()
+            ->for($user)
+            ->forAdvertisement($advertisement)
+            ->approved()
+            ->create(['flight_date' => now()->addDays(5)->toDateString()]);
+
+        $approved = $this->service()->approve($this->makeAdmin(), $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approved->status);
+    }
+
+    public function test_traveler_advertisement_without_its_own_verification_cannot_be_approved(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        $this->expectException(AdvertisementEligibilityException::class);
+        $this->service()->approve($this->makeAdmin(), $advertisement);
+    }
+
+    public function test_a_verification_approved_for_one_advertisement_does_not_authorize_a_second_identical_route_advertisement(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $user = $this->makeUser();
+        $data = $this->baseData(Advertisement::TYPE_TRAVELER);
+
+        $advertisementA = $this->service()->create($user, $data);
+        $advertisementB = $this->service()->create($user, $data); // identical route/date/user
+
+        TravelerVerification::factory()
+            ->for($user)
+            ->forAdvertisement($advertisementA)
+            ->approved()
+            ->create([
+                'origin_country' => $data['origin_country'],
+                'origin_city' => $data['origin_city'],
+                'destination_country' => $data['destination_country'],
+                'destination_city' => $data['destination_city'],
+                'flight_date' => $data['travel_date'],
+            ]);
+
+        // Advertisement A itself may still be approved using its own verification.
+        $approvedA = $this->service()->approve($this->makeAdmin(), $advertisementA->fresh());
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approvedA->status);
+
+        // Advertisement B must NOT be approvable via A's verification, even
+        // though route/date/user are byte-for-byte identical.
+        $this->expectException(AdvertisementEligibilityException::class);
+        $this->service()->approve($this->makeAdmin(), $advertisementB->fresh());
+    }
+
+    public function test_registered_traveler_approval_gate_is_skipped_when_setting_is_off(): void
+    {
+        $user = $this->makeUser();
+        $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        $approved = $this->service()->approve($this->makeAdmin(), $advertisement);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approved->status);
+    }
+
+    /**
+     * Non-traveler advertisements never naturally reach pending_review
+     * (they auto-publish at create()), so the row is forced into that
+     * status here purely to exercise approve()'s type-scoping directly.
+     */
+    public function test_registered_traveler_approval_gate_never_applies_to_non_traveler_types(): void
+    {
+        Setting::set('advertisement_registered_traveler_required', true);
+
+        $user = $this->makeUser();
+        $cargo = Advertisement::factory()->for($user)->cargo()->create([
+            'status' => Advertisement::STATUS_PENDING_REVIEW,
+        ]);
+
+        $approved = $this->service()->approve($this->makeAdmin(), $cargo);
+
+        $this->assertSame(Advertisement::STATUS_PUBLISHED, $approved->status);
     }
 
     public function test_admin_can_reject_pending_review_advertisement(): void
@@ -652,12 +752,22 @@ class AdvertisementServiceTest extends TestCase
         $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
     }
 
-    public function test_create_throws_eligibility_exception_for_traveler_type_without_registered_traveler_when_required(): void
+    /**
+     * Product rule: creation of a traveler advertisement must never depend
+     * on any previously approved TravelerVerification — it always starts
+     * pending_review regardless of this Setting or verification state. The
+     * actual per-advertisement gate lives in approve() (see the
+     * "Registered Traveler approval — per advertisement" section below),
+     * where the Advertisement already has a real primary key to check
+     * against.
+     */
+    public function test_create_allows_traveler_type_without_any_verification_and_starts_pending_review(): void
     {
         Setting::set('advertisement_registered_traveler_required', true);
 
-        $this->expectException(AdvertisementEligibilityException::class);
-        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_TRAVELER));
+        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_TRAVELER));
+
+        $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $advertisement->status);
     }
 
     public function test_create_ignores_registered_traveler_rule_for_non_traveler_types_even_when_required(): void

@@ -255,6 +255,17 @@ class AdvertisementService
             throw new RuntimeException('Only a pending_review advertisement can be approved.');
         }
 
+        // Per-advertisement Registered Traveler gate (product rule): an
+        // approved verification only authorizes the exact advertisement it
+        // is linked to via TravelerVerification.advertisement_id — never a
+        // different one, even with an identical route/date/user. See
+        // AdvertisementEligibilityService::ensureTravelerApprovable()'s
+        // docblock for why this lives here (approve()-time, real PK) and
+        // not in create()'s eligibility checks.
+        if ($advertisement->type === Advertisement::TYPE_TRAVELER) {
+            $this->eligibility->ensureTravelerApprovable($advertisement);
+        }
+
         // Phase 12B-2: recomputed fresh, not merely carried over from
         // create()'s original pre-computation — travel_date may have
         // changed via update() while this ad sat pending_review since

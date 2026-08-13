@@ -106,7 +106,7 @@ class TravelerVerificationServiceTest extends TestCase
     public function test_register_links_to_an_existing_advertisement(): void
     {
         $user = $this->makeUser();
-        $advertisement = Advertisement::factory()->create();
+        $advertisement = Advertisement::factory()->for($user)->traveler()->create();
 
         $data = $this->baseData();
         $data['advertisement_id'] = $advertisement->id;
@@ -129,6 +129,41 @@ class TravelerVerificationServiceTest extends TestCase
 
         $data = $this->baseData();
         $data['advertisement_id'] = 999999;
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->register($user, $data);
+    }
+
+    /**
+     * Security rule: advertisement_id is client-suppliable input — a user
+     * must never be able to attach their verification to another user's
+     * advertisement (this is later trusted by AdvertisementEligibilityService
+     * ::ensureTravelerApprovable() as the sole per-advertisement
+     * authorization boundary, so it must be genuinely owned by the actor).
+     */
+    public function test_register_rejects_an_advertisement_belonging_to_another_user(): void
+    {
+        $user = $this->makeUser();
+        $otherUsersAdvertisement = Advertisement::factory()->traveler()->create();
+
+        $data = $this->baseData();
+        $data['advertisement_id'] = $otherUsersAdvertisement->id;
+
+        $this->expectException(RuntimeException::class);
+        $this->service()->register($user, $data);
+    }
+
+    /**
+     * Security rule: only a type=traveler advertisement may be linked —
+     * cargo/companion ads have no Registered Traveler concept at all.
+     */
+    public function test_register_rejects_an_advertisement_that_is_not_type_traveler(): void
+    {
+        $user = $this->makeUser();
+        $cargoAdvertisement = Advertisement::factory()->for($user)->cargo()->create();
+
+        $data = $this->baseData();
+        $data['advertisement_id'] = $cargoAdvertisement->id;
 
         $this->expectException(RuntimeException::class);
         $this->service()->register($user, $data);

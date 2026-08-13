@@ -42,10 +42,6 @@ class AdvertisementEligibilityService
     {
         $this->ensureChannelMembership($actor);
         $this->ensureMonthlyQuotaNotExceeded($actor);
-
-        if ($type === Advertisement::TYPE_TRAVELER) {
-            $this->ensureRegisteredTraveler($actor);
-        }
     }
 
     private function ensureChannelMembership(User $actor): void
@@ -97,24 +93,34 @@ class AdvertisementEligibilityService
     }
 
     /**
-     * Reuses TravelerVerification::scopeOwnedBy()/scopePubliclyActive() as
-     * they already exist (approved AND not yet due for expiration) — no
-     * new business rule, just a read-only existence check composed from
-     * two rules the Registered Traveler domain already defines and tests
-     * for itself. Only ever runs for type === TYPE_TRAVELER.
+     * Product rule: Registered Traveler approval is per advertisement, not
+     * a standing flag on the user — an approved verification for one trip
+     * must never authorize a different advertisement, even when
+     * origin/destination/travel_date/user are all identical. Deliberately
+     * NOT part of ensureEligible()/create(): at creation time the
+     * Advertisement has no primary key yet, so nothing available then
+     * (route, date, "any approved verification exists for this user") can
+     * ever prove a verification is actually FOR this specific
+     * advertisement. AdvertisementService::approve() already operates on
+     * one specific Advertisement row by its real id, so that is the only
+     * point where "this exact ad has its own approved verification" can be
+     * checked correctly — TravelerVerification::advertisement_id is the
+     * sole authorization boundary; route/date are never consulted here.
+     *
+     * @throws AdvertisementEligibilityException
      */
-    private function ensureRegisteredTraveler(User $actor): void
+    public function ensureTravelerApprovable(Advertisement $advertisement): void
     {
         if (! (bool) Setting::value('advertisement_registered_traveler_required', false)) {
             return;
         }
 
-        $hasActiveVerification = TravelerVerification::query()
-            ->ownedBy($actor->id)
+        $hasApprovedVerificationForThisAdvertisement = TravelerVerification::query()
+            ->where('advertisement_id', $advertisement->id)
             ->publiclyActive()
             ->exists();
 
-        if (! $hasActiveVerification) {
+        if (! $hasApprovedVerificationForThisAdvertisement) {
             throw new AdvertisementEligibilityException('registered_traveler_required');
         }
     }

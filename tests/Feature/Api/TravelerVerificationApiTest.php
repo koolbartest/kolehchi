@@ -136,7 +136,7 @@ class TravelerVerificationApiTest extends TestCase
     public function test_register_can_link_an_existing_advertisement(): void
     {
         $user = $this->makeUser();
-        $advertisement = Advertisement::factory()->create();
+        $advertisement = Advertisement::factory()->for($user)->traveler()->create();
 
         $data = $this->baseData();
         $data['advertisement_id'] = $advertisement->id;
@@ -145,6 +145,40 @@ class TravelerVerificationApiTest extends TestCase
 
         $response->assertStatus(201);
         $response->assertJsonPath('data.advertisement_id', $advertisement->id);
+    }
+
+    /**
+     * Security rule: advertisement_id must never be trusted from the
+     * client without an ownership check — this is what
+     * AdvertisementEligibilityService::ensureTravelerApprovable() later
+     * relies on as the sole per-advertisement authorization boundary.
+     */
+    public function test_register_rejects_an_advertisement_belonging_to_another_user(): void
+    {
+        $user = $this->makeUser();
+        $otherUsersAdvertisement = Advertisement::factory()->traveler()->create();
+
+        $data = $this->baseData();
+        $data['advertisement_id'] = $otherUsersAdvertisement->id;
+
+        $response = $this->asUser($user)->postJson('/api/v1/traveler-verifications', $data);
+
+        $response->assertStatus(500);
+        $this->assertDatabaseMissing('traveler_verifications', ['user_id' => $user->id]);
+    }
+
+    public function test_register_rejects_an_advertisement_that_is_not_type_traveler(): void
+    {
+        $user = $this->makeUser();
+        $cargoAdvertisement = Advertisement::factory()->for($user)->cargo()->create();
+
+        $data = $this->baseData();
+        $data['advertisement_id'] = $cargoAdvertisement->id;
+
+        $response = $this->asUser($user)->postJson('/api/v1/traveler-verifications', $data);
+
+        $response->assertStatus(500);
+        $this->assertDatabaseMissing('traveler_verifications', ['user_id' => $user->id]);
     }
 
     public function test_register_ignores_submitted_status_and_uses_authenticated_actor(): void
