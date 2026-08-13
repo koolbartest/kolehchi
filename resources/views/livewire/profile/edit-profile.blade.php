@@ -12,78 +12,16 @@
      همان تکنیک Full-bleed تأییدشدهٔ Hero/Footer صفحهٔ Landing برای هویت
      تیره/طلایی سراسری این صفحه (بدون دست‌زدن به layouts/app.blade.php یا
      x-card مشترک — رجوع به دور اول بازطراحی برای توضیح کامل چرا). --}}
-@php
-    $currentUser = auth()->user();
-    $currentAvatarPath = $currentUser->profile?->avatar_path;
-    // تعریف واحد «آگهی معتبر/منتشرشده» — دقیقاً همان Scope موجود
-    // Advertisement::scopePubliclyVisible() که AdvertisementQueryService
-    // هم برای «قابل‌مشاهده برای عموم» استفاده می‌کند (status=published و
-    // منقضی‌نشده)؛ هیچ وضعیت تازه‌ای اینجا حدس زده نشده.
-    $publishedAdCount = \App\Models\Advertisement::ownedBy($currentUser->id)->publiclyVisible()->count();
-    // فرمت ماه+سال خوانا و هماهنگ با زبان فعلی برنامه (نه عدد خام
-    // «۰۷-۲۰۲۶») — از همان قابلیت ترجمهٔ محلی خودِ Carbon استفاده شده
-    // (locale()->translatedFormat())، بدون افزودن هیچ Dependency تازه‌ای
-    // برای تقویم جلالی (این پروژه هیچ‌جا از تقویم جلالی استفاده نمی‌کند).
-    $joinDate = $currentUser->created_at->locale(app()->getLocale())->translatedFormat('F Y');
-    // نشان‌های سیستمی — هرگز توسط کاربر انتخاب/ویرایش نمی‌شوند، فقط از
-    // App\Services\UserBadgeService (منبع حقیقت واحد، قابل بازاستفاده
-    // توسط وب/API/تلگرام/اپ آینده) خوانده می‌شوند. حداکثر همین سه شناسه
-    // فعلاً وجود دارند، پس محدودیت «حداکثر ۳ نشان» به‌طور طبیعی برقرار است.
-    $badges = app(\App\Services\UserBadgeService::class)->badgesFor($currentUser);
-    $badgeMeta = [
-        \App\Services\UserBadgeService::TRIP_APPROVED_TRAVELER => ['label' => __('profile.badge_trip_approved_traveler'), 'icon' => 'shield-check'],
-        \App\Services\UserBadgeService::VETERAN_MEMBER => ['label' => __('profile.badge_veteran_member'), 'icon' => 'calendar'],
-        \App\Services\UserBadgeService::ACTIVE_MEMBER => ['label' => __('profile.badge_active_member'), 'icon' => 'archive-box'],
-    ];
-@endphp
 <div
     x-data="{ fileName: null }"
     class="-mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4"
 >
     <div class="max-w-[800px] mx-auto px-4 md:px-6 pt-6 md:pt-8">
-        {{-- Mini-hero — آواتار + نام، سپس سه کارت آماری فشرده (وضعیت
-             حساب/تعداد آگهی منتشرشده/تاریخ عضویت) به‌جای متن درون‌خطی
-             ریز قبلی — همان الگوی بصری Hero صفحهٔ اصلی در ابعاد کوچک‌تر. --}}
-        <div class="flex items-center gap-4 mb-4">
-            <div class="w-16 h-16 rounded-full overflow-hidden bg-navy-surface-2 border-2 border-gold/40 shrink-0 flex items-center justify-center">
-                @if($currentAvatarPath)
-                    <img src="{{ asset('storage/'.$currentAvatarPath) }}" alt="" class="w-full h-full object-cover">
-                @else
-                    <x-heroicon-o-user class="w-8 h-8 text-gold" aria-hidden="true" />
-                @endif
-            </div>
-            <div class="min-w-0">
-                <h1 class="text-h2 font-bold text-cream truncate">{{ $currentUser->name }}</h1>
-                @if(count($badges))
-                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        @foreach($badges as $badge)
-                            <span class="inline-flex items-center gap-1 rounded-full bg-navy-surface-2 border border-gold/30 text-gold px-2 py-0.5 text-caption font-medium">
-                                <x-dynamic-component :component="'heroicon-o-'.$badgeMeta[$badge]['icon']" class="w-3 h-3 shrink-0" aria-hidden="true" />
-                                {{ $badgeMeta[$badge]['label'] }}
-                            </span>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
-            <div class="flex flex-col items-center gap-1 rounded-xl bg-navy-surface-2 border border-navy-border px-2 py-3 text-center">
-                <x-heroicon-o-shield-check class="w-4 h-4 text-gold" aria-hidden="true" />
-                <span class="text-small font-semibold text-cream truncate w-full">{{ __('common.status_'.$currentUser->status) }}</span>
-                <span class="text-caption text-cream-muted">{{ __('profile.stat_status_label') }}</span>
-            </div>
-            <div class="flex flex-col items-center gap-1 rounded-xl bg-navy-surface-2 border border-navy-border px-2 py-3 text-center">
-                <x-heroicon-o-archive-box class="w-4 h-4 text-gold" aria-hidden="true" />
-                <span class="text-small font-semibold text-cream">{{ $publishedAdCount }}</span>
-                <span class="text-caption text-cream-muted">{{ __('profile.stat_ads_label') }}</span>
-            </div>
-            <div class="flex flex-col items-center gap-1 rounded-xl bg-navy-surface-2 border border-navy-border px-2 py-3 text-center">
-                <x-heroicon-o-calendar class="w-4 h-4 text-gold" aria-hidden="true" />
-                <span class="text-small font-semibold text-cream truncate w-full">{{ $joinDate }}</span>
-                <span class="text-caption text-cream-muted">{{ __('profile.stat_joined_label') }}</span>
-            </div>
-        </div>
+        {{-- نمای فشردهٔ کاربر — اکنون از Partial مشترک با داشبورد می‌آید
+             (resources/views/partials/profile-mini-hero.blade.php) تا این
+             دو صفحه هرگز از هم واگرا نشوند. محتوا/رفتار دقیقاً همان چیزی
+             است که قبلاً مستقیماً همین‌جا نوشته شده بود. --}}
+        @include('partials.profile-mini-hero')
 
         {{-- پیام موفقیت — همان رویداد profile-saved بدون تغییر از
              EditProfile::save() ارسال می‌شود. --}}

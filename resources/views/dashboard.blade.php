@@ -1,14 +1,17 @@
+{{-- بازطراحی داشبورد — همان زبان بصری تیره/طلایی Landing/صفحهٔ پروفایل،
+     با دقیقاً همان تکنیک Full-bleed تأییدشده (بدون دست‌زدن به
+     layouts/app.blade.php). نمای فشردهٔ کاربر (آواتار/نام/نشان‌ها/وضعیت
+     تلگرام/آمار) از همان Partial مشترک صفحهٔ پروفایل می‌آید
+     (resources/views/partials/profile-mini-hero.blade.php) تا این دو
+     صفحه هرگز از هم واگرا نشوند — هیچ Query/محاسبه‌ای دوبار نوشته نشده.
+
+     خط قبلی «ایمیل تأیید شده: بله» عمداً حذف شده — طبق درخواست صریح: این
+     مسیر همیشه پشت Middleware «verified» است (routes/web.php)، پس آن
+     مقدار همیشه «بله» بود و هیچ اطلاعات واقعی اضافه نمی‌کرد، فقط شلوغی
+     بصری. خودِ جریان تأیید ایمیل/Middleware کاملاً دست‌نخورده باقی مانده؛
+     فقط این خط نمایشی حذف شده — نه چیز دیگری. --}}
 @component('layouts.app', ['title' => __('common.nav_dashboard')])
     @php
-        $user = auth()->user();
-
-        $statusStyles = match ($user->status) {
-            \App\Models\User::STATUS_ACTIVE => 'bg-success-surface text-success',
-            \App\Models\User::STATUS_SUSPENDED => 'bg-warning-surface text-warning',
-            \App\Models\User::STATUS_BANNED => 'bg-danger-surface text-danger',
-            default => 'bg-info-surface text-info',
-        };
-
         $quickLinks = [
             ['route' => 'advertisements.mine', 'label' => __('common.nav_my_advertisements'), 'icon' => 'archive-box'],
             ['route' => 'traveler-verifications.mine', 'label' => __('common.nav_my_traveler_verifications'), 'icon' => 'identification'],
@@ -18,56 +21,84 @@
             ['route' => 'profile.edit', 'label' => __('common.nav_profile'), 'icon' => 'user-circle'],
         ];
     @endphp
+    <div class="relative isolate overflow-hidden min-h-screen -mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
+        {{-- پس‌زمینهٔ بسیار کم‌رنگ — همان تصویر ترکیبی تأییدشدهٔ Hero صفحهٔ
+             اصلی (کره/مسیر پرواز/چمدان)، هیچ Asset تازه/Stock اضافه
+             نشده. شدت تصویر (opacity-[0.34]) و کدورت لایهٔ گرادیان روی
+             آن به‌گونه‌ای تنظیم شده‌اند که کره/هواپیما/چمدان در نگاه اول
+             واقعاً قابل‌تشخیص باشند، با کاهش اشباع رنگ جزئی (نه grayscale
+             کامل قبلی) تا رنگ‌های گرم طلایی کمی همچنان دیده شوند،
+             نه این‌که خودش کانون توجه شود؛ یک لایهٔ گرادیان تیرهٔ همان
+             پالت ناوی/Void روی آن (با کدورت بالا) خوانایی کارت‌ها/متن را
+             تضمین می‌کند. aria-hidden چون کاملاً تزئینی است. --}}
+        <div
+            class="absolute inset-0 -z-10 bg-cover bg-center bg-no-repeat opacity-[0.34] grayscale-[60%]"
+            style="background-image: url('{{ asset('images/landing/reference/hero-composite.jpg') }}')"
+            aria-hidden="true"
+        ></div>
+        <div class="absolute inset-0 -z-10 bg-gradient-to-br from-navy-surface/76 via-void/64 to-void/76" aria-hidden="true"></div>
 
-    <h1 class="text-h2 font-bold mb-6">{{ __('common.welcome', ['name' => $user->name]) }}</h1>
+        <div class="relative max-w-[800px] mx-auto px-4 md:px-6 pt-6 md:pt-8">
+            @include('partials.profile-mini-hero')
 
-    <div class="space-y-6">
-        <x-card>
-            <x-slot:header>
-                <h2 class="text-small font-semibold text-text-muted uppercase tracking-wide">
-                    {{ __('common.dashboard_account_heading') }}
-                </h2>
-            </x-slot:header>
+            {{-- اقدام اصلی — ثبت آگهی جدید، با همان استایل CTA طلایی
+                 اصلی صفحهٔ Landing؛ محتمل‌ترین اقدام یک کاربر بازگشته،
+                 پس وزن بصری مستقل خودش را دارد، نه فقط یک کاشی دیگر در
+                 شبکه. --}}
+            <a
+                href="{{ route('advertisements.create') }}"
+                wire:navigate
+                class="flex items-center justify-center gap-2 w-full min-h-11 bg-gold text-void rounded-lg px-6 py-3 font-medium hover:bg-gold-dark transition-colors mb-6"
+            >
+                <x-heroicon-o-plus-circle class="w-4 h-4" aria-hidden="true" />
+                {{ __('common.nav_create_advertisement') }}
+            </a>
 
-            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <dt class="text-caption text-text-muted">{{ __('common.account_status_label') }}</dt>
-                    <dd class="mt-1">
-                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-small font-medium {{ $statusStyles }}">
-                            {{ __('common.status_'.$user->status) }}
-                        </span>
-                    </dd>
-                </div>
-                <div>
-                    <dt class="text-caption text-text-muted">{{ __('common.email_verified_label') }}</dt>
-                    <dd class="mt-1 text-body font-medium text-text">
-                        {{ $user->hasVerifiedEmail() ? __('common.yes') : __('common.no') }}
-                    </dd>
-                </div>
-            </dl>
-        </x-card>
+            {{-- حساب و امنیت — همان الگوی کارت‌های اقدام صفحهٔ پروفایل
+                 (رمز عبور/تلگرام)، بدون تکرار منطق: filled() همان تک‌خط
+                 ساده‌ای است که EditProfile::mount() هم برای تشخیص
+                 اتصال تلگرام استفاده می‌کند. --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                <a
+                    href="{{ route('profile.password') }}"
+                    wire:navigate
+                    class="flex items-center gap-3 rounded-xl bg-navy-surface border border-navy-border p-3 hover:border-gold transition-colors"
+                >
+                    <span class="flex items-center justify-center w-9 h-9 rounded-full bg-navy-surface-2 text-gold shrink-0">
+                        <x-heroicon-o-lock-closed class="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span class="text-small font-medium text-cream">{{ __('profile.change_password_title') }}</span>
+                </a>
+                <a
+                    href="{{ route('profile.telegram') }}"
+                    wire:navigate
+                    class="flex items-center gap-3 rounded-xl bg-navy-surface border border-navy-border p-3 hover:border-gold transition-colors"
+                >
+                    <span class="flex items-center justify-center w-9 h-9 rounded-full bg-navy-surface-2 text-gold shrink-0">
+                        <x-heroicon-o-paper-airplane class="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span class="text-small font-medium text-cream">
+                        {{ filled(auth()->user()->telegram_user_id) ? __('profile.telegram_manage_action') : __('profile.telegram_connect_button') }}
+                    </span>
+                </a>
+            </div>
 
-        <section aria-labelledby="dashboard-quick-actions-heading">
-            <h2 id="dashboard-quick-actions-heading" class="text-small font-semibold text-text-muted uppercase tracking-wide mb-3">
-                {{ __('common.dashboard_quick_actions_heading') }}
-            </h2>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {{-- شبکهٔ ویژگی‌های اصلی — همان شش مقصد قبلی، فقط بازطراحی
+                 بصری؛ هیچ Route/رفتار تازه‌ای اضافه نشده. --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 @foreach ($quickLinks as $link)
                     <a
                         href="{{ route($link['route']) }}"
                         wire:navigate
-                        class="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
+                        class="flex items-center gap-3 rounded-xl bg-navy-surface-2 border border-navy-border p-3 hover:border-gold transition-colors"
                     >
-                        <x-card padding="sm" class="h-full flex items-center gap-3 hover:border-brand-red transition-colors">
-                            <span class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-surface-alt text-brand-red">
-                                <x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="w-5 h-5" aria-hidden="true" />
-                            </span>
-                            <span class="text-small font-medium text-text">{{ $link['label'] }}</span>
-                        </x-card>
+                        <span class="flex items-center justify-center w-9 h-9 rounded-full bg-navy-surface text-gold shrink-0">
+                            <x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <span class="text-small font-medium text-cream">{{ $link['label'] }}</span>
                     </a>
                 @endforeach
             </div>
-        </section>
+        </div>
     </div>
 @endcomponent
