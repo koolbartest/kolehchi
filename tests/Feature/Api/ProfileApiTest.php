@@ -46,7 +46,6 @@ class ProfileApiTest extends TestCase
                 'display_name' => 'کاربر جدید',
                 'city' => 'Vancouver',
                 'country_code' => 'CA',
-                'phone' => '+16045550111',
             ]);
 
         $response->assertOk();
@@ -55,19 +54,75 @@ class ProfileApiTest extends TestCase
             'display_name' => 'کاربر جدید',
             'city' => 'Vancouver',
         ]);
-        $this->assertSame('+16045550111', $user->fresh()->phone);
+    }
+
+    public function test_update_profile_saves_optional_address(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('user');
+        Profile::factory()->create(['user_id' => $user->id]);
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/profile', [
+                'display_name' => 'کاربر',
+                'address' => '123 Main St, Unit 4',
+            ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $user->id,
+            'address' => '123 Main St, Unit 4',
+        ]);
     }
 
     /**
-     * اگر نوشتن Profile (مرحله دوم Transaction) شکست بخورد، تغییرات User
-     * (مرحله اول، مثل Phone) هم باید Rollback شوند — نه این‌که User
-     * به‌روزرسانی‌شده باقی بماند در حالی که Profile به‌روزرسانی نشده است.
+     * قرارداد محصول تازه: email/phone فیلدهای امنیتی/هویتی حساب‌اند —
+     * این Endpoint دیگر هیچ‌گاه آن‌ها را نمی‌پذیرد. اگر یک Client صریحاً
+     * phone/email را در بدنهٔ درخواست بفرستد، باید با خطای Validation رد
+     * شود، نه این‌که بی‌صدا نادیده گرفته یا اعمال شود.
      */
-    public function test_update_profile_rolls_back_user_changes_when_transaction_fails(): void
+    public function test_update_profile_rejects_a_submitted_phone_change(): void
+    {
+        $user = User::factory()->create(['phone' => '+16045550100']);
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/profile', [
+                'display_name' => 'کاربر',
+                'phone' => '+16045559999',
+            ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['error' => ['fields' => ['phone']]]);
+        $this->assertSame('+16045550100', $user->fresh()->phone, 'Phone نباید تغییر کرده باشد.');
+    }
+
+    public function test_update_profile_rejects_a_submitted_email_change(): void
+    {
+        $user = User::factory()->create(['email' => 'original@example.test']);
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->patchJson('/api/v1/me/profile', [
+                'display_name' => 'کاربر',
+                'email' => 'changed@example.test',
+            ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonStructure(['error' => ['fields' => ['email']]]);
+        $this->assertSame('original@example.test', $user->fresh()->email, 'Email نباید تغییر کرده باشد.');
+    }
+
+    /**
+     * اگر نوشتن Profile (تنها نوشتن این Endpoint اکنون، چون phone/email
+     * دیگر اینجا نوشته نمی‌شوند) شکست بخورد، هیچ تغییری نباید اعمال شده
+     * باقی بماند.
+     */
+    public function test_update_profile_rolls_back_when_transaction_fails(): void
     {
         $this->withoutExceptionHandling();
 
-        $user = User::factory()->create(['phone' => null]);
+        $user = User::factory()->create();
         $user->assignRole('user');
         Profile::factory()->create(['user_id' => $user->id, 'display_name' => 'نام قبلی']);
 
@@ -81,14 +136,12 @@ class ProfileApiTest extends TestCase
             $this->withHeaders($this->authHeader($user))
                 ->patchJson('/api/v1/me/profile', [
                     'display_name' => 'نام جدید',
-                    'phone' => '+16045550122',
                 ]);
         } catch (\Throwable $e) {
             $thrown = $e;
         }
 
         $this->assertInstanceOf(\RuntimeException::class, $thrown);
-        $this->assertNull($user->fresh()->phone, 'Phone نباید تغییر کرده باشد چون Transaction Rollback شد.');
         $this->assertSame(
             'نام قبلی',
             Profile::where('user_id', $user->id)->firstOrFail()->display_name
@@ -204,41 +257,39 @@ class ProfileApiTest extends TestCase
      * دیتابیس/فایل، دقیقاً برعکس سناریوی Orphan File).
      */
     /**
-     * Phase 20 Hardening، مورد ۴B: قبلاً /me/profile، /me/privacy و
-     * /me/avatar بیرون از Middleware account.active بودند — Token معتبر
-     * یک کاربر Suspended/Banned می‌توانست phone را null کند و بدین ترتیب
-     * Uniqueness (phone_hash) را دور بزند و با یک حساب تازه دوباره ثبت‌نام
-     * کند. این تست تأیید می‌کند نوشتن روی این مسیرها اکنون برای حساب
-     * غیرفعال رد می‌شود، در حالی که GET /me (صرفاً مشاهده) همچنان کار می‌کند.
+     * Phase 20 Hardening، مورد ۴B: /me/profile، /me/privacy و /me/avatar
+     * پشت Middleware account.active هستند — Token معتبر یک کاربر
+     * Suspended/Banned هم برای نوشتن روی این مسیرها رد می‌شود، در حالی که
+     * GET /me (صرفاً مشاهده) همچنان کار می‌کند. توجه: تلاش قدیمی «Phone را
+     * null کردن برای دور زدن Uniqueness» که این تست قبلاً می‌سنجید اکنون
+     * برای **همهٔ** کاربران (نه فقط Suspended/Banned) ساختاری غیرممکن است،
+     * چون phone دیگر اصلاً بخشی از این Endpoint نیست (رجوع به
+     * test_update_profile_rejects_a_submitted_phone_change).
      */
     public function test_suspended_user_cannot_update_profile(): void
     {
-        $user = User::factory()->suspended()->create(['phone' => '+16045550199']);
+        $user = User::factory()->suspended()->create();
         $user->assignRole('user');
 
         $response = $this->withHeaders($this->authHeader($user))
             ->patchJson('/api/v1/me/profile', [
                 'display_name' => 'تلاش برای دور زدن',
-                'phone' => null,
             ]);
 
         $response->assertStatus(403);
-        $this->assertSame('+16045550199', $user->fresh()->phone, 'Phone نباید حذف شده باشد.');
     }
 
     public function test_banned_user_cannot_update_profile(): void
     {
-        $user = User::factory()->banned()->create(['phone' => '+16045550188']);
+        $user = User::factory()->banned()->create();
         $user->assignRole('user');
 
         $response = $this->withHeaders($this->authHeader($user))
             ->patchJson('/api/v1/me/profile', [
                 'display_name' => 'تلاش برای دور زدن',
-                'phone' => null,
             ]);
 
         $response->assertStatus(403);
-        $this->assertSame('+16045550188', $user->fresh()->phone, 'Phone نباید حذف شده باشد.');
     }
 
     public function test_suspended_user_cannot_update_privacy(): void
@@ -249,8 +300,7 @@ class ProfileApiTest extends TestCase
         $response = $this->withHeaders($this->authHeader($user))
             ->patchJson('/api/v1/me/privacy', [
                 'show_phone' => true,
-                'show_telegram' => true,
-                'contact_preference' => 'both',
+                'show_email' => true,
             ]);
 
         $response->assertStatus(403);
@@ -280,6 +330,46 @@ class ProfileApiTest extends TestCase
         $this->withHeaders($this->authHeader($user))
             ->getJson('/api/v1/me')
             ->assertOk();
+    }
+
+    /**
+     * قرارداد محصول تازه: GET /me دیگر telegram_username/telegram_user_id
+     * خام را افشا نمی‌کند — فقط یک وضعیت فشردهٔ متصل/غیرمتصل، با همان
+     * منطق سمت وب (App\Http\Livewire\Profile\EditProfile::mount()).
+     */
+    public function test_get_me_does_not_expose_raw_telegram_identity_fields(): void
+    {
+        $user = User::factory()->create(['telegram_username' => 'someone', 'telegram_user_id' => 123456789]);
+        $user->assignRole('user');
+
+        $response = $this->withHeaders($this->authHeader($user))
+            ->getJson('/api/v1/me');
+
+        $response->assertOk();
+        $response->assertJsonMissingPath('data.telegram_username');
+        $response->assertJsonMissingPath('data.telegram_user_id');
+    }
+
+    public function test_get_me_reports_telegram_connected_false_when_not_linked(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => null]);
+        $user->assignRole('user');
+
+        $this->withHeaders($this->authHeader($user))
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.telegram_connected', false);
+    }
+
+    public function test_get_me_reports_telegram_connected_true_when_linked(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => 123456789]);
+        $user->assignRole('user');
+
+        $this->withHeaders($this->authHeader($user))
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.telegram_connected', true);
     }
 
     public function test_delete_avatar_keeps_file_on_disk_when_database_update_fails(): void

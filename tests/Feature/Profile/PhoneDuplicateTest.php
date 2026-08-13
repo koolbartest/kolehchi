@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Profile;
 
-use App\Http\Livewire\Profile\EditProfile;
-use App\Models\Profile;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,42 +81,10 @@ class PhoneDuplicateTest extends TestCase
             ->assertHasErrors(['phone']);
     }
 
-    public function test_profile_update_rejects_duplicate_phone_with_clear_persian_message(): void
-    {
-        $existing = User::factory()->create();
-        $existing->phone = '6045550199';
-        $existing->save();
-
-        $user = User::factory()->create();
-        $user->assignRole('user');
-        Profile::factory()->create(['user_id' => $user->id]);
-
-        $result = Livewire::actingAs($user)
-            ->test(EditProfile::class)
-            ->set('display_name', $user->name)
-            ->set('phone', '(604) 555-0199')
-            ->call('save');
-
-        $result->assertHasErrors(['phone']);
-        $this->assertEquals(
-            __('profile.phone_duplicate'),
-            $result->errors()->first('phone')
-        );
-    }
-
-    public function test_user_can_update_own_phone_to_same_value_without_duplicate_error(): void
-    {
-        $user = User::factory()->create();
-        $user->assignRole('user');
-        $user->phone = '6045550199';
-        $user->save();
-        Profile::factory()->create(['user_id' => $user->id]);
-
-        Livewire::actingAs($user)
-            ->test(EditProfile::class)
-            ->set('display_name', $user->name)
-            ->set('phone', '604-555-0199') // همان شماره، فرمت متفاوت
-            ->call('save')
-            ->assertHasNoErrors();
-    }
+    // نکته: دو تست قبلی این فایل («profile update rejects duplicate
+    // phone»/«user can update own phone to same value») حذف شدند — طبق
+    // قرارداد محصول تازه، phone دیگر از طریق EditProfile::save() اصلاً
+    // قابل‌ویرایش نیست (Locked)، پس UniquePhoneNumber دیگر در آن مسیر
+    // فراخوانی نمی‌شود. اعتبارسنجی تکراری‌بودن Phone همچنان در لحظهٔ
+    // Register واقعی است — همان‌طور که سه تست بالا پوشش می‌دهند.
 }

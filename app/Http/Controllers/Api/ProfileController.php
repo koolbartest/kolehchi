@@ -4,12 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
-use App\Rules\UniquePhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -17,6 +15,13 @@ class ProfileController extends Controller
 
     private const ALLOWED_AVATAR_TYPES = ['jpeg', 'jpg', 'png', 'webp'];
 
+    /**
+     * Contact-disclosure redesign: raw telegram_username/telegram_user_id
+     * are no longer exposed here — Telegram identity is not part of the
+     * normal Profile/account surface, only a connected/not-connected
+     * status (same signal already used on the Web side, see
+     * App\Http\Livewire\Profile\EditProfile::mount()).
+     */
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->load('profile');
@@ -26,8 +31,7 @@ class ProfileController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
-            'telegram_username' => $user->telegram_username,
-            'telegram_user_id' => $user->telegram_user_id,
+            'telegram_connected' => filled($user->telegram_user_id),
             'status' => $user->status,
             'email_verified' => $user->hasVerifiedEmail(),
             'profile' => $user->profile,
@@ -35,13 +39,19 @@ class ProfileController extends Controller
     }
 
     /**
-     * رفع اشکال Revision 4 مورد ۴: قبلاً `$user->save()` و
-     * `$user->profile()->updateOrCreate()` دو نوشتن جدا و غیر-اتمی روی
-     * دیتابیس بودند — اگر نوشتن دوم شکست می‌خورد، تغییرات User (مثلاً
-     * Phone/Telegram) بدون Rollback ذخیره‌شده باقی می‌ماند در حالی که
-     * Profile به‌روزرسانی نشده بود (وضعیت ناهم‌خوان). اکنون هر دو نوشتن
-     * داخل یک DB::transaction() اتمی هستند: یا هر دو ذخیره می‌شوند یا
-     * هیچ‌کدام. الگوی معادل نسخه وب: App\Http\Livewire\Profile\EditProfile::save().
+     * Contact-disclosure redesign: email and phone are registered
+     * security/identity fields and are never accepted by this endpoint —
+     * 'prohibited' rejects the request with a validation error if a
+     * client explicitly submits either (rather than silently accepting or
+     * silently dropping them), matching the exact same contract enforced
+     * on the Web side by App\Http\Livewire\Profile\EditProfile's
+     * #[Locked] phone/email properties. Telegram username/id are likewise
+     * no longer editable through normal profile editing — only the
+     * separate verified App\Services\Telegram\TelegramLinkService flow
+     * may write them.
+     *
+     * Only the Profile row is written now (no more $user->save()) since
+     * nothing on the User model is touched by this endpoint anymore.
      */
     public function updateProfile(Request $request): JsonResponse
     {
@@ -52,42 +62,38 @@ class ProfileController extends Controller
             'bio' => ['nullable', 'string', 'max:500'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'city' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:32', new UniquePhoneNumber($user->id)],
-            'telegram_username' => [
-                'nullable', 'string', 'max:32', 'regex:/^[a-zA-Z0-9_]{5,32}$/',
-                Rule::unique('users', 'telegram_username')->ignore($user->id),
-            ],
-            'telegram_user_id' => [
-                'nullable', 'integer', 'digits_between:5,15',
-                Rule::unique('users', 'telegram_user_id')->ignore($user->id),
-            ],
+            'address' => ['nullable', 'string', 'max:500'],
+            'phone' => ['prohibited'],
+            'email' => ['prohibited'],
         ]);
 
         DB::transaction(function () use ($user, $validated) {
-            $user->phone = $validated['phone'] ?? null;
-            $user->telegram_username = $validated['telegram_username'] ?? null;
-            $user->telegram_user_id = $validated['telegram_user_id'] ?? null;
-            $user->save();
-
             $user->profile()->updateOrCreate(['user_id' => $user->id], [
                 'display_name' => $validated['display_name'],
                 'bio' => $validated['bio'] ?? null,
                 'country_code' => $validated['country_code'] ?? null,
                 'city' => $validated['city'] ?? null,
+                'address' => $validated['address'] ?? null,
             ]);
         });
 
         return $this->success($user->fresh('profile'));
     }
 
+    /**
+     * Contact-disclosure redesign: show_email replaces show_telegram as
+     * the second independent disclosure gate (alongside show_phone);
+     * contact_preference is no longer accepted here. show_telegram and
+     * contact_preference remain dormant columns on profiles for backward
+     * compatibility — this endpoint simply never writes them anymore.
+     */
     public function updatePrivacy(Request $request): JsonResponse
     {
         $user = $request->user();
 
         $validated = $request->validate([
             'show_phone' => ['required', 'boolean'],
-            'show_telegram' => ['required', 'boolean'],
-            'contact_preference' => ['required', Rule::in(['telegram', 'phone', 'both'])],
+            'show_email' => ['required', 'boolean'],
         ]);
 
         $user->profile()->updateOrCreate(

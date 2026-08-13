@@ -22,8 +22,10 @@ class Profile extends Model
         'bio',
         'country_code',
         'city',
+        'address',
         'show_phone',
         'show_telegram',
+        'show_email',
         'contact_preference',
     ];
 
@@ -32,6 +34,7 @@ class Profile extends Model
         return [
             'show_phone' => 'boolean',
             'show_telegram' => 'boolean',
+            'show_email' => 'boolean',
         ];
     }
 

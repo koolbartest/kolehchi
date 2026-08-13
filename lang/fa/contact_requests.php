@@ -53,5 +53,6 @@ return [
     'contact_details_title' => 'اطلاعات تماس',
     'contact_phone_label' => 'تلفن',
     'contact_telegram_label' => 'تلگرام',
+    'contact_email_label' => 'ایمیل',
     'no_contact_method_available' => 'صاحب آگهی هیچ روش تماسی را برای این درخواست در دسترس قرار نداده است.',
 ];

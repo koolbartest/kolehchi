@@ -28,22 +28,44 @@ class PrivacySettingsTest extends TestCase
     {
         $user = User::factory()->create();
         $user->assignRole('user');
-        Profile::factory()->create(['user_id' => $user->id, 'show_phone' => false, 'show_telegram' => true]);
+        Profile::factory()->create(['user_id' => $user->id, 'show_phone' => false, 'show_email' => false]);
 
         Livewire::actingAs($user)
             ->test(EditProfile::class)
             ->set('display_name', $user->name)
             ->set('show_phone', true)
-            ->set('show_telegram', false)
-            ->set('contact_preference', 'phone')
+            ->set('show_email', true)
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('profiles', [
             'user_id' => $user->id,
             'show_phone' => true,
-            'show_telegram' => false,
-            'contact_preference' => 'phone',
+            'show_email' => true,
+        ]);
+    }
+
+    /**
+     * قرارداد محصول تازه: show_phone/show_email مستقل از هم عمل می‌کنند —
+     * روشن‌کردن یکی نباید دیگری را تحت تأثیر قرار دهد.
+     */
+    public function test_show_phone_and_show_email_are_independent(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('user');
+        Profile::factory()->create(['user_id' => $user->id, 'show_phone' => false, 'show_email' => false]);
+
+        Livewire::actingAs($user)
+            ->test(EditProfile::class)
+            ->set('display_name', $user->name)
+            ->set('show_phone', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $user->id,
+            'show_phone' => true,
+            'show_email' => false,
         ]);
     }
 }

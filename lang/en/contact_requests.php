@@ -57,5 +57,6 @@ return [
     'contact_details_title' => 'Contact details',
     'contact_phone_label' => 'Phone',
     'contact_telegram_label' => 'Telegram',
+    'contact_email_label' => 'Email',
     'no_contact_method_available' => 'The advertisement owner has not made a contact method available for this request.',
 ];

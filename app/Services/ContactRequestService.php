@@ -6,7 +6,6 @@ use App\Enums\ContactRequestStatus;
 use App\Exceptions\ContactRequest\ContactRequestException;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
-use App\Models\Profile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -254,17 +253,18 @@ class ContactRequestService
      * permitted contact details. Requester-only, accepted-only (enforced
      * by ContactRequestPolicy::viewContactDetails(), not here). The owner
      * is never granted a new access path by this method — they continue
-     * to see their own phone/Telegram on their own profile page
+     * to see their own phone/email on their own profile page
      * (App\Http\Livewire\Profile\EditProfile) exactly as before.
      *
-     * Disclosure honours the owner's own Profile privacy preference
-     * (show_phone/show_telegram/contact_preference — stored since Phase 1
-     * but never consumed by anything until now): a channel is only ever
-     * returned if the owner both switched that channel on AND selected it
-     * in contact_preference AND actually has a value for it. This is
-     * deliberately conservative — if the two settings ever disagree
-     * (e.g. contact_preference says 'phone' but show_phone is somehow
-     * false), nothing is disclosed for that channel rather than guessing.
+     * Contact-disclosure redesign: each channel is now gated by its own
+     * single independent flag — show_phone for phone, show_email for
+     * email — with no contact_preference AND-gate anymore. Telegram is no
+     * longer disclosed as contact information at all (Telegram's role in
+     * this product is acquisition/account-linking/notifications only, not
+     * the contact channel released here). show_telegram and
+     * contact_preference remain in the profiles table only for backward
+     * compatibility with old data; this method deliberately never reads
+     * them.
      *
      * No audit log is written for this read — mirrors the rest of this
      * codebase, where only state-changing transitions are audited, never
@@ -272,7 +272,7 @@ class ContactRequestService
      *
      * @throws AuthorizationException when the actor is inactive, is not
      *         the requester, or the request has not been accepted
-     * @return array{phone: ?string, telegram_username: ?string}
+     * @return array{phone: ?string, email: ?string}
      */
     public function releasedContact(User $actor, ContactRequest $contactRequest): array
     {
@@ -285,17 +285,12 @@ class ContactRequestService
         $owner = User::query()->with('profile')->find($contactRequest->owner_id);
         $profile = $owner?->profile;
 
-        $allowPhone = $profile
-            && $profile->show_phone
-            && in_array($profile->contact_preference, [Profile::CONTACT_PHONE, Profile::CONTACT_BOTH], true);
-
-        $allowTelegram = $profile
-            && $profile->show_telegram
-            && in_array($profile->contact_preference, [Profile::CONTACT_TELEGRAM, Profile::CONTACT_BOTH], true);
+        $allowPhone = $profile && $profile->show_phone;
+        $allowEmail = $profile && $profile->show_email;
 
         return [
             'phone' => $allowPhone ? $owner->phone : null,
-            'telegram_username' => $allowTelegram ? $owner->telegram_username : null,
+            'email' => $allowEmail ? $owner->email : null,
         ];
     }
 

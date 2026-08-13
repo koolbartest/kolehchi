@@ -59,13 +59,13 @@
                         <div class="mt-3 pt-3 border-t text-sm">
                             @if(array_key_exists($contactRequest->id, $revealedContacts))
                                 @php($contact = $revealedContacts[$contactRequest->id])
-                                @if($contact['phone'] || $contact['telegram_username'])
+                                @if($contact['phone'] || $contact['email'])
                                     <p class="font-semibold mb-1">{{ __('contact_requests.contact_details_title') }}</p>
                                     @if($contact['phone'])
                                         <p>{{ __('contact_requests.contact_phone_label') }}: {{ $contact['phone'] }}</p>
                                     @endif
-                                    @if($contact['telegram_username'])
-                                        <p>{{ __('contact_requests.contact_telegram_label') }}: {{ '@'.$contact['telegram_username'] }}</p>
+                                    @if($contact['email'])
+                                        <p>{{ __('contact_requests.contact_email_label') }}: {{ $contact['email'] }}</p>
                                     @endif
                                 @else
                                     <p class="text-gray-500">{{ __('contact_requests.no_contact_method_available') }}</p>

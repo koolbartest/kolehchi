@@ -347,33 +347,29 @@ class SentRequestsUiTest extends TestCase
 
     public function test_contact_details_are_not_shown_until_revealed(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['email' => 'owner@example.test']);
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_BOTH,
+            'show_email' => true,
         ]);
         $requester = $this->activeUser();
         $this->acceptedContactRequest($owner, $requester);
 
         Livewire::actingAs($requester)->test(SentRequests::class)
             ->assertDontSee('+16045550100')
-            ->assertDontSeeText('owner_handle');
+            ->assertDontSeeText('owner@example.test');
     }
 
     public function test_requester_can_reveal_contact_details_for_an_accepted_request(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['email' => 'owner@example.test']);
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_BOTH,
+            'show_email' => true,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -382,18 +378,17 @@ class SentRequestsUiTest extends TestCase
             ->call('reveal', $contactRequest->id)
             ->assertHasNoErrors()
             ->assertSee('+16045550100')
-            ->assertSeeText('owner_handle');
+            ->assertSeeText('owner@example.test');
     }
 
     public function test_no_contact_method_shown_when_owner_has_not_enabled_any_method(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['email' => 'owner@example.test']);
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => false,
-            'show_telegram' => false,
+            'show_email' => false,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -403,6 +398,30 @@ class SentRequestsUiTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee(__('contact_requests.no_contact_method_available'))
             ->assertDontSee('+16045550100')
+            ->assertDontSeeText('owner@example.test');
+    }
+
+    /**
+     * قرارداد محصول تازه: Telegram دیگر هیچ‌گاه به‌عنوان اطلاعات تماس
+     * افشا نمی‌شود — حتی اگر ستون قدیمی show_telegram=true باشد.
+     */
+    public function test_telegram_username_is_never_shown_even_when_legacy_show_telegram_is_true(): void
+    {
+        $owner = User::factory()->create();
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_email' => false,
+            'show_telegram' => true,
+            'contact_preference' => Profile::CONTACT_TELEGRAM,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        Livewire::actingAs($requester)->test(SentRequests::class)
+            ->call('reveal', $contactRequest->id)
+            ->assertHasNoErrors()
             ->assertDontSeeText('owner_handle');
     }
 
@@ -431,13 +450,11 @@ class SentRequestsUiTest extends TestCase
 
     public function test_reveal_is_not_blocked_during_maintenance_mode(): void
     {
-        $owner = User::factory()->create();
-        $owner->telegram_username = 'owner_handle';
+        $owner = User::factory()->create(['email' => 'owner@example.test']);
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => false,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_TELEGRAM,
+            'show_email' => true,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -447,6 +464,6 @@ class SentRequestsUiTest extends TestCase
         Livewire::actingAs($requester)->test(SentRequests::class)
             ->call('reveal', $contactRequest->id)
             ->assertHasNoErrors()
-            ->assertSeeText('owner_handle');
+            ->assertSeeText('owner@example.test');
     }
 }

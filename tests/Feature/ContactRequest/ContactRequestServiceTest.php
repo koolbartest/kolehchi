@@ -863,16 +863,15 @@ class ContactRequestServiceTest extends TestCase
     // Disclosure follows the owner's Profile privacy preference
     // -------------------------------------------------------------
 
-    public function test_requester_sees_both_phone_and_telegram_when_owner_allows_both(): void
+    public function test_requester_sees_both_phone_and_email_when_owner_enables_both(): void
     {
         $owner = $this->activeUser();
+        $owner->email = 'owner@example.test';
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_BOTH,
+            'show_email' => true,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -880,19 +879,18 @@ class ContactRequestServiceTest extends TestCase
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
         $this->assertSame('+16045550100', $result['phone']);
-        $this->assertSame('owner_handle', $result['telegram_username']);
+        $this->assertSame('owner@example.test', $result['email']);
     }
 
-    public function test_requester_sees_only_phone_when_preference_is_phone(): void
+    public function test_show_phone_true_and_show_email_false_discloses_only_phone(): void
     {
         $owner = $this->activeUser();
+        $owner->email = 'owner@example.test';
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_PHONE,
+            'show_email' => false,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -900,17 +898,100 @@ class ContactRequestServiceTest extends TestCase
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
         $this->assertSame('+16045550100', $result['phone']);
-        $this->assertNull($result['telegram_username']);
+        $this->assertNull($result['email']);
     }
 
-    public function test_requester_sees_only_telegram_when_preference_is_telegram(): void
+    public function test_show_email_true_and_show_phone_false_discloses_only_email(): void
+    {
+        $owner = $this->activeUser();
+        $owner->email = 'owner@example.test';
+        $owner->phone = '+16045550100';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_email' => true,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertSame('owner@example.test', $result['email']);
+    }
+
+    public function test_show_phone_false_hides_phone(): void
     {
         $owner = $this->activeUser();
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_email' => false,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['email']);
+    }
+
+    public function test_show_email_false_hides_email(): void
+    {
+        $owner = $this->activeUser();
+        $owner->email = 'owner@example.test';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_email' => false,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertNull($result['phone']);
+        $this->assertNull($result['email']);
+    }
+
+    /**
+     * قرارداد محصول تازه: contact_preference دیگر هیچ نقشی در این Gate
+     * ندارد — حتی اگر ستون قدیمی contact_preference مقداری بگذارد که با
+     * show_phone/show_email در تضاد باشد، فقط همان دو Flag تصمیم می‌گیرند.
+     */
+    public function test_contact_preference_column_is_no_longer_consulted(): void
+    {
+        $owner = $this->activeUser();
+        $owner->phone = '+16045550100';
         $owner->save();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
+            'show_email' => false,
+            'contact_preference' => Profile::CONTACT_TELEGRAM,
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertSame('+16045550100', $result['phone']);
+    }
+
+    /**
+     * قرارداد محصول تازه: Telegram دیگر هیچ‌گاه به‌عنوان اطلاعات تماس
+     * افشا نمی‌شود — حتی اگر ستون قدیمی show_telegram=true باشد (داده
+     * قدیمی/Dormant).
+     */
+    public function test_telegram_username_is_never_disclosed_even_when_legacy_show_telegram_is_true(): void
+    {
+        $owner = $this->activeUser();
+        $owner->telegram_username = 'owner_handle';
+        $owner->save();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => false,
+            'show_email' => false,
             'show_telegram' => true,
             'contact_preference' => Profile::CONTACT_TELEGRAM,
         ]);
@@ -919,53 +1000,13 @@ class ContactRequestServiceTest extends TestCase
 
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
-        $this->assertNull($result['phone']);
-        $this->assertSame('owner_handle', $result['telegram_username']);
-    }
-
-    public function test_show_phone_false_hides_phone_even_if_preference_is_phone(): void
-    {
-        $owner = $this->activeUser();
-        $owner->phone = '+16045550100';
-        $owner->save();
-        Profile::factory()->for($owner)->create([
-            'show_phone' => false,
-            'show_telegram' => false,
-            'contact_preference' => Profile::CONTACT_PHONE,
-        ]);
-        $requester = $this->activeUser();
-        $contactRequest = $this->acceptedContactRequest($owner, $requester);
-
-        $result = $this->service()->releasedContact($requester, $contactRequest);
-
-        $this->assertNull($result['phone']);
-        $this->assertNull($result['telegram_username']);
-    }
-
-    public function test_show_telegram_false_hides_telegram_even_if_preference_is_telegram(): void
-    {
-        $owner = $this->activeUser();
-        $owner->telegram_username = 'owner_handle';
-        $owner->save();
-        Profile::factory()->for($owner)->create([
-            'show_phone' => false,
-            'show_telegram' => false,
-            'contact_preference' => Profile::CONTACT_TELEGRAM,
-        ]);
-        $requester = $this->activeUser();
-        $contactRequest = $this->acceptedContactRequest($owner, $requester);
-
-        $result = $this->service()->releasedContact($requester, $contactRequest);
-
-        $this->assertNull($result['phone']);
-        $this->assertNull($result['telegram_username']);
+        $this->assertArrayNotHasKey('telegram_username', $result);
     }
 
     public function test_owner_without_a_profile_discloses_nothing(): void
     {
         $owner = $this->activeUser();
         $owner->phone = '+16045550100';
-        $owner->telegram_username = 'owner_handle';
         $owner->save();
         // Deliberately no Profile row created for $owner.
         $requester = $this->activeUser();
@@ -974,16 +1015,15 @@ class ContactRequestServiceTest extends TestCase
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
         $this->assertNull($result['phone']);
-        $this->assertNull($result['telegram_username']);
+        $this->assertNull($result['email']);
     }
 
-    public function test_owner_with_no_phone_or_telegram_linked_discloses_nothing_even_if_allowed(): void
+    public function test_owner_with_no_phone_linked_discloses_nothing_even_if_allowed(): void
     {
         $owner = $this->activeUser();
         Profile::factory()->for($owner)->create([
             'show_phone' => true,
-            'show_telegram' => true,
-            'contact_preference' => Profile::CONTACT_BOTH,
+            'show_email' => true,
         ]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
@@ -991,19 +1031,39 @@ class ContactRequestServiceTest extends TestCase
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
         $this->assertNull($result['phone']);
-        $this->assertNull($result['telegram_username']);
     }
 
     public function test_released_contact_never_contains_unexpected_fields(): void
     {
         $owner = $this->activeUser();
-        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_email' => true]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
 
         $result = $this->service()->releasedContact($requester, $contactRequest);
 
-        $this->assertSame(['phone', 'telegram_username'], array_keys($result));
+        $this->assertSame(['phone', 'email'], array_keys($result));
+    }
+
+    /**
+     * آدرس اطلاعات خصوصی حساب/پروفایل است — هرگز از طریق افشای درخواست
+     * تماس منتشر نمی‌شود، حتی وقتی هر دو Toggle دیگر روشن‌اند.
+     */
+    public function test_address_is_never_disclosed_through_released_contact(): void
+    {
+        $owner = $this->activeUser();
+        Profile::factory()->for($owner)->create([
+            'show_phone' => true,
+            'show_email' => true,
+            'address' => '123 Private Street, Apt 5',
+        ]);
+        $requester = $this->activeUser();
+        $contactRequest = $this->acceptedContactRequest($owner, $requester);
+
+        $result = $this->service()->releasedContact($requester, $contactRequest);
+
+        $this->assertArrayNotHasKey('address', $result);
+        $this->assertSame(['phone', 'email'], array_keys($result));
     }
 
     // -------------------------------------------------------------
@@ -1088,7 +1148,7 @@ class ContactRequestServiceTest extends TestCase
         Queue::fake();
         Http::fake();
         $owner = $this->activeUser();
-        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_email' => true]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
 
@@ -1303,7 +1363,7 @@ class ContactRequestServiceTest extends TestCase
     public function test_released_contact_is_denied_once_the_owner_blocks_the_requester(): void
     {
         $owner = $this->activeUser();
-        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_email' => true]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
         $this->blockService()->block($owner, $requester);
@@ -1319,7 +1379,7 @@ class ContactRequestServiceTest extends TestCase
     public function test_released_contact_is_denied_once_the_requester_blocks_the_owner(): void
     {
         $owner = $this->activeUser();
-        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_email' => true]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
         $this->blockService()->block($requester, $owner);
@@ -1339,7 +1399,7 @@ class ContactRequestServiceTest extends TestCase
         $owner = $this->activeUser();
         $owner->phone = '+16045550100';
         $owner->save();
-        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_telegram' => true, 'contact_preference' => Profile::CONTACT_BOTH]);
+        Profile::factory()->for($owner)->create(['show_phone' => true, 'show_email' => true]);
         $requester = $this->activeUser();
         $contactRequest = $this->acceptedContactRequest($owner, $requester);
         $this->blockService()->block($owner, $requester);

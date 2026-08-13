@@ -23,6 +23,7 @@ class ProfileFactory extends Factory
             'city' => 'Vancouver',
             'show_phone' => false,
             'show_telegram' => true,
+            'show_email' => false,
             'contact_preference' => 'telegram',
         ];
     }
