@@ -25,6 +25,7 @@ return [
     'pending_listings' => 'Pending Listings',
     'pending_verifications' => 'Pending Verifications',
     'open_reports' => 'Open Reports',
+    'dashboard_oversight_group' => 'Moderation & Review',
 
     'users_title' => 'User Management',
     'search_placeholder' => 'Search name or email',

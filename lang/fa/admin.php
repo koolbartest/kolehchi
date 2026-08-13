@@ -25,6 +25,7 @@ return [
     'pending_listings' => 'آگهی‌های در انتظار بررسی',
     'pending_verifications' => 'احرازهویت‌های در انتظار بررسی',
     'open_reports' => 'گزارش‌های باز',
+    'dashboard_oversight_group' => 'نظارت و بررسی',
 
     'users_title' => 'مدیریت کاربران',
     'search_placeholder' => 'جست‌وجو نام یا ایمیل',
