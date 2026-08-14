@@ -9,12 +9,13 @@
        دست‌نخورده و صرفاً غیرفعال باقی مانده‌اند).
      - Checkbox جدید «نمایش ایمیل».
 
-     همان تکنیک Full-bleed تأییدشدهٔ Hero/Footer صفحهٔ Landing برای هویت
-     تیره/طلایی سراسری این صفحه (بدون دست‌زدن به layouts/app.blade.php یا
-     x-card مشترک — رجوع به دور اول بازطراحی برای توضیح کامل چرا). --}}
+     پس‌زمینه اکنون از layouts/app.blade.php (پوشش سراسری White Overlay)
+     می‌آید — گرادیان تیرهٔ جداگانه‌ای که این Wrapper قبلاً خودش داشت
+     (تکراری با همان پوشش مشترک) حذف شده؛ کلاس‌های Bleed/Margin منفی برای
+     حفظ دقیق فاصله/چیدمان موجود نگه داشته شده‌اند. --}}
 <div
     x-data="{ fileName: null }"
-    class="-mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4"
+    class="-mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4"
 >
     <div class="max-w-[800px] mx-auto px-4 md:px-6 pt-6 md:pt-8">
         {{-- نمای فشردهٔ کاربر — اکنون از Partial مشترک با داشبورد می‌آید

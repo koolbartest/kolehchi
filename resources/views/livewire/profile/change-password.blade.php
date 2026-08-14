@@ -1,17 +1,8 @@
-{{-- بازطراحی صفحهٔ تغییر رمز عبور — همان پس‌زمینهٔ تأییدشدهٔ Dashboard/
-     Profile (تصویر ترکیبی Hero با opacity-[0.34] و grayscale-[60%] +
-     لایهٔ گرادیان ناوی/Void) تا این صفحه هم بخشی از همان اتمسفر تیره/
-     طلایی Kolehchi حس شود، نه یک فرم عمومی جدا از بقیهٔ محصول. منطق/
-     Validation کامپوننت (ChangePassword.php) دست‌نخورده است — فقط
-     Markup تغییر کرده. --}}
-<div class="relative isolate overflow-hidden min-h-screen -mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
-    <div
-        class="absolute inset-0 -z-10 bg-cover bg-center bg-no-repeat opacity-[0.34] grayscale-[60%]"
-        style="background-image: url('{{ asset('images/landing/reference/hero-composite.jpg') }}')"
-        aria-hidden="true"
-    ></div>
-    <div class="absolute inset-0 -z-10 bg-gradient-to-br from-navy-surface/76 via-void/64 to-void/76" aria-hidden="true"></div>
-
+{{-- بازطراحی صفحهٔ تغییر رمز عبور — پس‌زمینه/تصویر Hero اکنون از
+     layouts/app.blade.php (پوشش سراسری White Overlay) می‌آید، دیگر اینجا
+     تکرار نشده. منطق/Validation کامپوننت (ChangePassword.php) دست‌نخورده
+     است — فقط Markup تغییر کرده. --}}
+<div class="relative isolate overflow-hidden min-h-screen -mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
     <div class="relative max-w-md mx-auto px-4 md:px-6 pt-6 md:pt-8">
         <a
             href="{{ route('profile.edit') }}"

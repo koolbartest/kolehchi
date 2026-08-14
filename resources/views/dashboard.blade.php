@@ -21,23 +21,12 @@
             ['route' => 'profile.edit', 'label' => __('common.nav_profile'), 'icon' => 'user-circle'],
         ];
     @endphp
-    <div class="relative isolate overflow-hidden min-h-screen -mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] bg-gradient-to-br from-navy-surface via-void to-void pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
-        {{-- پس‌زمینهٔ بسیار کم‌رنگ — همان تصویر ترکیبی تأییدشدهٔ Hero صفحهٔ
-             اصلی (کره/مسیر پرواز/چمدان)، هیچ Asset تازه/Stock اضافه
-             نشده. شدت تصویر (opacity-[0.34]) و کدورت لایهٔ گرادیان روی
-             آن به‌گونه‌ای تنظیم شده‌اند که کره/هواپیما/چمدان در نگاه اول
-             واقعاً قابل‌تشخیص باشند، با کاهش اشباع رنگ جزئی (نه grayscale
-             کامل قبلی) تا رنگ‌های گرم طلایی کمی همچنان دیده شوند،
-             نه این‌که خودش کانون توجه شود؛ یک لایهٔ گرادیان تیرهٔ همان
-             پالت ناوی/Void روی آن (با کدورت بالا) خوانایی کارت‌ها/متن را
-             تضمین می‌کند. aria-hidden چون کاملاً تزئینی است. --}}
-        <div
-            class="absolute inset-0 -z-10 bg-cover bg-center bg-no-repeat opacity-[0.34] grayscale-[60%]"
-            style="background-image: url('{{ asset('images/landing/reference/hero-composite.jpg') }}')"
-            aria-hidden="true"
-        ></div>
-        <div class="absolute inset-0 -z-10 bg-gradient-to-br from-navy-surface/76 via-void/64 to-void/76" aria-hidden="true"></div>
-
+    {{-- پس‌زمینه/تصویر Hero اکنون از layouts/app.blade.php (پوشش سراسری
+         White Overlay) می‌آید — دیگر اینجا تکرار نشده. کلاس‌های Bleed این
+         Wrapper (Margin منفی/min-h-screen) عمداً نگه داشته شده‌اند چون
+         فاصله/چیدمان دقیق صفحه به آن‌ها وابسته است، نه چون خودشان
+         پس‌زمینه‌ای دارند. --}}
+    <div class="relative isolate overflow-hidden min-h-screen -mt-4 -mb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:-mb-4 [margin-inline:calc(50%_-_50vw)] pb-[calc(4rem+6px+env(safe-area-inset-bottom)+1.5rem)] md:pb-4">
         <div class="relative max-w-[800px] mx-auto px-4 md:px-6 pt-6 md:pt-8">
             @include('partials.profile-mini-hero')
 

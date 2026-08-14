@@ -38,7 +38,7 @@
     <div class="relative isolate min-h-screen bg-void">
         <div
             class="fixed inset-0 z-0"
-            style="background-image: linear-gradient(rgba(7, 11, 20, 0.74), rgba(7, 11, 20, 0.78)), url('{{ asset('images/landing/reference/hero-composite.jpg') }}'); background-size: cover; background-position: center; background-repeat: no-repeat;"
+            style="background-image: linear-gradient(rgba(240, 244, 248, 0.05), rgba(240, 244, 248, 0.07)), linear-gradient(rgba(7, 11, 20, 0.74), rgba(7, 11, 20, 0.78)), url('{{ asset('images/landing/reference/hero-composite.jpg') }}'); background-size: cover; background-position: center; background-repeat: no-repeat;"
             aria-hidden="true"
         ></div>
 
