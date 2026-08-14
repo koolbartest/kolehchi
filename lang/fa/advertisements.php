@@ -49,9 +49,21 @@ return [
     'field_travel_date' => 'تاریخ سفر',
     'field_price' => 'قیمت',
     'field_currency' => 'واحد پول',
+    'field_airline' => 'ایرلاین / شرکت هواپیمایی',
     'create_submit' => 'ثبت آگهی',
     'create_cancel' => 'انصراف',
     'create_success' => 'آگهی شما با موفقیت ثبت شد. وضعیت فعلی: :status',
+
+    // فرم فشردهٔ مسافر — کشور/شهر از طریق Dropdown وابسته (nnjeim/world)
+    'traveler_origin_country_label' => 'کشور مبدأ',
+    'traveler_destination_country_label' => 'کشور مقصد',
+    'traveler_country_placeholder' => 'انتخاب کشور',
+    'traveler_city_placeholder' => 'ابتدا کشور را انتخاب کنید',
+    'traveler_city_select_placeholder' => 'انتخاب شهر',
+    'origin_country_invalid' => 'کشور مبدأ انتخاب‌شده معتبر نیست.',
+    'origin_city_invalid' => 'شهر مبدأ انتخاب‌شده با کشور مبدأ مطابقت ندارد.',
+    'destination_country_invalid' => 'کشور مقصد انتخاب‌شده معتبر نیست.',
+    'destination_city_invalid' => 'شهر مقصد انتخاب‌شده با کشور مقصد مطابقت ندارد.',
 
     'edit_title' => 'ویرایش آگهی',
     'edit_submit' => 'ذخیره تغییرات',

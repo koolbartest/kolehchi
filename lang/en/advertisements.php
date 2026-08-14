@@ -49,9 +49,21 @@ return [
     'field_travel_date' => 'Travel date',
     'field_price' => 'Price',
     'field_currency' => 'Currency',
+    'field_airline' => 'Airline',
     'create_submit' => 'Post advertisement',
     'create_cancel' => 'Cancel',
     'create_success' => 'Your advertisement was created successfully. Current status: :status',
+
+    // Compact Traveler form — dependent country/city dropdowns (nnjeim/world)
+    'traveler_origin_country_label' => 'Origin country',
+    'traveler_destination_country_label' => 'Destination country',
+    'traveler_country_placeholder' => 'Select a country',
+    'traveler_city_placeholder' => 'Select a country first',
+    'traveler_city_select_placeholder' => 'Select a city',
+    'origin_country_invalid' => 'The selected origin country is not valid.',
+    'origin_city_invalid' => 'The selected origin city does not belong to the origin country.',
+    'destination_country_invalid' => 'The selected destination country is not valid.',
+    'destination_city_invalid' => 'The selected destination city does not belong to the destination country.',
 
     'edit_title' => 'Edit advertisement',
     'edit_submit' => 'Save changes',
