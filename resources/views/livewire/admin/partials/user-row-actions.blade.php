@@ -16,6 +16,9 @@
       ردیف/کارت خود actor به‌طور خودکار همه دکمه‌ها را مخفی می‌کند.
     - مورد ۱۴: هر دکمه حین ارسال درخواست (wire:loading) غیرفعال می‌شود تا
       از Double-submit روی عملیات حساس جلوگیری شود.
+
+    بازطراحی بصری: فقط کلاس‌های ظاهری تغییر کرده‌اند (سیستم تیره/طلایی
+    Admin Shell) — هیچ wire:click/Policy/Validation ای دست‌نخورده نمانده.
 --}}
 <div class="flex flex-wrap gap-2 items-center">
     @can('suspend', $user)
@@ -25,7 +28,7 @@
                 wire:click="suspend({{ $user->id }}, 'manual review')"
                 wire:loading.attr="disabled"
                 wire:target="suspend({{ $user->id }}, 'manual review')"
-                class="inline-flex items-center min-h-11 text-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-caption border border-navy-border rounded-lg px-3 py-1.5 text-cream hover:border-gold hover:text-gold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="suspend({{ $user->id }}, 'manual review')">{{ __('admin.suspend') }}</span>
                 <span wire:loading wire:target="suspend({{ $user->id }}, 'manual review')">...</span>
@@ -40,7 +43,7 @@
                 wire:click="ban({{ $user->id }}, 'policy violation')"
                 wire:loading.attr="disabled"
                 wire:target="ban({{ $user->id }}, 'policy violation')"
-                class="inline-flex items-center min-h-11 text-brand-red disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-caption border border-danger/40 rounded-lg px-3 py-1.5 text-danger hover:bg-danger/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="ban({{ $user->id }}, 'policy violation')">{{ __('admin.ban') }}</span>
                 <span wire:loading wire:target="ban({{ $user->id }}, 'policy violation')">...</span>
@@ -55,7 +58,7 @@
                 wire:click="reactivate({{ $user->id }})"
                 wire:loading.attr="disabled"
                 wire:target="reactivate({{ $user->id }})"
-                class="inline-flex items-center min-h-11 text-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-caption bg-gold text-void rounded-lg px-3 py-1.5 font-medium hover:bg-gold-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span wire:loading.remove wire:target="reactivate({{ $user->id }})">{{ __('admin.reactivate') }}</span>
                 <span wire:loading wire:target="reactivate({{ $user->id }})">...</span>
@@ -63,14 +66,14 @@
         @endif
     @endcan
 
-    {{-- $grantableRoles از Blade @include (نه فراخوانی مستقیم $this) پاس داده می‌شود؛ رجوع به یادداشت زیر. --}}
+    {{-- $grantableRoles از Blade @include (نه فراخوانی مستقیم $this) پاس داده می‌شود؛ رجوع به یادداشت بالا. --}}
     @if(! empty($grantableRoles))
-        <form wire:submit.prevent="assignRole({{ $user->id }})" class="flex items-center gap-1">
+        <form wire:submit.prevent="assignRole({{ $user->id }})" class="flex items-center gap-1.5">
             <label for="role-select-{{ $user->id }}" class="sr-only">{{ __('admin.change_role') }}</label>
             <select
                 id="role-select-{{ $user->id }}"
                 wire:model="selectedRole.{{ $user->id }}"
-                class="border rounded text-xs p-1"
+                class="rounded-lg border border-navy-border bg-navy-surface-2 text-caption text-cream px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors"
             >
                 <option value="">{{ __('admin.select_role_placeholder') }}</option>
                 @foreach($grantableRoles as $role)
@@ -81,7 +84,7 @@
                 type="submit"
                 wire:loading.attr="disabled"
                 wire:target="assignRole"
-                class="inline-flex items-center min-h-11 text-xs border rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center min-h-11 text-caption border border-navy-border rounded-lg px-2.5 py-1.5 text-cream hover:border-gold hover:text-gold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 {{ __('admin.apply') }}
             </button>
@@ -95,6 +98,6 @@
             || ! empty($grantableRoles);
     @endphp
     @if(! $hasAnyAction)
-        <span class="text-xs text-gray-500">{{ __('admin.no_actions_available') }}</span>
+        <span class="text-caption text-cream/75">{{ __('admin.no_actions_available') }}</span>
     @endif
 </div>

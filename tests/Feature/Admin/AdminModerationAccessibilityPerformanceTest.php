@@ -83,7 +83,7 @@ class AdminModerationAccessibilityPerformanceTest extends TestCase
         $response = $this->actingAs($owner)->get(route('admin.users'));
 
         $response->assertOk();
-        $response->assertSee('<th scope="col" class="p-2 text-right">', false);
+        $response->assertSee('<th scope="col" class="p-3 text-right font-medium">', false);
     }
 
     public function test_audit_log_table_headers_use_scope_col(): void

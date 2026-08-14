@@ -3,6 +3,7 @@
 namespace App\Http\Livewire\Admin;
 
 use App\Http\Concerns\RequiresPasswordConfirmation;
+use App\Models\Advertisement;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use App\Services\AuditLogService;
@@ -291,6 +292,18 @@ class UserManagement extends Component
             ->orderByDesc('id')
             ->paginate(20);
 
-        return view('livewire.admin.user-management', compact('users'))->layout('layouts.admin');
+        // Read-only per-user published-advertisement count for the list
+        // display only — a single grouped query against the existing
+        // Advertisement.user_id column, scoped to just the ids on this
+        // page. No new relationship/model change; nothing here is written
+        // back or used in any authorization/business-rule decision.
+        $publishedAdvertisementCounts = Advertisement::query()
+            ->select('user_id', DB::raw('count(*) as aggregate'))
+            ->where('status', Advertisement::STATUS_PUBLISHED)
+            ->whereIn('user_id', $users->pluck('id'))
+            ->groupBy('user_id')
+            ->pluck('aggregate', 'user_id');
+
+        return view('livewire.admin.user-management', compact('users', 'publishedAdvertisementCounts'))->layout('layouts.admin');
     }
 }
