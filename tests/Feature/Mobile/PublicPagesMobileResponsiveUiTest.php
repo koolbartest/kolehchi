@@ -75,13 +75,21 @@ class PublicPagesMobileResponsiveUiTest extends TestCase
         $response->assertOk();
         $response->assertSee('grid grid-cols-1 sm:grid-cols-2 gap-4', false);
 
+        // ad-browse-type is a segmented control (role="group" of buttons),
+        // not a single form control — it's correctly labeled via
+        // aria-labelledby, not a native <label for=>. The free-text keyword
+        // field no longer exists (removed with the structured-filter
+        // redesign; its absence is asserted separately in
+        // AdvertisementBrowseUiTest::test_no_free_text_keyword_field_exists).
+        $response->assertSee('id="ad-browse-type"', false);
+        $response->assertSee('aria-labelledby="ad-browse-type-label"', false);
+        $response->assertSee('id="ad-browse-type-label"', false);
+
         foreach ([
-            'ad-browse-type',
             'ad-browse-origin-country',
             'ad-browse-origin-city',
             'ad-browse-destination-country',
             'ad-browse-destination-city',
-            'ad-browse-keyword',
         ] as $fieldId) {
             $response->assertSee("for=\"{$fieldId}\"", false);
             $response->assertSee("id=\"{$fieldId}\"", false);
@@ -321,12 +329,17 @@ class PublicPagesMobileResponsiveUiTest extends TestCase
         $response = $this->actingAs($user)->get(route('profile.edit'));
 
         $response->assertOk();
-        $response->assertSee('max-w-xl', false);
+        $response->assertSee('max-w-[800px]', false);
 
+        // email/phone are locked, read-only security/identity fields (plain
+        // <label>, no for=/id= pair — nothing editable to associate) and
+        // Telegram management now lives on its own page (route
+        // profile.telegram, covered by test_link_telegram_page_wraps_long_deep_links_safely
+        // below); contact_preference/show_telegram no longer exist on this
+        // page at all. This list is exactly the remaining editable fields.
         $fields = [
-            'display-name', 'avatar', 'bio', 'country-code', 'city',
-            'phone', 'telegram-username', 'telegram-user-id',
-            'show-phone', 'show-telegram', 'contact-preference',
+            'display-name', 'avatar', 'bio', 'country-code', 'city', 'address',
+            'show-phone', 'show-email',
         ];
 
         foreach ($fields as $field) {
@@ -357,6 +370,6 @@ class PublicPagesMobileResponsiveUiTest extends TestCase
         $response = $this->actingAs($user)->get(route('profile.telegram'));
 
         $response->assertOk();
-        $response->assertSee('max-w-xl', false);
+        $response->assertSee('max-w-md', false);
     }
 }

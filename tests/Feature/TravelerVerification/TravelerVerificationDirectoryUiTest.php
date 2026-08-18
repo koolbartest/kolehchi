@@ -185,13 +185,15 @@ class TravelerVerificationDirectoryUiTest extends TestCase
 
     public function test_flight_date_and_active_until_date_are_shown(): void
     {
+        $flightDate = now()->addDays(5);
+
         TravelerVerification::factory()->approved()->create([
-            'flight_date' => '2026-08-10',
+            'flight_date' => $flightDate->toDateString(),
         ]);
 
         Livewire::test(Directory::class)
-            ->assertSee('2026-08-10')
-            ->assertSee('2026-08-11'); // active-until = flight_date + 1 day
+            ->assertSee($flightDate->toDateString())
+            ->assertSee($flightDate->copy()->addDay()->toDateString()); // active-until = flight_date + 1 day
     }
 
     // -----------------------------------------------------------------
