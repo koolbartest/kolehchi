@@ -79,8 +79,15 @@ class AdvertisementQueryService
             ->when($filters['user_id'] ?? null, fn (Builder $q, int $v) => $q->ownedBy($v))
             ->when($filters['published_from'] ?? null, fn (Builder $q, string $v) => $q->where('published_at', '>=', $v))
             ->when($filters['published_to'] ?? null, fn (Builder $q, string $v) => $q->where('published_at', '<=', $v))
-            ->when($filters['travel_date_from'] ?? null, fn (Builder $q, string $v) => $q->where('travel_date', '>=', $v))
-            ->when($filters['travel_date_to'] ?? null, fn (Builder $q, string $v) => $q->where('travel_date', '<=', $v))
+            // whereDate() (نه where() ساده) — travel_date به‌صورت Carbon 'date'
+            // Cast شده اما هنگام ذخیره با فرمت کامل datetime (مثلاً
+            // «2026-09-01 00:00:00») سریالایز می‌شود؛ مقایسهٔ رشته‌ای ساده با
+            // یک رشتهٔ فقط-تاریخ (مثلاً «2026-09-01») برای کران بالا (<=)
+            // به‌اشتباه شکست می‌خورد چون «2026-09-01 00:00:00» از نظر رشته‌ای
+            // بزرگ‌تر از «2026-09-01» است. whereDate() هر دو طرف را روی
+            // بخش تاریخ (بدون زمان) مقایسه می‌کند، مستقل از Driver دیتابیس.
+            ->when($filters['travel_date_from'] ?? null, fn (Builder $q, string $v) => $q->whereDate('travel_date', '>=', $v))
+            ->when($filters['travel_date_to'] ?? null, fn (Builder $q, string $v) => $q->whereDate('travel_date', '<=', $v))
             ->when($filters['keyword'] ?? null, fn (Builder $q, string $v) => $this->applyKeyword($q, $v));
     }
 

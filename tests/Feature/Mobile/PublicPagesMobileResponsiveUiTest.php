@@ -65,25 +65,43 @@ class PublicPagesMobileResponsiveUiTest extends TestCase
 
     public function test_browse_filter_form_is_responsive_with_associated_labels(): void
     {
+        // بازبینی فیلترهای ساختاریافته — Grid تک‌ردیفی ۴ستونه قدیمی جای خود
+        // را به جفت‌های Responsive (کشور/شهر مبدأ، کشور/شهر مقصد) داده،
+        // چون تعداد فیلترها بیشتر از چیزی است که یک ردیف ۴ستونه صاف پاسخگو
+        // باشد؛ id های فیلد هم مطابق انتخاب‌گرهای مشترک تازه (رجوع به
+        // browse.blade.php) به‌روزرسانی شده‌اند.
         $response = $this->get(route('advertisements.index'));
 
         $response->assertOk();
-        $response->assertSee('grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4', false);
+        $response->assertSee('grid grid-cols-1 sm:grid-cols-2 gap-4', false);
 
-        foreach (['ad-type', 'ad-origin-city', 'ad-destination-city', 'ad-keyword'] as $fieldId) {
+        foreach ([
+            'ad-browse-type',
+            'ad-browse-origin-country',
+            'ad-browse-origin-city',
+            'ad-browse-destination-country',
+            'ad-browse-destination-city',
+            'ad-browse-keyword',
+        ] as $fieldId) {
             $response->assertSee("for=\"{$fieldId}\"", false);
             $response->assertSee("id=\"{$fieldId}\"", false);
         }
     }
 
-    public function test_a_long_advertisement_title_is_not_truncated_on_the_browse_page(): void
+    public function test_a_long_advertisement_route_is_not_truncated_on_the_browse_page(): void
     {
-        $longTitle = str_repeat('Very long advertisement title that must still wrap safely on a narrow screen. ', 3);
-        Advertisement::factory()->published()->create(['title' => $longTitle]);
+        // بازبینی فیلترهای ساختاریافته — کارت‌های عمومی دیگر title را نمایش
+        // نمی‌دهند (رجوع به docblock browse.blade.php: title صرفاً بازتاب
+        // سرور-محور همین شهر مبدأ/مقصد بود، نه دادهٔ اصلی مستقل)؛ متن اصلی
+        // و قابل‌مشاهدهٔ هر کارت اکنون خط مسیر (شهر مبدأ/مقصد) است — همان
+        // تضمین «بدون از هم چیده‌شدن با یک خط بریده» باید روی همین فیلد
+        // برقرار بماند.
+        $longCity = trim(str_repeat('Verylongcityname ', 10));
+        Advertisement::factory()->published()->create(['origin_city' => $longCity]);
 
         $response = Livewire::test(Browse::class);
 
-        $response->assertSee($longTitle);
+        $response->assertSee($longCity);
         $response->assertDontSee('class="truncate', false);
         $response->assertDontSee('text-nowrap', false);
     }
