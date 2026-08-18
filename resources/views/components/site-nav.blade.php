@@ -20,6 +20,15 @@
     $isStaff = auth()->check() && auth()->user()->hasAnyRole(['owner', 'super_admin', 'admin', 'verification_admin', 'moderator']);
 
     $isActive = fn (string $pattern) => request()->routeIs($pattern);
+
+    /**
+     * محاسبهٔ محلی و مستقل — دقیقاً همان شرط $isLandingPage در
+     * layouts/app.blade.php (request()->routeIs('home'))، اما بدون هیچ
+     * Prop ای از آن Layout. این بازبینی عمداً app.blade.php را دست‌نخورده
+     * می‌گذارد (بازبینی قبلی، جابه‌جایی خودِ Wrapper در همان فایل، باعث
+     * مشکل شد) — همهٔ منطق/CSS تازه فقط همین یک Component را لمس می‌کند.
+     */
+    $isLandingPage = request()->routeIs('home');
 @endphp
 
 {{--
@@ -41,7 +50,7 @@
     شده چون نقش عملکردی/خوانایی دارد.
 --}}
 <header
-    class="bg-gradient-to-b from-navy-surface to-void border-b border-navy-border sticky top-0 z-40"
+    class="bg-gradient-to-b from-navy-surface to-void border-b border-navy-border sticky top-0 z-40 {{ $isLandingPage ? '' : 'ad-header-navy' }}"
     x-data="{ mobileOpen: false, userMenuOpen: false }"
     @keydown.escape.window="mobileOpen = false; userMenuOpen = false"
 >
@@ -279,4 +288,38 @@
             @endauth
         </div>
     </aside>
+
+    {{--
+        بازبینی پیوستگی تصویر (این مرحله — فقط CSS، بدون تغییر Structure در
+        app.blade.php) — به‌جای شفاف‌کردن Header روی یک Wrapper مشترک (که
+        بازبینی قبلی با جابه‌جایی خودِ Wrapper در app.blade.php باعث مشکل
+        در Browse شد)، این‌جا مستقیماً همان یک تصویر پس‌زمینهٔ صفحه
+        (images/landing/reference/hero-composite.jpg، دقیقاً همان
+        Asset/Path که در آن Div پس‌زمینهٔ layouts/app.blade.php استفاده
+        می‌شود؛ نه یک کپی/تصویر دوم) روی خودِ Header هم گذاشته شده —
+        background-attachment: fixed یعنی محل/اندازهٔ این تصویر (cover،
+        center، بدون تکرار) نسبت به Viewport محاسبه می‌شود، دقیقاً همان
+        مرجعی که Div پس‌زمینهٔ Position:Fixed صفحه هم استفاده می‌کند، پس دو
+        لایه (Header نیمه‌شفاف از بالا، خودِ صفحه از پایین) روی هم دقیقاً
+        Align می‌شوند و مرز دیده نمی‌شود. یک Gradient تخت (همان رنگ دو سر)
+        به‌عنوان لایهٔ اول روی همان url() یک Tint ناوی نیمه‌شفاف می‌دهد؛
+        Landing هرگز کلاس ad-header-navy را نمی‌گیرد، پس این قانون هیچ اثری
+        روی آن ندارد و Gradient/تصویر قبلی‌اش دست‌نخورده می‌ماند.
+        border-bottom-color صریحاً transparent شده (نه فقط بسیار کم‌رنگ) تا
+        هیچ خط مرزی قابل‌مشاهده‌ای باقی نماند؛ ارتفاع Header عوض نشده چون
+        عرض Border (نه رنگش) دست‌نخورده مانده. backdrop-filter بسیار خفیف
+        (4px، نه 8px نسخهٔ قبلی) نگه داشته شده تا تصویر واقعاً محسوس بماند.
+    --}}
+    <style>
+        .ad-header-navy {
+            background-image: linear-gradient(rgba(15, 25, 40, 0.82), rgba(15, 25, 40, 0.82)), url('{{ asset('images/landing/reference/hero-composite.jpg') }}') !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+            border-bottom-color: transparent !important;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+    </style>
 </header>

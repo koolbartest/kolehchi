@@ -20,7 +20,7 @@
      مشترک را خودشان با کلاس‌های ثابت تعیین می‌کنند؛ رفع کم‌کنتراستی آن‌ها
      فقط داخل همین صفحه، با یک Override CSS محدود به کلاس ad-browse-filters
      پایین‌تر انجام شده — بدون هیچ تغییری در خودِ دو فایل Component. --}}
-<div>
+<div class="ad-browse-page">
     <h1 class="text-h2 md:text-h1 font-bold text-cream mb-6">{{ __('advertisements.browse_title') }}</h1>
 
     <div class="ad-browse-filters bg-navy-surface border border-navy-border rounded-xl p-4 mb-6 space-y-4">
@@ -274,6 +274,29 @@
         }
 
         /*
+            بازبینی پالت (این مرحله) — سطوح تیرهٔ سراسری سایت
+            (navy-surface #12151F / navy-surface-2 #1B1F2C / navy-border
+            #2A2F3D در resources/css/app.css، مشترک با Create/Admin/Landing
+            و عمداً دست‌نخورده) روی همین صفحهٔ عمومی بیش از حد به سیاه
+            نزدیک‌اند. این سه قانون، دقیقاً همان الگوی بالا (Override
+            محدود به این View، بدون هیچ تغییری در فایل مشترک) را برای رنگ
+            خودِ سطوح تکرار می‌کند — منحصراً زیر ریشهٔ .ad-browse-page (یعنی
+            این صفحه)، حتی وقتی همین کلاس‌های Utility داخل دو Component
+            مشترک کشور/شهر رندر شوند؛ خودِ دو فایل Component و مقدار
+            Variable سراسری هیچ‌کدام تغییر نکرده‌اند، فقط رنگ نهایی روی این
+            صفحه، به سمت ناوی عمیق (نه سیاه) شیفت کرده.
+        */
+        .ad-browse-page .bg-navy-surface {
+            background-color: #142033 !important;
+        }
+        .ad-browse-page .border-navy-border {
+            border-color: #2A3B55 !important;
+        }
+        .ad-browse-page .bg-navy-surface-2 {
+            background-color: #1A2940 !important;
+        }
+
+        /*
             گارد صریح رنگ‌های تعاملی این صفحه — عمداً Hex مستقیم (نه
             Utility رنگی Tailwind مثل bg-gold-light) تا رنگ هرگز به وضعیت
             Build وابسته نباشد (رجوع به بازبینی قبلی: یک Build قدیمی باعث
@@ -298,16 +321,22 @@
               پیش‌فرض، فقط طی لحظهٔ فشردن (:active واقعی مرورگر، نه یک کلاس
               دستی) موقتاً زرد می‌شود و بلافاصله با رهاکردن دکمه به حالت
               تیره برمی‌گردد — هرگز دائمی زرد نمی‌ماند.
+
+            بازبینی پالت (این مرحله) — «تیره» یعنی ناوی عمیق (#0F1928)، نه
+            سیاه؛ هر متن روی زمینهٔ زرد (هم انتخاب نوع، هم دکمهٔ جستجوی
+            فعال، هم فلاش لحظه‌ای فشردن) هم از #0A0C13 (تقریباً سیاه) به
+            #0D1726 (ناوی خیلی تیره) تغییر کرده — حتی خودِ متن روی زرد باید
+            هویت ناوی را حفظ کند، نه سیاه محض.
         */
         .ad-browse-filters .ad-browse-type-active {
             background-color: #F2D45C !important;
-            color: #0A0C13 !important;
+            color: #0D1726 !important;
             border-color: #F2D45C !important;
         }
 
         .ad-browse-filters .ad-browse-search-btn {
             background-color: #F2D45C !important;
-            color: #0A0C13 !important;
+            color: #0D1726 !important;
             border-color: #F2D45C !important;
         }
         .ad-browse-filters .ad-browse-search-btn:hover {
@@ -318,30 +347,30 @@
         }
 
         .ad-browse-filters .ad-browse-search-btn-idle {
-            background-color: #1B1F2C !important;
+            background-color: #0F1928 !important;
             color: #F5F3EE !important;
-            border-color: #2A2F3D !important;
+            border-color: #2A3B55 !important;
         }
         .ad-browse-filters .ad-browse-search-btn-idle:hover {
-            background-color: #12151F !important;
+            background-color: #142033 !important;
         }
         .ad-browse-filters .ad-browse-search-btn-idle:active {
             background-color: #F2D45C !important;
-            color: #0A0C13 !important;
+            color: #0D1726 !important;
             border-color: #F2D45C !important;
         }
 
         .ad-browse-filters .ad-browse-reset-btn {
-            background-color: #1B1F2C !important;
+            background-color: #0F1928 !important;
             color: #F5F3EE !important;
-            border-color: #2A2F3D !important;
+            border-color: #2A3B55 !important;
         }
         .ad-browse-filters .ad-browse-reset-btn:hover {
-            background-color: #12151F !important;
+            background-color: #142033 !important;
         }
         .ad-browse-filters .ad-browse-reset-btn:active {
             background-color: #F2D45C !important;
-            color: #0A0C13 !important;
+            color: #0D1726 !important;
             border-color: #F2D45C !important;
         }
     </style>
