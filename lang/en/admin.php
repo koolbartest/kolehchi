@@ -299,6 +299,14 @@ return [
     'commercial_advertisements_invalid_data' => 'Please correct the fields below.',
     'commercial_advertisements_not_found' => 'This sponsor placement no longer exists.',
 
+    // Slice 1 (fix) — the English word only, no compound/Persian string in
+    // this value — see placement-slot.blade.php's docblock: the Persian
+    // counterpart is read from admin.commercial_advertisements_sponsored_badge
+    // in lang/fa/admin.php with an explicit 'fa' locale and isolated
+    // separately; the two words are never concatenated inside either lang
+    // file.
+    'commercial_advertisements_sponsored_badge' => 'Sponsored',
+
     // Phase 18D — pause/resume
     'commercial_advertisements_pause' => 'Pause',
     'commercial_advertisements_resume' => 'Resume',

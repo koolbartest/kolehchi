@@ -203,6 +203,30 @@
                 'traveler' => 'paper-airplane',
                 'companion' => 'heart',
             ];
+
+            // Slice 2 (Option B follow-up) — mapping from an organic
+            // Advertisement's own `type` to its matching
+            // CommercialAdvertisementPlacement listing slot. Reused for
+            // every in-feed sponsored slot below via $inFeedPlacementByType[
+            // $advertisement->type], regardless of the active Browse type
+            // filter (Traveler/Cargo/Companion/All) — the exact same
+            // type-to-placement mapping Advertisements\Show already uses
+            // via $advertisement->type.'_listing'. This replaced Slice 2's
+            // original cut (a single page-level placement keyed to
+            // $appliedType), which left the "All" filter's mixed-type grid
+            // with no in-feed slot at all, since no single placement
+            // represents "any listing". Deriving the placement from the
+            // organic card immediately preceding each slot works
+            // identically for a filtered view (every card already shares
+            // the filter's type) and for "All" (each slot's placement
+            // simply matches whichever card happens to land on a
+            // multiple-of-5 position) — still no new enum case, no
+            // migration.
+            $inFeedPlacementByType = [
+                \App\Models\Advertisement::TYPE_CARGO => 'cargo_listing',
+                \App\Models\Advertisement::TYPE_TRAVELER => 'traveler_listing',
+                \App\Models\Advertisement::TYPE_COMPANION => 'companion_listing',
+            ];
         @endphp
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($advertisements as $advertisement)
@@ -242,6 +266,41 @@
                         <p class="text-caption text-cream/85 mt-2 line-clamp-2">{{ $advertisement->description }}</p>
                     @endif
                 </a>
+
+                {{--
+                    Slice 2 — exactly one sponsored slot after every 5th
+                    organic card on the currently rendered page ($loop is
+                    scoped to *this* page's items, so this naturally resets
+                    per page rather than counting across the paginator's
+                    total). Never touches $advertisements (the
+                    LengthAwarePaginator itself) — purely an extra element
+                    interleaved into the rendered grid, so paginator
+                    total/links()/page size/organic ordering are all
+                    untouched. col-span-full so it reads as a distinct,
+                    full-width row rather than competing for a grid cell
+                    with organic cards. PlacementSlot resolves/rotates the
+                    eligible campaign itself (CommercialAdvertisementQueryService::
+                    eligibleForPlacement()'s existing weighted-random
+                    selection) — no selection logic is duplicated here; a
+                    unique :key per slot is required only so Livewire can
+                    track multiple independent instances of the same
+                    component on one page, not to influence which campaign
+                    is chosen. $advertisement here is still the card this
+                    slot immediately follows (see $inFeedPlacementByType's
+                    own comment above) — every organic Advertisement's
+                    `type` is always one of exactly cargo/traveler/companion
+                    (Advertisement::TYPES), so the `?? null` fallback below
+                    only guards against a future new type being added there
+                    without a matching case here; it is not reachable today.
+                --}}
+                @if(isset($inFeedPlacementByType[$advertisement->type]) && $loop->iteration % 5 === 0)
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <livewire:commercial-advertisements.placement-slot
+                            :placement="$inFeedPlacementByType[$advertisement->type]"
+                            :key="'browse-sponsored-'.$inFeedPlacementByType[$advertisement->type].'-'.$loop->iteration"
+                        />
+                    </div>
+                @endif
             @endforeach
         </div>
 

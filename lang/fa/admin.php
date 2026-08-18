@@ -304,6 +304,13 @@ return [
     'commercial_advertisements_invalid_data' => 'لطفاً فیلدهای زیر را اصلاح کنید.',
     'commercial_advertisements_not_found' => 'این آگهی تبلیغاتی دیگر وجود ندارد.',
 
+    // Slice 1 (تصحیح) — فقط کلمهٔ فارسیِ خودِ برچسب سپانسر (PlacementSlot)،
+    // بدون هیچ رشتهٔ ترکیبی/انگلیسی در همین مقدار — رجوع به docblock
+    // placement-slot.blade.php: معادل انگلیسی از admin.commercial_advertisements_sponsored_badge
+    // در lang/en/admin.php با Locale صریح 'en' خوانده و جداگانه Isolate
+    // می‌شود، هرگز در همین رشته Concatenate نمی‌شود.
+    'commercial_advertisements_sponsored_badge' => 'تبلیغ',
+
     // Phase 18D — توقف/از سرگیری
     'commercial_advertisements_pause' => 'توقف',
     'commercial_advertisements_resume' => 'از سرگیری',
