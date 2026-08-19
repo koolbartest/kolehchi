@@ -204,4 +204,25 @@ return [
     'connect_cta' => 'Connect Telegram',
     'reconnect_cta' => 'Generate a new connection link',
     'reconnect_helper' => 'You can generate a new link to connect another Telegram account. Your current connection remains active until the new link is confirmed.',
+    'activate_cta' => 'Activate account with Telegram',
+
+    // Telegram activation page (Slice 4 — Kolehchi registration redesign)
+    'activation_page_title' => 'Telegram Activation',
+    'activation_intro' => 'Get a one-time code from our Telegram bot to activate your account.',
+    'activation_send_button' => 'Send activation code',
+    'activation_resend_button' => 'Resend code',
+    'activation_code_sent' => 'A code was sent to your Telegram. It expires in 10 minutes.',
+    'activation_code_label' => 'Activation code',
+    'activation_verify_button' => 'Activate',
+    'activation_resend_cooldown' => 'You can request a new code in :seconds seconds.',
+    'activation_code_message' => "Your Kolehchi activation code is: :code\nIt expires in :minutes minutes. Do not share this code with anyone.",
+
+    // Activation error messages — see App\Exceptions\Telegram\TelegramActivationException
+    'activation_already_activated' => 'Your account is already Telegram-activated.',
+    'activation_not_eligible' => 'Please complete email verification and your profile before activating Telegram.',
+    'activation_not_linked' => 'Please connect your Telegram account first.',
+    'activation_cooldown_active' => 'Please wait before requesting another code.',
+    'activation_invalid_or_expired' => 'This code is invalid or has expired. Please request a new one.',
+    'activation_invalid_code' => 'Incorrect code. Please try again.',
+    'activation_max_attempts_exceeded' => 'Too many incorrect attempts. Please request a new code.',
 ];

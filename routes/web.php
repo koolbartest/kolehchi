@@ -31,6 +31,7 @@ use App\Http\Livewire\ContactRequests\ReceivedRequests;
 use App\Http\Livewire\ContactRequests\SentRequests;
 use App\Http\Livewire\Interactions\MyInteractions;
 use App\Http\Livewire\Landing;
+use App\Http\Livewire\Profile\ActivateTelegram;
 use App\Http\Livewire\Profile\ChangePassword;
 use App\Http\Livewire\Profile\CompleteProfile;
 use App\Http\Livewire\Profile\EditProfile;
@@ -161,6 +162,16 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // چرا این مسیر مستقل از فرم دستی telegram_username/telegram_user_id
     // موجود در EditProfile است.
     Route::get('/profile/telegram', LinkTelegram::class)->name('profile.telegram');
+
+    // Kolehchi registration redesign Slice 4 — Telegram OTP account
+    // activation. Deliberately the same middleware group as /profile/telegram
+    // above (auth + verified + account.active), not the looser auth+verified
+    // group Slice 3's /profile/complete uses: activation is downstream of
+    // linking, which already requires an active account, so activation must
+    // be at least as strict. ActivateTelegram::mount() itself redirects to
+    // /profile/complete or /profile/telegram when either prerequisite is
+    // still missing, and to /dashboard when already activated.
+    Route::get('/profile/telegram/activate', ActivateTelegram::class)->name('profile.telegram.activate');
 
     // Phase 2 Slice 6 — «آگهی‌های من». مالکیت کاملاً توسط
     // AdvertisementQueryService::query() تضمین می‌شود (رجوع به docblock

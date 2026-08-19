@@ -78,6 +78,21 @@
                     </div>
                 @endif
             @endif
+
+            {{-- Kolehchi registration redesign Slice 4 — forward into
+                 activation once connected. Not shown for an already-active
+                 user; ActivateTelegram::mount() redirects them onward anyway,
+                 this just avoids offering a dead-end link. --}}
+            @if($telegramConnected && ! auth()->user()->isTelegramActivated())
+                <a
+                    href="{{ route('profile.telegram.activate') }}"
+                    wire:navigate
+                    class="mt-4 inline-flex items-center gap-1.5 text-small text-gold hover:text-gold-dark transition-colors"
+                >
+                    {{ __('telegram.activate_cta') }}
+                    <x-heroicon-o-arrow-left class="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+            @endif
         </div>
     </div>
 </div>

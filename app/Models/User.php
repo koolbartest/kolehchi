@@ -69,6 +69,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'suspended_until' => 'datetime',
             'last_login_at' => 'datetime',
+            'telegram_activated_at' => 'datetime',
         ];
     }
 
@@ -274,6 +275,21 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasCompletedProfile(): bool
     {
         return filled($this->phone) && filled($this->profile?->country_code);
+    }
+
+    /**
+     * Kolehchi registration redesign Slice 4 — unlike hasCompletedProfile()
+     * above, this cannot be derived from data written elsewhere: it is a
+     * genuinely new fact about the user, so it gets its own nullable
+     * timestamp column (telegram_activated_at) rather than a recombination
+     * of existing fields. Set exactly once, by
+     * App\Services\Telegram\TelegramActivationService::verifyCode() on a
+     * successful OTP check. Not read by any gating logic yet — that is
+     * Slice 5.
+     */
+    public function isTelegramActivated(): bool
+    {
+        return filled($this->telegram_activated_at);
     }
 
     /**

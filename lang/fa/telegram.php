@@ -204,4 +204,25 @@ return [
     'connect_cta' => 'اتصال به تلگرام',
     'reconnect_cta' => 'ایجاد لینک اتصال جدید',
     'reconnect_helper' => 'می‌توانید برای اتصال یک حساب تلگرام دیگر، لینک جدید ایجاد کنید. اتصال فعلی تا زمان تأیید لینک جدید فعال می‌ماند.',
+    'activate_cta' => 'فعال‌سازی حساب با تلگرام',
+
+    // صفحه فعال‌سازی تلگرام (Slice 4 — بازطراحی ثبت‌نام کولباری)
+    'activation_page_title' => 'فعال‌سازی تلگرام',
+    'activation_intro' => 'برای فعال‌سازی حساب خود، یک کد یک‌بارمصرف از بات تلگرام کولباری دریافت کنید.',
+    'activation_send_button' => 'ارسال کد فعال‌سازی',
+    'activation_resend_button' => 'ارسال مجدد کد',
+    'activation_code_sent' => 'یک کد به تلگرام شما ارسال شد. این کد ظرف ۱۰ دقیقه منقضی می‌شود.',
+    'activation_code_label' => 'کد فعال‌سازی',
+    'activation_verify_button' => 'فعال‌سازی',
+    'activation_resend_cooldown' => 'می‌توانید تا :seconds ثانیه دیگر کد جدید درخواست کنید.',
+    'activation_code_message' => "کد فعال‌سازی کولباری شما: :code\nاین کد ظرف :minutes دقیقه منقضی می‌شود. این کد را با کسی به اشتراک نگذارید.",
+
+    // پیام‌های خطای فعال‌سازی — رجوع به App\Exceptions\Telegram\TelegramActivationException
+    'activation_already_activated' => 'حساب شما قبلاً در تلگرام فعال شده است.',
+    'activation_not_eligible' => 'لطفاً ابتدا ایمیل خود را تأیید و پروفایل خود را تکمیل کنید.',
+    'activation_not_linked' => 'لطفاً ابتدا حساب تلگرام خود را متصل کنید.',
+    'activation_cooldown_active' => 'لطفاً پیش از درخواست کد جدید کمی صبر کنید.',
+    'activation_invalid_or_expired' => 'این کد نامعتبر یا منقضی شده است. لطفاً یک کد جدید درخواست کنید.',
+    'activation_invalid_code' => 'کد نادرست است. لطفاً دوباره تلاش کنید.',
+    'activation_max_attempts_exceeded' => 'تعداد تلاش‌های نادرست بیش از حد مجاز است. لطفاً یک کد جدید درخواست کنید.',
 ];
