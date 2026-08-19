@@ -180,4 +180,93 @@ class EmailVerificationApiTest extends TestCase
 
         Notification::assertSentTo($user, ApiVerifyEmailNotification::class);
     }
+
+    /**
+     * Idempotency (API side): a valid-but-already-verified link must not
+     * re-dispatch Verified.
+     */
+    public function test_api_verification_of_an_already_verified_user_is_a_safe_no_op(): void
+    {
+        Event::fake([Verified::class]);
+
+        $user = User::factory()->create(); // already verified
+        $user->assignRole('user');
+        $verifiedAt = $user->email_verified_at;
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'api.verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)]
+        );
+
+        $this->getJson($verificationUrl)->assertOk();
+
+        $this->assertTrue($user->fresh()->email_verified_at->equalTo($verifiedAt));
+        Event::assertNotDispatched(Verified::class);
+    }
+
+    /**
+     * A valid link for one user must never verify a bystander account — the
+     * `id`/`hash` pair is checked against the specific targeted user only.
+     */
+    public function test_api_verification_only_verifies_the_targeted_user(): void
+    {
+        Event::fake([Verified::class]);
+
+        $targetUser = User::factory()->unverified()->create();
+        $targetUser->assignRole('user');
+
+        $bystander = User::factory()->unverified()->create();
+        $bystander->assignRole('user');
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'api.verification.verify',
+            now()->addMinutes(60),
+            ['id' => $targetUser->id, 'hash' => sha1($targetUser->email)]
+        );
+
+        $this->getJson($verificationUrl)->assertOk();
+
+        $this->assertNotNull($targetUser->fresh()->email_verified_at);
+        $this->assertNull($bystander->fresh()->email_verified_at);
+    }
+
+    public function test_api_resend_does_not_notify_an_already_verified_user(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create(['password' => bcrypt('CorrectPass123')]); // already verified
+        $user->assignRole('user');
+        $token = $user->createToken('test')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/v1/email/verification-notification');
+
+        $response->assertOk();
+        $response->assertJsonPath('meta.message', 'already_verified');
+        Notification::assertNothingSent();
+    }
+
+    public function test_api_resend_is_rate_limited(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->unverified()->create(['password' => bcrypt('CorrectPass123')]);
+        $user->assignRole('user');
+        $token = $user->createToken('test')->plainTextToken;
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->withHeader('Authorization', "Bearer {$token}")
+                ->postJson('/api/v1/email/verification-notification');
+        }
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/v1/email/verification-notification')
+            ->assertStatus(429);
+    }
+
+    public function test_unauthenticated_request_cannot_trigger_api_resend(): void
+    {
+        $this->postJson('/api/v1/email/verification-notification')->assertStatus(401);
+    }
 }
