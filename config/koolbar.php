@@ -47,4 +47,18 @@ return [
     'contact_requests' => [
         'expiration_days' => 7,
     ],
+
+    // Kolehchi registration redesign Slice 1: approved starting allowlist —
+    // server-side, case-insensitive (App\Rules\AllowedEmailDomain). Not
+    // admin-editable yet, unlike the reserved-username list; revisit if that
+    // changes.
+    'registration' => [
+        'allowed_email_domains' => [
+            'gmail.com',
+            'yahoo.com',
+            'icloud.com',
+            'hotmail.com',
+            'outlook.com',
+        ],
+    ],
 ];

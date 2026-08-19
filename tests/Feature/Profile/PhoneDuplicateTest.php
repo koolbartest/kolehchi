@@ -26,6 +26,8 @@ class PhoneDuplicateTest extends TestCase
 
     public function test_registering_with_differently_formatted_duplicate_phone_is_rejected(): void
     {
+        $this->markTestSkipped('Kolehchi registration redesign Slice 1: phone was removed from initial registration (moves to the Slice 3 profile-completion step). Recreate equivalent duplicate-phone coverage there.');
+
         $existing = User::factory()->create();
         $existing->phone = '+1 (604) 555-0199';
         $existing->save();
@@ -47,6 +49,8 @@ class PhoneDuplicateTest extends TestCase
      */
     public function test_phone_with_and_without_leading_plus_is_treated_as_the_same_number(): void
     {
+        $this->markTestSkipped('Kolehchi registration redesign Slice 1: phone was removed from initial registration (moves to the Slice 3 profile-completion step). Recreate equivalent duplicate-phone coverage there.');
+
         $existing = User::factory()->create();
         $existing->phone = '+16045550199';
         $existing->save();
@@ -67,6 +71,8 @@ class PhoneDuplicateTest extends TestCase
      */
     public function test_phone_with_persian_digits_is_treated_as_the_same_number_as_ascii_equivalent(): void
     {
+        $this->markTestSkipped('Kolehchi registration redesign Slice 1: phone was removed from initial registration (moves to the Slice 3 profile-completion step). Recreate equivalent duplicate-phone coverage there.');
+
         $existing = User::factory()->create();
         $existing->phone = '+16045550199';
         $existing->save();

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
-use App\Models\Profile;
 use App\Models\User;
 use App\Notifications\ApiVerifyEmailNotification;
+use App\Rules\AllowedEmailDomain;
+use App\Rules\NotReservedUsername;
+use App\Rules\UniqueUsernameCaseInsensitive;
 use Illuminate\Auth\Events\PasswordReset as PasswordResetEvent;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
@@ -27,26 +29,43 @@ class AuthController extends Controller
 {
     use ApiResponses;
 
+    /**
+     * Kolehchi registration redesign Slice 1: collects only
+     * username/email/password/password_confirmation, mirroring the web
+     * Livewire flow (App\Http\Livewire\Auth\Register). name/phone and
+     * Profile creation move to the post-verification profile-completion
+     * step (a later slice) — deliberately not built here.
+     */
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
-            'phone' => ['required', 'string', 'max:32', new \App\Rules\UniquePhoneNumber()],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:30',
+                'regex:/^[\pL\pN_-]+$/u',
+                new NotReservedUsername(),
+                new UniqueUsernameCaseInsensitive(),
+            ],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email'),
+                new AllowedEmailDomain(),
+            ],
             'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules()],
         ]);
 
         $user = DB::transaction(function () use ($validated) {
             $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
+                'username' => $validated['username'],
+                'email' => Str::lower($validated['email']),
                 'password' => Hash::make($validated['password']),
             ]);
-            $user->phone = $validated['phone'];
-            $user->save();
             $user->assignRole('user');
-
-            Profile::create(['user_id' => $user->id, 'display_name' => $validated['name']]);
 
             return $user;
         });
@@ -59,7 +78,7 @@ class AuthController extends Controller
 
         $token = $user->createToken('api')->plainTextToken;
 
-        return $this->success(['user' => $user->only(['id', 'name', 'email']), 'token' => $token], [], 201);
+        return $this->success(['user' => $user->only(['id', 'username', 'email']), 'token' => $token], [], 201);
     }
 
     /**

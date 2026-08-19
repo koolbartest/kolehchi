@@ -4,6 +4,7 @@ return [
     // Registration
     'register_title' => 'Register',
     'name' => 'Name',
+    'username' => 'Username',
     'email' => 'Email',
     'phone' => 'Phone Number',
     'password' => 'Password',
@@ -11,6 +12,9 @@ return [
     'submit_register' => 'Register',
     'have_account' => 'Already have an account?',
     'login_link' => 'Log in',
+    'email_domain_not_allowed' => 'Registration is currently only available with a gmail.com, yahoo.com, icloud.com, hotmail.com, or outlook.com email address.',
+    'username_reserved' => 'This username is reserved and cannot be used.',
+    'username_taken' => 'This username is already taken.',
 
     // Login
     'login_title' => 'Log in',

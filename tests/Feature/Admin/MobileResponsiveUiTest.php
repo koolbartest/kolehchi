@@ -68,7 +68,7 @@ class MobileResponsiveUiTest extends TestCase
         $response = $this->get(route('register'));
 
         $response->assertOk();
-        foreach (['name', 'email', 'phone', 'password', 'password-confirmation'] as $field) {
+        foreach (['username', 'email', 'password', 'password-confirmation'] as $field) {
             $response->assertSee("for=\"register-{$field}\"", false);
             $response->assertSee("id=\"register-{$field}\"", false);
         }

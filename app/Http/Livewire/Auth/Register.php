@@ -3,12 +3,15 @@
 namespace App\Http\Livewire\Auth;
 
 use App\Http\Concerns\RateLimitsSensitiveActions;
-use App\Models\Profile;
 use App\Models\User;
+use App\Rules\AllowedEmailDomain;
+use App\Rules\NotReservedUsername;
+use App\Rules\UniqueUsernameCaseInsensitive;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
@@ -18,23 +21,41 @@ use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
  * معیار پذیرش: ایمیل تکراری رد شود؛ Password Policy امن؛ Email Verification
  * ارسال شود؛ حساب قبل از تأیید ایمیل دسترسی محدود داشته باشد (MustVerifyEmail
  * روی مدل User فعال است، دسترسی محدود توسط middleware `verified` در routes اعمال می‌شود).
+ *
+ * Kolehchi registration redesign Slice 1: initial registration now collects
+ * only username/email/password/password_confirmation. name/phone and Profile
+ * creation move to the post-verification profile-completion step (a later
+ * slice) — deliberately not built here.
  */
 class Register extends Component
 {
     use RateLimitsSensitiveActions, BlocksDuringMaintenance;
 
-    public string $name = '';
+    public string $username = '';
     public string $email = '';
-    public string $phone = '';
     public string $password = '';
     public string $password_confirmation = '';
 
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
-            'phone' => ['required', 'string', 'max:32', new \App\Rules\UniquePhoneNumber()],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:30',
+                'regex:/^[\pL\pN_-]+$/u',
+                new NotReservedUsername(),
+                new UniqueUsernameCaseInsensitive(),
+            ],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email'),
+                new AllowedEmailDomain(),
+            ],
             'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules()],
         ];
     }
@@ -48,20 +69,12 @@ class Register extends Component
         $user = DB::transaction(function () use ($validated) {
             /** @var User $user */
             $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
+                'username' => $validated['username'],
+                'email' => Str::lower($validated['email']),
                 'password' => Hash::make($validated['password']),
             ]);
 
-            $user->phone = $validated['phone'];
-            $user->save();
-
             $user->assignRole('user');
-
-            Profile::create([
-                'user_id' => $user->id,
-                'display_name' => $validated['name'],
-            ]);
 
             return $user;
         });

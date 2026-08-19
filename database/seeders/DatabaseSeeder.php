@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             SettingsSeeder::class,
             TelegramDestinationsSeeder::class,
+            ReservedUsernameSeeder::class,
         ]);
     }
 }

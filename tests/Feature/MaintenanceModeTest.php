@@ -166,9 +166,8 @@ class MaintenanceModeTest extends TestCase
         Setting::set('maintenance_mode', false);
 
         $component = Livewire::test(Register::class)
-            ->set('name', 'Sample User')
-            ->set('email', 'sample.user@example.test')
-            ->set('phone', '+16045550199')
+            ->set('username', 'sampleuser')
+            ->set('email', 'sample.user@gmail.com')
             ->set('password', 'StrongPass123')
             ->set('password_confirmation', 'StrongPass123');
 

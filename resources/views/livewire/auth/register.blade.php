@@ -4,21 +4,15 @@
     <form wire:submit="register" class="space-y-4">
         @error('rate_limit') <p role="alert" class="text-brand-red text-sm">{{ $message }}</p> @enderror
         <div>
-            <label for="register-name" class="block text-sm mb-1">{{ __('auth.name') }}</label>
-            <input id="register-name" type="text" wire:model="name" class="w-full border rounded p-2" autocomplete="name">
-            @error('name') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
+            <label for="register-username" class="block text-sm mb-1">{{ __('auth.username') }}</label>
+            <input id="register-username" type="text" wire:model="username" class="w-full border rounded p-2" autocomplete="username">
+            @error('username') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>
             <label for="register-email" class="block text-sm mb-1">{{ __('auth.email') }}</label>
             <input id="register-email" type="email" wire:model="email" class="w-full border rounded p-2" autocomplete="email">
             @error('email') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
-        </div>
-
-        <div>
-            <label for="register-phone" class="block text-sm mb-1">{{ __('auth.phone') }}</label>
-            <input id="register-phone" type="tel" wire:model="phone" class="w-full border rounded p-2" autocomplete="tel">
-            @error('phone') <p role="alert" class="text-brand-red text-sm mt-1">{{ $message }}</p> @enderror
         </div>
 
         <div>

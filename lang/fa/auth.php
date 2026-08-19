@@ -4,6 +4,7 @@ return [
     // ثبت‌نام
     'register_title' => 'ثبت‌نام',
     'name' => 'نام',
+    'username' => 'نام کاربری',
     'email' => 'ایمیل',
     'phone' => 'شماره تلفن',
     'password' => 'رمز عبور',
@@ -11,6 +12,9 @@ return [
     'submit_register' => 'ثبت‌نام',
     'have_account' => 'حساب دارید؟',
     'login_link' => 'ورود',
+    'email_domain_not_allowed' => 'در حال حاضر ثبت‌نام فقط با ایمیل gmail.com، yahoo.com، icloud.com، hotmail.com یا outlook.com امکان‌پذیر است.',
+    'username_reserved' => 'این نام کاربری رزرو شده و قابل استفاده نیست.',
+    'username_taken' => 'این نام کاربری قبلاً استفاده شده است.',
 
     // ورود
     'login_title' => 'ورود',

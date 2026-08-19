@@ -3,7 +3,9 @@
 namespace Tests\Feature\Auth;
 
 use App\Http\Livewire\Auth\Register;
+use App\Models\ReservedUsername;
 use App\Models\User;
+use Database\Seeders\ReservedUsernameSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -15,6 +17,12 @@ use Tests\TestCase;
  * پوشش AUTH-001: ایمیل تکراری رد شود، Password Policy امن، Email Verification
  * ارسال شود، حساب قبل از تأیید ایمیل دسترسی محدود دارد (پوشش‌داده در
  * Feature/Admin/AdminAccessTest و Feature/Profile با middleware verified).
+ *
+ * Kolehchi registration redesign Slice 1: initial registration now collects
+ * only username/email/password/password_confirmation, restricted to an
+ * approved email-domain allowlist, with an admin-managed reserved-username
+ * list. name/phone/Profile creation move to a later profile-completion
+ * slice — not covered here.
  *
  * وضعیت اجرا: Not Executed — رجوع به TEST_PLAN.md.
  */
@@ -28,24 +36,36 @@ class RegistrationTest extends TestCase
         $this->seed(RoleSeeder::class);
     }
 
+    private function register(array $overrides = [])
+    {
+        $defaults = [
+            'username' => 'sampleuser',
+            'email' => 'sample.user@gmail.com',
+            'password' => 'StrongPass123',
+            'password_confirmation' => 'StrongPass123',
+        ];
+
+        $component = Livewire::test(Register::class);
+
+        foreach (array_merge($defaults, $overrides) as $field => $value) {
+            $component->set($field, $value);
+        }
+
+        return $component->call('register');
+    }
+
     public function test_user_can_register_with_valid_data(): void
     {
         Notification::fake();
 
-        Livewire::test(Register::class)
-            ->set('name', 'Sample User')
-            ->set('email', 'sample.user@example.test')
-            ->set('phone', '+16045550199')
-            ->set('password', 'StrongPass123')
-            ->set('password_confirmation', 'StrongPass123')
-            ->call('register')
-            ->assertHasNoErrors();
+        $this->register()->assertHasNoErrors();
 
-        $this->assertDatabaseHas('users', ['email' => 'sample.user@example.test']);
+        $this->assertDatabaseHas('users', ['email' => 'sample.user@gmail.com', 'username' => 'sampleuser']);
 
-        $user = User::where('email', 'sample.user@example.test')->first();
+        $user = User::where('email', 'sample.user@gmail.com')->first();
         $this->assertTrue($user->hasRole('user'));
-        $this->assertNotNull($user->profile);
+        $this->assertNull($user->name);
+        $this->assertNull($user->profile);
 
         Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
     }
@@ -63,16 +83,10 @@ class RegistrationTest extends TestCase
     {
         Notification::fake();
 
-        Livewire::test(Register::class)
-            ->set('name', 'Exactly One User')
-            ->set('email', 'exactly-one@example.test')
-            ->set('phone', '+16045550188')
-            ->set('password', 'StrongPass123')
-            ->set('password_confirmation', 'StrongPass123')
-            ->call('register')
+        $this->register(['username' => 'exactlyone', 'email' => 'exactly-one@gmail.com'])
             ->assertHasNoErrors();
 
-        $user = User::where('email', 'exactly-one@example.test')->firstOrFail();
+        $user = User::where('email', 'exactly-one@gmail.com')->firstOrFail();
 
         Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
         // جداسازی شفاف Flow: ثبت‌نام وب هرگز نباید Notification API-محور را بفرستد.
@@ -81,27 +95,15 @@ class RegistrationTest extends TestCase
 
     public function test_duplicate_email_is_rejected(): void
     {
-        User::factory()->create(['email' => 'taken@example.test']);
+        User::factory()->create(['email' => 'taken@gmail.com']);
 
-        Livewire::test(Register::class)
-            ->set('name', 'Another User')
-            ->set('email', 'taken@example.test')
-            ->set('phone', '+16045550111')
-            ->set('password', 'StrongPass123')
-            ->set('password_confirmation', 'StrongPass123')
-            ->call('register')
+        $this->register(['username' => 'anotheruser', 'email' => 'taken@gmail.com'])
             ->assertHasErrors(['email']);
     }
 
     public function test_weak_password_is_rejected(): void
     {
-        Livewire::test(Register::class)
-            ->set('name', 'Weak Pass User')
-            ->set('email', 'weak@example.test')
-            ->set('phone', '+16045550111')
-            ->set('password', '12345678')
-            ->set('password_confirmation', '12345678')
-            ->call('register')
+        $this->register(['username' => 'weakpassuser', 'password' => '12345678', 'password_confirmation' => '12345678'])
             ->assertHasErrors(['password']);
     }
 
@@ -114,22 +116,10 @@ class RegistrationTest extends TestCase
     public function test_register_action_is_rate_limited_independently_of_route_middleware(): void
     {
         for ($i = 0; $i < 5; $i++) {
-            Livewire::test(Register::class)
-                ->set('name', 'User '.$i)
-                ->set('email', "ratelimit{$i}@example.test")
-                ->set('phone', '+1604555'.str_pad((string) $i, 4, '0', STR_PAD_LEFT))
-                ->set('password', 'StrongPass123')
-                ->set('password_confirmation', 'StrongPass123')
-                ->call('register');
+            $this->register(['username' => 'ratelimit'.$i, 'email' => "ratelimit{$i}@gmail.com"]);
         }
 
-        Livewire::test(Register::class)
-            ->set('name', 'One More')
-            ->set('email', 'onemoreattempt@example.test')
-            ->set('phone', '+16045559999')
-            ->set('password', 'StrongPass123')
-            ->set('password_confirmation', 'StrongPass123')
-            ->call('register')
+        $this->register(['username' => 'onemoreattempt', 'email' => 'onemoreattempt@gmail.com'])
             ->assertHasErrors(['rate_limit']);
     }
 
@@ -141,5 +131,149 @@ class RegistrationTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertRedirect(route('verification.notice'));
+    }
+
+    // -----------------------------------------------------------------
+    // Email domain allowlist (server-side, case-insensitive).
+    // -----------------------------------------------------------------
+
+    public function test_allowed_email_domains_are_accepted(): void
+    {
+        $domains = ['gmail.com', 'yahoo.com', 'icloud.com', 'hotmail.com', 'outlook.com'];
+
+        foreach ($domains as $index => $domain) {
+            $this->register(['username' => "user{$index}domain", 'email' => "user{$index}@{$domain}"])
+                ->assertHasNoErrors();
+        }
+    }
+
+    public function test_disallowed_email_domain_is_rejected(): void
+    {
+        $this->register(['username' => 'baddomainuser', 'email' => 'someone@protonmail.com'])
+            ->assertHasErrors(['email']);
+    }
+
+    public function test_email_domain_allowlist_is_case_insensitive(): void
+    {
+        $this->register(['username' => 'caseinsensitive', 'email' => 'Someone@GMAIL.COM'])
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'someone@gmail.com']);
+    }
+
+    // -----------------------------------------------------------------
+    // Username uniqueness.
+    // -----------------------------------------------------------------
+
+    public function test_username_must_be_unique(): void
+    {
+        User::factory()->create(['username' => 'takenusername']);
+
+        $this->register(['username' => 'takenusername', 'email' => 'other@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_username_uniqueness_is_case_insensitive(): void
+    {
+        User::factory()->create(['username' => 'JohnDoe']);
+
+        $this->register(['username' => 'johndoe', 'email' => 'other@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    // -----------------------------------------------------------------
+    // Reserved usernames — normalization/variant bypass resistance.
+    // -----------------------------------------------------------------
+
+    public function test_seeded_reserved_username_is_blocked(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        $this->register(['username' => 'admin', 'email' => 'admin-attempt@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_reserved_username_check_is_case_insensitive(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        $this->register(['username' => 'ADMIN', 'email' => 'admin-attempt2@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_reserved_username_check_ignores_hyphen_and_underscore(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        $this->register(['username' => 'ad-min_', 'email' => 'admin-attempt3@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_reserved_username_check_blocks_persian_variant(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        $this->register(['username' => 'شهرام', 'email' => 'shahram-attempt@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_reserved_username_check_blocks_arabic_yeh_kaf_lookalike_variant(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        // شهرام seeded with Persian Yeh (ی)/Kaf (ک); this input uses the
+        // Arabic Yeh (ي)/Kaf (ك) visual lookalikes to attempt a bypass.
+        $arabicVariant = "\u{0634}\u{0647}\u{0631}\u{0627}\u{0645}";
+
+        $this->register(['username' => $arabicVariant, 'email' => 'shahram-attempt2@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_reserved_username_check_collapses_kolehchi_spacing_variants(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        // "کوله چی" (regular space) — must still be blocked even though the
+        // seeded label used a zero-width non-joiner ("کوله‌چی").
+        $this->register(['username' => 'کوله چی', 'email' => 'kolehchi-attempt@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    public function test_non_reserved_username_is_accepted(): void
+    {
+        $this->seed(ReservedUsernameSeeder::class);
+
+        $this->register(['username' => 'totallyfineuser', 'email' => 'fine@gmail.com'])
+            ->assertHasNoErrors();
+    }
+
+    public function test_reserved_username_list_is_admin_manageable_without_code_changes(): void
+    {
+        ReservedUsername::create([
+            'normalized_value' => \App\Support\UsernameNormalizer::normalize('newlyblocked'),
+            'label' => 'newlyblocked',
+            'reason' => 'Added by an admin after launch, not seeded.',
+        ]);
+
+        $this->register(['username' => 'newlyblocked', 'email' => 'newlyblocked@gmail.com'])
+            ->assertHasErrors(['username']);
+    }
+
+    // -----------------------------------------------------------------
+    // Backward compatibility — pre-existing users are unaffected.
+    // -----------------------------------------------------------------
+
+    public function test_pre_existing_user_without_username_can_still_log_in(): void
+    {
+        $user = User::factory()->create(['username' => null, 'password' => bcrypt('CorrectPass123')]);
+        $user->assignRole('user');
+
+        Livewire::test(\App\Http\Livewire\Auth\Login::class)
+            ->set('email', $user->email)
+            ->set('password', 'CorrectPass123')
+            ->call('login')
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
     }
 }

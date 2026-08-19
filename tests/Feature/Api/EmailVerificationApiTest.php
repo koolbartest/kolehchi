@@ -33,14 +33,13 @@ class EmailVerificationApiTest extends TestCase
         Notification::fake();
 
         $this->postJson('/api/v1/register', [
-            'name' => 'Test User',
-            'email' => 'apiuser@example.test',
-            'phone' => '+16045550100',
+            'username' => 'apiuser',
+            'email' => 'apiuser@gmail.com',
             'password' => 'CorrectPass123',
             'password_confirmation' => 'CorrectPass123',
         ])->assertCreated();
 
-        $user = User::where('email', 'apiuser@example.test')->firstOrFail();
+        $user = User::where('email', 'apiuser@gmail.com')->firstOrFail();
 
         Notification::assertSentTo($user, ApiVerifyEmailNotification::class);
         // فقط دقیقاً یک بار — رفع اشکال Revision 4 مورد ۲.
@@ -71,14 +70,13 @@ class EmailVerificationApiTest extends TestCase
         Notification::fake();
 
         $this->postJson('/api/v1/register', [
-            'name' => 'Test User',
-            'email' => 'apionly@example.test',
-            'phone' => '+16045550101',
+            'username' => 'apionly',
+            'email' => 'apionly@gmail.com',
             'password' => 'CorrectPass123',
             'password_confirmation' => 'CorrectPass123',
         ])->assertCreated();
 
-        $user = User::where('email', 'apionly@example.test')->firstOrFail();
+        $user = User::where('email', 'apionly@gmail.com')->firstOrFail();
 
         Notification::assertNotSentTo(
             $user,
