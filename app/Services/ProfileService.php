@@ -80,6 +80,49 @@ class ProfileService
     }
 
     /**
+     * Kolehchi registration redesign Slice 3 — sole write path for the
+     * post-verification profile-completion step. Unlike updateProfile()
+     * above, this is the one place phone IS written after registration
+     * (first-time only, from App\Http\Livewire\Profile\CompleteProfile,
+     * never from the locked EditProfile form) — country_code is required
+     * alongside it so the two fields User::hasCompletedProfile() checks
+     * are always written together, atomically, in one transaction.
+     *
+     * $data must already be validated by the caller: phone, country_code,
+     * and optionally name/city/address. display_name falls back to the
+     * user's username (never null, unlike name) since profiles.display_name
+     * is NOT NULL at the schema level and name is optional here — this
+     * avoids a migration to relax that constraint.
+     */
+    public function completeProfile(User $user, array $data): void
+    {
+        DB::transaction(function () use ($user, $data) {
+            if (filled($data['name'] ?? null)) {
+                $user->name = $data['name'];
+            }
+            $user->phone = $data['phone'];
+            $user->save();
+
+            // Livewire's public string properties default to '' rather than
+            // null, so a blank optional field arrives here as '' — `??`
+            // would treat that as "present" and skip the fallback. `filled()`
+            // is required for name/city/address to actually behave as
+            // optional (empty input -> null column / username fallback).
+            $user->profile()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'display_name' => filled($data['name'] ?? null)
+                        ? $data['name']
+                        : ($user->profile?->display_name ?? $user->username),
+                    'country_code' => $data['country_code'],
+                    'city' => filled($data['city'] ?? null) ? $data['city'] : null,
+                    'address' => filled($data['address'] ?? null) ? $data['address'] : null,
+                ]
+            );
+        });
+    }
+
+    /**
      * حذف واقعی آواتار از Storage، نه فقط پاک‌کردن مقدار ستون دیتابیس.
      */
     public function removeAvatar(User $user): void

@@ -39,6 +39,13 @@ return [
     'phone_duplicate' => 'این شماره تلفن قبلاً توسط کاربر دیگری ثبت شده است.',
     'phone_invalid' => 'شماره تلفن واردشده معتبر نیست.',
 
+    'completion_title' => 'تکمیل پروفایل',
+    'completion_required_message' => 'برای ادامه، لطفاً شماره تلفن و کشور خود را وارد کنید.',
+    'optional' => 'اختیاری',
+    'completion_submit' => 'ادامه',
+    'country_invalid' => 'لطفاً یک کشور معتبر انتخاب کنید.',
+    'city_invalid' => 'شهر انتخاب‌شده متعلق به کشور انتخاب‌شده نیست.',
+
     'change_password_title' => 'تغییر رمز عبور',
     'current_password' => 'رمز عبور فعلی',
     'new_password' => 'رمز عبور جدید',

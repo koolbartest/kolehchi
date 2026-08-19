@@ -262,6 +262,21 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Kolehchi registration redesign Slice 3 — profile completion state,
+     * deliberately derived from existing data (phone on User, country_code
+     * on Profile) rather than a new profile_completed column/timestamp:
+     * these two fields are exactly what App\Services\ProfileService::
+     * completeProfile() writes together in one transaction, so there is no
+     * window where they could disagree with a separately-tracked flag.
+     * Name/city/address are intentionally not part of this check — see
+     * App\Http\Livewire\Profile\CompleteProfile.
+     */
+    public function hasCompletedProfile(): bool
+    {
+        return filled($this->phone) && filled($this->profile?->country_code);
+    }
+
+    /**
      * رفع اشکال Revision 4 مورد ۱۰ — تصمیم قطعی و مستندشده درباره
      * بی‌اعتبارسازی دسترسی‌های موجود بعد از تغییر/بازیابی Password:
      *

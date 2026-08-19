@@ -39,6 +39,13 @@ return [
     'phone_duplicate' => 'This phone number is already registered by another user.',
     'phone_invalid' => 'The phone number entered is not valid.',
 
+    'completion_title' => 'Complete Your Profile',
+    'completion_required_message' => 'Please provide your phone number and country to continue.',
+    'optional' => 'optional',
+    'completion_submit' => 'Continue',
+    'country_invalid' => 'Please select a valid country.',
+    'city_invalid' => 'The selected city does not belong to the selected country.',
+
     'change_password_title' => 'Change Password',
     'current_password' => 'Current Password',
     'new_password' => 'New Password',

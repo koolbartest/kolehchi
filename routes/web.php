@@ -32,6 +32,7 @@ use App\Http\Livewire\ContactRequests\SentRequests;
 use App\Http\Livewire\Interactions\MyInteractions;
 use App\Http\Livewire\Landing;
 use App\Http\Livewire\Profile\ChangePassword;
+use App\Http\Livewire\Profile\CompleteProfile;
 use App\Http\Livewire\Profile\EditProfile;
 use App\Http\Livewire\Profile\LinkTelegram;
 use App\Http\Livewire\TravelerVerifications\Create as TravelerVerificationCreate;
@@ -137,6 +138,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/confirm-password', [ConfirmablePasswordController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.confirm.store');
+});
+
+// Kolehchi registration redesign Slice 3 — profile completion. Deliberately
+// its own middleware group (auth + verified only, not account.active): a
+// suspended/banned-but-verified user is still allowed to complete their
+// profile data here; account-standing gating is a separate, later slice's
+// concern (see App\Http\Middleware\EnsureAccountActive) and is not extended
+// by this route.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/profile/complete', CompleteProfile::class)->name('profile.complete');
 });
 
 // --- Authenticated + verified + active account ---
