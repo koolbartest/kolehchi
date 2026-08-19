@@ -27,6 +27,8 @@
             {{ __('profile.title') }}
         </a>
 
+        <x-onboarding-gate-notice />
+
         <div class="bg-navy-surface border border-navy-border rounded-2xl shadow-elevated p-5 md:p-6">
             <div class="flex items-center gap-3 mb-4">
                 <span class="flex items-center justify-center w-9 h-9 rounded-full bg-navy-surface-2 text-gold shrink-0">

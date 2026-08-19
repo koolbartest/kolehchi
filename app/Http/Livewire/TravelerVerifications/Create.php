@@ -3,6 +3,7 @@
 namespace App\Http\Livewire\TravelerVerifications;
 
 use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
+use App\Http\Livewire\Concerns\RedirectsToOnboarding;
 use App\Models\Advertisement;
 use App\Services\AdvertisementQueryService;
 use App\Services\TravelerVerificationService;
@@ -34,7 +35,7 @@ use Livewire\Component;
  */
 class Create extends Component
 {
-    use BlocksDuringMaintenance;
+    use BlocksDuringMaintenance, RedirectsToOnboarding;
 
     public string $advertisementId = '';
 
@@ -54,8 +55,19 @@ class Create extends Component
 
     public $eligibleAdvertisements;
 
+    /**
+     * Kolehchi registration redesign Slice 5 — the actual, unbypassable
+     * gate is still TravelerVerificationPolicy::create() (via
+     * User::isActiveForPlatform(), inside TravelerVerificationService::
+     * register()); this mount()-time redirect is purely a UX improvement,
+     * same as Advertisements\Create::mount().
+     */
     public function mount(AdvertisementQueryService $advertisements): void
     {
+        if ($this->redirectToOnboardingIfIncomplete(Auth::user())) {
+            return;
+        }
+
         $this->eligibleAdvertisements = $advertisements
             ->query(Auth::user(), ['user_id' => Auth::id(), 'type' => Advertisement::TYPE_TRAVELER])
             ->get(['id', 'title']);

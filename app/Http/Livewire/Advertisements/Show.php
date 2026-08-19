@@ -8,6 +8,7 @@ use App\Exceptions\ContactRequest\ContactRequestException;
 use App\Exceptions\Report\ReportException;
 use App\Exceptions\UserBlock\UserBlockException;
 use App\Http\Concerns\RateLimitsSensitiveActions;
+use App\Http\Livewire\Concerns\RedirectsToOnboarding;
 use App\Models\Advertisement;
 use App\Models\ContactRequest;
 use App\Services\ContactRequestService;
@@ -88,7 +89,7 @@ use Livewire\Component;
  */
 class Show extends Component
 {
-    use RateLimitsSensitiveActions;
+    use RateLimitsSensitiveActions, RedirectsToOnboarding;
 
     public Advertisement $advertisement;
 
@@ -152,9 +153,14 @@ class Show extends Component
             return;
         }
 
-        if (! $requester->hasVerifiedEmail()) {
-            $this->redirect(route('verification.notice'), navigate: true);
-
+        // Kolehchi registration redesign Slice 5 — supersedes the old bare
+        // hasVerifiedEmail() check with the full onboarding gate (email +
+        // profile + Telegram link + Telegram OTP), redirecting to whichever
+        // step is actually missing. Still a UX convenience only: the real,
+        // unbypassable enforcement is ContactRequestPolicy::create() (via
+        // User::isActiveForPlatform()) inside ContactRequestService::
+        // request() below, which still runs and still throws regardless.
+        if ($this->redirectToOnboardingIfIncomplete($requester)) {
             return;
         }
 

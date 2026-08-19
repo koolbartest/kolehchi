@@ -4,6 +4,7 @@ namespace App\Http\Livewire\ContactRequests;
 
 use App\Exceptions\ContactRequest\ContactRequestException;
 use App\Exceptions\UserBlock\UserBlockException;
+use App\Http\Livewire\Concerns\RedirectsToOnboarding;
 use App\Models\ContactRequest;
 use App\Models\User;
 use App\Models\UserBlock;
@@ -45,7 +46,7 @@ use Livewire\WithPagination;
  */
 class SentRequests extends Component
 {
-    use WithPagination;
+    use WithPagination, RedirectsToOnboarding;
 
     public array $revealedContacts = [];
 
@@ -85,6 +86,20 @@ class SentRequests extends Component
      */
     public function reveal(ContactRequestService $contactRequestService, int $contactRequestId): void
     {
+        // Kolehchi registration redesign Slice 5 — same onboarding gate as
+        // Advertisements\Show::requestContact(), applied to the contact
+        // disclosure step itself (ContactRequestPolicy::viewContactDetails(),
+        // via User::isActiveForPlatform()). Extremely rare to actually
+        // trigger in practice (create() already requires full onboarding
+        // before a request can exist at all, and nothing in this codebase
+        // ever un-completes a user's onboarding after the fact), but the
+        // gate must hold regardless — "protected contact disclosure cannot
+        // bypass gating" — and the Policy/Service call below still enforces
+        // it unconditionally even if this redirect is ever skipped.
+        if ($this->redirectToOnboardingIfIncomplete(Auth::user())) {
+            return;
+        }
+
         $contactRequest = ContactRequest::query()
             ->where('requester_id', Auth::id())
             ->findOrFail($contactRequestId);

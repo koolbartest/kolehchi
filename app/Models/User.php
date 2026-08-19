@@ -70,6 +70,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'suspended_until' => 'datetime',
             'last_login_at' => 'datetime',
             'telegram_activated_at' => 'datetime',
+            'onboarding_grandfathered_at' => 'datetime',
         ];
     }
 
@@ -255,11 +256,115 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * کاربر suspended یا banned امکان ثبت/ویرایش آگهی ندارد (PROF-002).
-     * این متد برای استفاده در فازهای بعدی (Listings) از هم‌اکنون آماده است.
+     *
+     * Kolehchi registration redesign Slice 5 — now delegates entirely to
+     * isActiveForPlatform() below rather than its own isActive()+
+     * hasVerifiedEmail() check: this was already the single authoritative
+     * gate behind AdvertisementPolicy::create()/update()/cancel() and
+     * TravelerVerificationPolicy::create(), so strengthening its
+     * definition here automatically strengthens every one of those call
+     * sites with zero changes to the Policies themselves. Kept as a
+     * separate, named method (not just replaced by direct
+     * isActiveForPlatform() calls at each site) purely so those Policies'
+     * existing, already-tested "which ability requires listing-management
+     * standing" wiring stays untouched.
      */
     public function canManageListings(): bool
     {
-        return $this->isActive() && $this->hasVerifiedEmail();
+        return $this->isActiveForPlatform();
+    }
+
+    /**
+     * Kolehchi registration redesign Slice 5 — the single authoritative
+     * "may this user perform a sensitive platform action" gate (ad
+     * creation, contact requests, contact disclosure). Combines every
+     * onboarding fact Slices 1-4 introduced: verified email, complete
+     * profile (Slice 3), linked Telegram identity, and successful
+     * Telegram OTP activation (Slice 4) — on top of the pre-existing
+     * isActive() moderation standing, which always applies regardless of
+     * onboarding state.
+     *
+     * onboarding_grandfathered_at (additive migration, backfilled once for
+     * every user existing at Slice 5 rollout) exempts pre-existing users
+     * from the four onboarding checks — they never went through a
+     * registration flow that collected this data, so requiring it
+     * retroactively would lock them out of features they already had
+     * access to. It does NOT exempt them from isActive(): a grandfathered
+     * user who is later suspended/banned is still blocked, same as anyone
+     * else. New users are never grandfathered (nothing outside this one
+     * migration ever sets the column), so they must complete the real
+     * funnel. Owner/super_admin accounts reach this method even less
+     * often than that: AppServiceProvider's Gate::before bypasses the
+     * Policy abilities that call canManageListings()/isActiveForPlatform()
+     * for those two roles entirely, independent of this method's result —
+     * deliberately not duplicated here as an unconditional bypass-proof
+     * guard (contrast with each Service's guardActorIsActive()), since
+     * unlike suspension, onboarding-incompleteness is not a security state
+     * that must survive the role bypass; owner/super_admin accounts are
+     * created by koolbar:seed-owner, entirely outside this funnel, and are
+     * supposed to stay exempt from it.
+     *
+     * hasVerifiedEmail() is checked *before* the grandfather short-circuit,
+     * not folded into the exempt-able group below: it was already required
+     * by this method's pre-Slice-5 definition
+     * (isActive() && hasVerifiedEmail()), so grandfathering must not weaken
+     * it — only the three genuinely new Slice 3/4 requirements
+     * (profile/Telegram-link/Telegram-OTP) are what pre-existing users get
+     * exempted from.
+     */
+    public function isActiveForPlatform(): bool
+    {
+        if (! $this->isActive()) {
+            return false;
+        }
+
+        if (! $this->hasVerifiedEmail()) {
+            return false;
+        }
+
+        if (filled($this->onboarding_grandfathered_at)) {
+            return true;
+        }
+
+        return $this->hasCompletedProfile()
+            && filled($this->telegram_user_id)
+            && $this->isTelegramActivated();
+    }
+
+    /**
+     * Kolehchi registration redesign Slice 5 — the single authoritative
+     * "where should an incomplete user be sent next" resolver, returning a
+     * route name or null (fully onboarded / grandfathered). Checked in the
+     * same order isActiveForPlatform() checks its conditions, so the step
+     * returned here is always exactly the next thing that method is
+     * failing on — never a step already satisfied. Does not consider
+     * isActive(): a suspended/banned user is handled by
+     * App\Http\Middleware\EnsureAccountActive (a 403), not by sending them
+     * through onboarding.
+     */
+    public function nextOnboardingStep(): ?string
+    {
+        if (! $this->hasVerifiedEmail()) {
+            return 'verification.notice';
+        }
+
+        if (filled($this->onboarding_grandfathered_at)) {
+            return null;
+        }
+
+        if (! $this->hasCompletedProfile()) {
+            return 'profile.complete';
+        }
+
+        if (! filled($this->telegram_user_id)) {
+            return 'profile.telegram';
+        }
+
+        if (! $this->isTelegramActivated()) {
+            return 'profile.telegram.activate';
+        }
+
+        return null;
     }
 
     /**

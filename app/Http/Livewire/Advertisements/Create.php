@@ -4,6 +4,7 @@ namespace App\Http\Livewire\Advertisements;
 
 use App\Exceptions\Advertisement\AdvertisementEligibilityException;
 use App\Http\Livewire\Concerns\BlocksDuringMaintenance;
+use App\Http\Livewire\Concerns\RedirectsToOnboarding;
 use App\Models\Advertisement;
 use App\Services\AdvertisementService;
 use Illuminate\Support\Facades\Auth;
@@ -51,7 +52,7 @@ use Nnjeim\World\Models\Country as WorldCountry;
  */
 class Create extends Component
 {
-    use BlocksDuringMaintenance;
+    use BlocksDuringMaintenance, RedirectsToOnboarding;
 
     public string $type = '';
 
@@ -86,6 +87,19 @@ class Create extends Component
     public string $price = '';
 
     public string $currency = '';
+
+    /**
+     * Kolehchi registration redesign Slice 5 — the actual, unbypassable
+     * gate is still AdvertisementPolicy::create() (via
+     * User::isActiveForPlatform(), inside AdvertisementService::create());
+     * this mount()-time redirect is purely a UX improvement so an
+     * incomplete user sees the right onboarding step instead of a bare
+     * form they'll be rejected from on submit.
+     */
+    public function mount(): void
+    {
+        $this->redirectToOnboardingIfIncomplete(Auth::user());
+    }
 
     /**
      * تغییر نوع آگهی می‌تواند فیلدهایی را که نوع تازه اصلاً استفاده

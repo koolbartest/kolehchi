@@ -5,6 +5,8 @@
             <p class="text-small text-cream-muted">{{ __('profile.completion_required_message') }}</p>
         </div>
 
+        <x-onboarding-gate-notice />
+
         <form wire:submit="save">
             <div class="rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-4 md:p-6 space-y-5">
                 <div class="space-y-4">

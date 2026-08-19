@@ -37,12 +37,20 @@ use App\Models\User;
  * Service's independent guard is the one that actually protects against
  * that; this Policy method still documents/enforces the same rule for any
  * ordinary (non-owner/non-super_admin) caller.
+ *
+ * Kolehchi registration redesign Slice 5 — create() and
+ * viewContactDetails() below now use User::isActiveForPlatform() (which
+ * itself starts with the same isActive() check) instead of a bare
+ * isActive(), so submitting a contact request and reading the disclosed
+ * phone/email both require the same full onboarding standing as ad
+ * creation. accept()/decline()/cancel() are deliberately left on bare
+ * isActive() — unchanged, out of this slice's scope.
  */
 class ContactRequestPolicy
 {
     public function create(User $actor, Advertisement $advertisement): bool
     {
-        if (! $actor->isActive()) {
+        if (! $actor->isActiveForPlatform()) {
             return false;
         }
 
@@ -87,7 +95,9 @@ class ContactRequestPolicy
      */
     public function viewContactDetails(User $actor, ContactRequest $contactRequest): bool
     {
-        return $this->isActiveRequester($actor, $contactRequest) && $contactRequest->isAccepted();
+        return $actor->isActiveForPlatform()
+            && $actor->id === $contactRequest->requester_id
+            && $contactRequest->isAccepted();
     }
 
     protected function isActiveOwner(User $actor, ContactRequest $contactRequest): bool

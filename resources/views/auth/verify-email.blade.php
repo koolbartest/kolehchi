@@ -22,6 +22,10 @@
                 <p class="text-green-700 text-sm mb-4">{{ __('auth.verification_link_sent') }}</p>
             @endif
 
+            @if (session('onboarding_gate_message'))
+                <p class="text-brand-red text-sm mb-4">{{ session('onboarding_gate_message') }}</p>
+            @endif
+
             <form method="POST" action="{{ route('verification.send') }}">
                 @csrf
                 <button type="submit" class="w-full bg-brand-red text-white rounded p-2">{{ __('auth.resend_verification') }}</button>

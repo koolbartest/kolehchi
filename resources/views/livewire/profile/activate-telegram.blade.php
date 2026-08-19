@@ -11,6 +11,8 @@
             <p class="text-small text-cream-muted">{{ __('telegram.activation_intro') }}</p>
         </div>
 
+        <x-onboarding-gate-notice />
+
         <div class="rounded-2xl bg-navy-surface border border-navy-border shadow-elevated p-4 md:p-6 space-y-5">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-navy-surface-2 border border-gold/30 text-gold px-3 py-1 text-caption font-medium">
                 <x-heroicon-o-check-circle class="w-3.5 h-3.5" aria-hidden="true" />
