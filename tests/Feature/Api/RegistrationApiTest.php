@@ -67,7 +67,7 @@ class RegistrationApiTest extends TestCase
         $this->register(['username' => 'شهرام', 'email' => 'persianuser@gmail.com'])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'VALIDATION_ERROR')
-            ->assertJsonPath('error.fields.username.0', fn ($message) => filled($message));
+            ->assertJsonPath('error.fields.username.0', 'نام کاربری فقط می‌تواند شامل حروف انگلیسی، عدد و _ باشد.');
     }
 
     public function test_spaces_in_username_are_rejected(): void
@@ -102,6 +102,21 @@ class RegistrationApiTest extends TestCase
 
         $this->assertDatabaseHas('users', ['username' => 'shahram24']);
         $this->assertDatabaseMissing('users', ['username' => 'Shahram24']);
+    }
+
+    /**
+     * Alpha smoke-test fix — see the identical web-side test in
+     * Tests\Feature\Auth\RegistrationTest for the full rationale.
+     */
+    public function test_persian_username_error_never_shows_the_raw_english_word_username(): void
+    {
+        $response = $this->register(['username' => 'ab', 'email' => 'tooshortuser@gmail.com']);
+
+        $response->assertUnprocessable();
+
+        $message = $response->json('error.fields.username.0');
+        $this->assertStringNotContainsString('username', $message);
+        $this->assertStringContainsString('نام کاربری', $message);
     }
 
     // -----------------------------------------------------------------

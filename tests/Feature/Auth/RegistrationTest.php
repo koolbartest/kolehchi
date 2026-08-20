@@ -205,8 +205,14 @@ class RegistrationTest extends TestCase
 
     public function test_persian_username_is_rejected(): void
     {
-        $this->register(['username' => 'شهرام', 'email' => 'persianuser@gmail.com'])
-            ->assertHasErrors(['username' => 'regex']);
+        $component = $this->register(['username' => 'شهرام', 'email' => 'persianuser@gmail.com']);
+
+        $component->assertHasErrors(['username' => 'regex']);
+
+        $this->assertSame(
+            'نام کاربری فقط می‌تواند شامل حروف انگلیسی، عدد و _ باشد.',
+            $component->errors()->first('username')
+        );
     }
 
     public function test_spaces_in_username_are_rejected(): void
@@ -235,6 +241,25 @@ class RegistrationTest extends TestCase
 
         $this->assertDatabaseHas('users', ['username' => 'shahram24']);
         $this->assertDatabaseMissing('users', ['username' => 'Shahram24']);
+    }
+
+    /**
+     * Alpha smoke-test fix — lang/fa/validation.php previously had no
+     * 'username' entry in its 'attributes' map, so ANY generic rule
+     * failure on this field (not just regex — e.g. min:3) would fall back
+     * to the raw, untranslated English word "username" inside an
+     * otherwise-Persian sentence. Covers a rule other than regex
+     * specifically, so this does not just re-prove the custom regex
+     * message above.
+     */
+    public function test_persian_username_error_never_shows_the_raw_english_word_username(): void
+    {
+        $component = $this->register(['username' => 'ab', 'email' => 'tooshortuser@gmail.com']);
+
+        $component->assertHasErrors(['username' => 'min']);
+
+        $this->assertStringNotContainsString('username', $component->errors()->first('username'));
+        $this->assertStringContainsString('نام کاربری', $component->errors()->first('username'));
     }
 
     // -----------------------------------------------------------------

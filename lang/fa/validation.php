@@ -154,6 +154,7 @@ return [
     */
     'attributes' => [
         'name' => 'نام',
+        'username' => 'نام کاربری',
         'email' => 'ایمیل',
         'password' => 'رمز عبور',
         'password_confirmation' => 'تکرار رمز عبور',

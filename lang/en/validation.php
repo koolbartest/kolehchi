@@ -143,6 +143,7 @@ return [
 
     'attributes' => [
         'name' => 'name',
+        'username' => 'username',
         'email' => 'email',
         'password' => 'password',
         'password_confirmation' => 'password confirmation',
