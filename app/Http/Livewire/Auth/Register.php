@@ -36,6 +36,18 @@ class Register extends Component
     public string $password = '';
     public string $password_confirmation = '';
 
+    /**
+     * PRE-BETA Alpha smoke-test adjustment — username must be ASCII/Latin
+     * only (English letters, digits, underscore); Persian/Arabic script,
+     * spaces, hyphens, dots, zero-width characters, and every other
+     * Unicode character are now rejected by the regex itself rather than
+     * merely normalized away for comparison purposes (contrast with
+     * App\Support\UsernameNormalizer, which still handles reserved-word/
+     * uniqueness canonicalization for whatever ASCII value passes this
+     * gate). Password minimum lowered to 8 for registration only — see
+     * App\Support\PasswordPolicy's own docblock for why every other caller
+     * of that shared policy is unaffected.
+     */
     protected function rules(): array
     {
         return [
@@ -44,7 +56,7 @@ class Register extends Component
                 'string',
                 'min:3',
                 'max:30',
-                'regex:/^[\pL\pN_-]+$/u',
+                'regex:/^[a-zA-Z0-9_]+$/',
                 new NotReservedUsername(),
                 new UniqueUsernameCaseInsensitive(),
             ],
@@ -56,7 +68,14 @@ class Register extends Component
                 Rule::unique('users', 'email'),
                 new AllowedEmailDomain(),
             ],
-            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules()],
+            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules(8)],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'username.regex' => __('auth.username_format_invalid'),
         ];
     }
 
@@ -69,7 +88,7 @@ class Register extends Component
         $user = DB::transaction(function () use ($validated) {
             /** @var User $user */
             $user = User::create([
-                'username' => $validated['username'],
+                'username' => Str::lower($validated['username']),
                 'email' => Str::lower($validated['email']),
                 'password' => Hash::make($validated['password']),
             ]);

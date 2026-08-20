@@ -35,6 +35,12 @@ class AuthController extends Controller
      * Livewire flow (App\Http\Livewire\Auth\Register). name/phone and
      * Profile creation move to the post-verification profile-completion
      * step (a later slice) — deliberately not built here.
+     *
+     * PRE-BETA Alpha smoke-test adjustment — username must be ASCII/Latin
+     * only (English letters, digits, underscore); see Register.php's own
+     * docblock for the full rationale, identical here. Password minimum
+     * lowered to 8 for registration only (App\Support\PasswordPolicy's
+     * docblock) — resetPassword() below is untouched, still 10.
      */
     public function register(Request $request): JsonResponse
     {
@@ -44,7 +50,7 @@ class AuthController extends Controller
                 'string',
                 'min:3',
                 'max:30',
-                'regex:/^[\pL\pN_-]+$/u',
+                'regex:/^[a-zA-Z0-9_]+$/',
                 new NotReservedUsername(),
                 new UniqueUsernameCaseInsensitive(),
             ],
@@ -56,12 +62,14 @@ class AuthController extends Controller
                 Rule::unique('users', 'email'),
                 new AllowedEmailDomain(),
             ],
-            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules()],
+            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rules(8)],
+        ], [
+            'username.regex' => __('auth.username_format_invalid'),
         ]);
 
         $user = DB::transaction(function () use ($validated) {
             $user = User::create([
-                'username' => $validated['username'],
+                'username' => Str::lower($validated['username']),
                 'email' => Str::lower($validated['email']),
                 'password' => Hash::make($validated['password']),
             ]);

@@ -15,6 +15,7 @@ return [
     'email_domain_not_allowed' => 'Registration is currently only available with a gmail.com, yahoo.com, icloud.com, hotmail.com, or outlook.com email address.',
     'username_reserved' => 'This username is reserved and cannot be used.',
     'username_taken' => 'This username is already taken.',
+    'username_format_invalid' => 'Username can only contain English letters, numbers, and _.',
 
     // Login
     'login_title' => 'Log in',

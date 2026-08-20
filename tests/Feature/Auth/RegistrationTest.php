@@ -107,6 +107,24 @@ class RegistrationTest extends TestCase
             ->assertHasErrors(['password']);
     }
 
+    // -----------------------------------------------------------------
+    // PRE-BETA Alpha smoke-test adjustment — password minimum length
+    // lowered from 10 to 8 for registration only (App\Support\
+    // PasswordPolicy::rules(8), see that class's docblock).
+    // -----------------------------------------------------------------
+
+    public function test_eight_character_password_is_accepted(): void
+    {
+        $this->register(['username' => 'eightcharpass', 'password' => 'Pass1234', 'password_confirmation' => 'Pass1234'])
+            ->assertHasNoErrors();
+    }
+
+    public function test_seven_character_password_is_rejected(): void
+    {
+        $this->register(['username' => 'sevencharpass', 'password' => 'Pass123', 'password_confirmation' => 'Pass123'])
+            ->assertHasErrors(['password']);
+    }
+
     /**
      * رفع اشکال Revision 3 مورد ۷: Middleware `throttle` سطح Route فقط
      * بارگذاری اول صفحه /register را می‌پوشاند، نه فراخوانی واقعی متد
@@ -159,6 +177,64 @@ class RegistrationTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('users', ['email' => 'someone@gmail.com']);
+    }
+
+    // -----------------------------------------------------------------
+    // PRE-BETA Alpha smoke-test adjustment — username must be ASCII/Latin
+    // only (English letters, digits, underscore), normalized to lowercase
+    // on storage.
+    // -----------------------------------------------------------------
+
+    public function test_english_letters_only_username_is_accepted(): void
+    {
+        $this->register(['username' => 'shahram', 'email' => 'shahram@gmail.com'])
+            ->assertHasNoErrors();
+    }
+
+    public function test_digits_in_username_are_accepted(): void
+    {
+        $this->register(['username' => 'shahram24', 'email' => 'shahram24@gmail.com'])
+            ->assertHasNoErrors();
+    }
+
+    public function test_underscore_in_username_is_accepted(): void
+    {
+        $this->register(['username' => 'shahram_van', 'email' => 'shahramvan@gmail.com'])
+            ->assertHasNoErrors();
+    }
+
+    public function test_persian_username_is_rejected(): void
+    {
+        $this->register(['username' => 'شهرام', 'email' => 'persianuser@gmail.com'])
+            ->assertHasErrors(['username' => 'regex']);
+    }
+
+    public function test_spaces_in_username_are_rejected(): void
+    {
+        $this->register(['username' => 'shahram van', 'email' => 'spaceduser@gmail.com'])
+            ->assertHasErrors(['username' => 'regex']);
+    }
+
+    public function test_hyphen_in_username_is_rejected(): void
+    {
+        $this->register(['username' => 'shahram-van', 'email' => 'hyphenuser@gmail.com'])
+            ->assertHasErrors(['username' => 'regex']);
+    }
+
+    public function test_other_unicode_characters_in_username_are_rejected(): void
+    {
+        // Cyrillic lookalike letters — not Persian/Arabic, not ASCII either.
+        $this->register(['username' => 'шahram', 'email' => 'cyrillicuser@gmail.com'])
+            ->assertHasErrors(['username' => 'regex']);
+    }
+
+    public function test_uppercase_username_is_normalized_to_lowercase_on_storage(): void
+    {
+        $this->register(['username' => 'Shahram24', 'email' => 'shahramupper@gmail.com'])
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['username' => 'shahram24']);
+        $this->assertDatabaseMissing('users', ['username' => 'Shahram24']);
     }
 
     // -----------------------------------------------------------------

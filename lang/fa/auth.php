@@ -15,6 +15,7 @@ return [
     'email_domain_not_allowed' => 'در حال حاضر ثبت‌نام فقط با ایمیل gmail.com، yahoo.com، icloud.com، hotmail.com یا outlook.com امکان‌پذیر است.',
     'username_reserved' => 'این نام کاربری رزرو شده و قابل استفاده نیست.',
     'username_taken' => 'این نام کاربری قبلاً استفاده شده است.',
+    'username_format_invalid' => 'نام کاربری فقط می‌تواند شامل حروف انگلیسی، عدد و _ باشد.',
 
     // ورود
     'login_title' => 'ورود',
