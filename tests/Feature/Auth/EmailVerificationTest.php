@@ -162,4 +162,24 @@ class EmailVerificationTest extends TestCase
     {
         $this->post(route('verification.send'))->assertRedirect(route('login'));
     }
+
+    /**
+     * Alpha hotfix: the notice page must visually match the shared
+     * Kolehchi guest/auth background (same asset/overlay as
+     * resources/views/layouts/guest.blade.php) instead of a plain white
+     * page. This also pins the resend/logout forms still being present
+     * and pointed at the correct routes after the markup change.
+     */
+    public function test_verification_notice_page_uses_the_shared_guest_background_and_keeps_its_actions(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $user->assignRole('user');
+
+        $response = $this->actingAs($user)->get(route('verification.notice'));
+
+        $response->assertOk();
+        $response->assertSee('images/landing/reference/hero-composite.jpg', false);
+        $response->assertSee(route('verification.send'), false);
+        $response->assertSee(route('logout'), false);
+    }
 }

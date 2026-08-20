@@ -6,8 +6,18 @@
     <title>{{ __('auth.verify_email_title') }} — {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-white text-gray-900 font-sans min-h-screen flex items-center justify-center p-4">
-    <main class="w-full max-w-md">
+{{-- همان لایهٔ پس‌زمینهٔ «White Overlay» مشترک layouts/guest.blade.php —
+     این صفحه یک View معمولی Controller است (نه Livewire) و نمی‌تواند از
+     ->layout('layouts.guest') استفاده کند، پس همان لایهٔ پس‌زمینهٔ مشترک
+     عیناً اینجا تکرار شده؛ کارت سفید و متن داخل آن عمداً دست‌نخورده مانده. --}}
+<body class="bg-void text-text font-sans min-h-screen flex items-center justify-center p-4 relative isolate overflow-hidden">
+    <div
+        class="fixed inset-0 z-0"
+        style="background-image: linear-gradient(rgba(240, 244, 248, 0.06), rgba(240, 244, 248, 0.10)), linear-gradient(135deg, rgba(18, 21, 31, 0.72), rgba(10, 12, 19, 0.60), rgba(10, 12, 19, 0.72)), url('{{ asset('images/landing/reference/hero-composite.jpg') }}'); background-size: cover; background-position: center; background-repeat: no-repeat;"
+        aria-hidden="true"
+    ></div>
+
+    <main class="relative z-10 w-full max-w-md">
         <div class="text-center mb-6">
             <span class="inline-block px-4 py-2 rounded bg-brand-red text-white font-bold">{{ __('common.brand_name') }}</span>
         </div>
