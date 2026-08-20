@@ -20,7 +20,18 @@ class SettingsSeeder extends Seeder
             'listing_default_expiry_days' => ['value' => 30, 'group' => 'listings', 'public' => false],
             'support_email' => ['value' => 'support@koolbarvancouver.com', 'group' => 'general', 'public' => true],
             'support_telegram_username' => ['value' => 'koolbarvancouver_support', 'group' => 'general', 'public' => true],
-            'telegram_publish_enabled' => ['value' => false, 'group' => 'telegram', 'public' => false],
+            // PERMANENT KOLEHCHI POLICY — website ads must never be
+            // published to Telegram, under any circumstance (see
+            // App\Services\Telegram\AdvertisementPublisher's docblock).
+            // 'telegram_publish_enabled' deliberately no longer seeded: it
+            // was never admin-editable (absent from
+            // SettingsRegistry::EDITABLE_KEYS) and nothing in production
+            // code reads it anymore — re-enabling ad publication now
+            // requires an actual code change, not a settings row. A
+            // leftover `telegram_publish_enabled` row in an existing
+            // database is inert legacy data; it is intentionally not
+            // deleted here (no destructive migration for a row nothing
+            // reads).
             'maintenance_mode' => ['value' => false, 'group' => 'general', 'public' => true],
             // Phase 2 Slice 11C-A — پیش‌فرض خاموش طبق تصمیم Rollout؛ رجوع
             // به App\Services\AdvertisementEligibilityService.

@@ -2,54 +2,52 @@
 
 namespace App\Services\Telegram;
 
-use App\Jobs\PublishAdvertisementToTelegramJob;
 use App\Models\Advertisement;
-use App\Models\Setting;
 
 /**
- * Phase 2 Slice 11E-1 — the single decision point for "should this
- * Advertisement be broadcast to Telegram, and to which destinations".
- * Called only from App\Services\AdvertisementService (the one central
- * entry point Web/API/Telegram all already funnel through — see that
- * class's docblock), never from a Controller/Livewire/Telegram command
- * handler directly. This is what makes broadcasting automatic for every
- * current and future caller of AdvertisementService, with zero duplicated
- * logic anywhere else — the same architectural role
- * AdvertisementEligibilityService already plays for eligibility checks.
+ * PERMANENT KOLEHCHI POLICY — website advertisements must NEVER be
+ * published, mirrored, syndicated, or reposted to Telegram, under any
+ * circumstance. Telegram is inbound-only: acquisition, account linking
+ * (App\Services\Telegram\TelegramLinkService), account activation
+ * (App\Services\Telegram\TelegramActivationService), and personal
+ * notifications that send a user back to the website
+ * (App\Jobs\NotifyAdvertisementOwnerJob, NotifyTravelerVerificationApplicantJob)
+ * — never outbound ad broadcasting.
  *
- * Gated entirely behind the `telegram_publish_enabled` Setting (identical
- * pattern to AdvertisementEligibilityService's three flags: off by
- * default, so enabling nothing here changes zero existing behavior for
- * any caller).
+ * publishIfEnabled() is called from exactly two places in
+ * App\Services\AdvertisementService (create(), publishModeratorEvent() —
+ * itself called from approve()/restore()) and is now an unconditional
+ * no-op: this is the single choke point every one of those call sites
+ * already funneled through (Phase 2 Slice 11E-1's original design), so
+ * disabling it here permanently disables ad publication for every current
+ * and future caller — web, API, and Telegram-bot-driven staff approval
+ * (`/staffapprovead`) alike — with zero changes needed at any call site.
  *
- * Per-destination availability (a missing chat_id_group/chat_id_channel)
- * is deliberately NOT decided here — this class always dispatches one job
- * per known destination when the feature is enabled; each
- * PublishAdvertisementToTelegramJob independently checks its own
- * destination's config at execution time (not at dispatch time) and fails
- * open. This keeps the two destinations fully independent: if only one of
- * the two is configured, that one still gets published; nothing about the
- * other missing destination is decided or short-circuited here.
+ * Previously gated behind the `telegram_publish_enabled` Setting
+ * (database/seeders/SettingsSeeder.php), which defaulted to false and was
+ * deliberately never added to SettingsRegistry::EDITABLE_KEYS, so no
+ * admin UI/API could ever turn it on. That was a *soft* gate — the
+ * capability was fully wired and one database value away from live. This
+ * is now a *hard* gate: nothing reads that Setting anymore, so a
+ * pre-existing `telegram_publish_enabled=true` row left over in an
+ * existing database (or any future attempt to add it back to
+ * EDITABLE_KEYS) has no effect whatsoever — re-enabling ad publication
+ * requires an actual code change to this method, not a settings flip.
  *
- * Phase 17E-B — reviewed, not changed. This class never reads a chat id
- * itself (only the destination *label*, 'group'/'channel'); the actual
- * chat id resolution — now via App\Models\TelegramDestination::
- * resolveChatId(), with a config() fallback — happens independently inside
- * each PublishAdvertisementToTelegramJob at execution time, exactly as it
- * already did before this Phase. No code here needed to change.
+ * App\Jobs\PublishAdvertisementToTelegramJob and the destination-resolution
+ * code it depends on (App\Models\TelegramDestination) are deliberately
+ * retained, not deleted — TelegramDestination is shared with
+ * App\Services\Telegram\ChannelMembershipChecker (an unrelated, still-
+ * legitimate feature), and the Job class itself is dead-but-harmless
+ * legacy code, kept for a later dedicated cleanup rather than removed
+ * here. Nothing in this project ever dispatches it anymore.
  */
 class AdvertisementPublisher
 {
-    private const DESTINATIONS = ['group', 'channel'];
-
     public function publishIfEnabled(Advertisement $advertisement, string $event): void
     {
-        if (! (bool) Setting::value('telegram_publish_enabled', false)) {
-            return;
-        }
-
-        foreach (self::DESTINATIONS as $destination) {
-            PublishAdvertisementToTelegramJob::dispatch($advertisement->id, $destination, $event);
-        }
+        // Permanently disabled — see class docblock. Do not reintroduce a
+        // Setting/config-driven branch here; re-enabling this must always
+        // require a deliberate code change, never a data change.
     }
 }

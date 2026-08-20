@@ -19,11 +19,14 @@ use Tests\TestCase;
 /**
  * Phase 2 Slice 11E-1 — coverage for PublishAdvertisementToTelegramJob's
  * own execution behavior (per-destination fail-open, message content, no
- * sensitive information, Telegram API failure handling) and for
- * AdvertisementPublisher's dispatch-level uniqueness. Whether
- * AdvertisementService::create() actually dispatches this job (or
- * correctly does not) is covered separately in
- * tests/Feature/Advertisement/AdvertisementServiceTest.php.
+ * sensitive information, Telegram API failure handling). This class is
+ * retained-but-unreachable legacy code (PERMANENT KOLEHCHI POLICY — see
+ * App\Services\Telegram\AdvertisementPublisher's docblock): nothing in
+ * production ever dispatches it anymore, but its own execution logic is
+ * still exercised directly here in case it is ever needed again. The
+ * dispatch-level permanent-disable itself is covered below and, more
+ * centrally, in
+ * tests/Feature/Advertisement/AdvertisementNeverPublishesToTelegramTest.php.
  */
 class PublishAdvertisementToTelegramJobTest extends TestCase
 {
@@ -197,10 +200,14 @@ class PublishAdvertisementToTelegramJobTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Uniqueness / idempotency — AdvertisementPublisher dispatch level
+    // PERMANENT KOLEHCHI POLICY — AdvertisementPublisher dispatch level.
+    // publishIfEnabled() is now an unconditional no-op (see its own
+    // docblock); the legacy `telegram_publish_enabled` Setting is no
+    // longer read at all, so forcing it true here proves a leftover
+    // `true` row in an existing database has no effect.
     // -----------------------------------------------------------------
 
-    public function test_dispatching_the_same_advertisement_destination_and_event_twice_only_queues_one_job_each(): void
+    public function test_publisher_never_dispatches_anything_even_with_the_legacy_setting_forced_on(): void
     {
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
@@ -210,9 +217,7 @@ class PublishAdvertisementToTelegramJobTest extends TestCase
         $publisher->publishIfEnabled($advertisement, 'published');
         $publisher->publishIfEnabled($advertisement, 'published');
 
-        // One job per destination (group, channel) — not two per
-        // destination, even though publishIfEnabled() was called twice.
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     public function test_publisher_does_nothing_when_the_setting_is_disabled(): void

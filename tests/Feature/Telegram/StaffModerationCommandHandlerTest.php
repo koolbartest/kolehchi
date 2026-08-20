@@ -565,7 +565,14 @@ class StaffModerationCommandHandlerTest extends TestCase
         $this->assertSame(Advertisement::STATUS_PENDING_REVIEW, $ad->fresh()->status);
     }
 
-    public function test_traveler_approval_dispatches_the_existing_publish_flow(): void
+    /**
+     * PERMANENT KOLEHCHI POLICY — website ads must never be published to
+     * Telegram, under any circumstance, including approval issued via the
+     * Telegram bot itself (`/staffapprovead`). Forces the legacy
+     * `telegram_publish_enabled` setting to true to prove it has zero
+     * effect (see App\Services\Telegram\AdvertisementPublisher's docblock).
+     */
+    public function test_traveler_approval_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         Queue::fake();
         Http::fake();
@@ -577,9 +584,7 @@ class StaffModerationCommandHandlerTest extends TestCase
 
         $this->handler()->approveAdvertisement(12345, 777, (string) $ad->id);
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $ad->id
-            && $job->event === 'traveler_approved');
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     public function test_rejection_never_dispatches_publication(): void

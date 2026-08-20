@@ -780,39 +780,37 @@ class AdvertisementServiceTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Phase 2 Slice 11E-1 — AdvertisementPublisher wiring via create().
-    // Job-level behavior (missing chat id, message content, no sensitive
-    // information, Telegram failure handling, dispatch-level uniqueness)
-    // lives in tests/Feature/Jobs/PublishAdvertisementToTelegramJobTest.php;
-    // these confirm create() actually dispatches (or correctly does not
-    // dispatch) end-to-end, for each auto-publish type.
+    // PERMANENT KOLEHCHI POLICY — website ads must never be published to
+    // Telegram, under any circumstance (see
+    // App\Services\Telegram\AdvertisementPublisher's docblock).
+    // AdvertisementPublisher::publishIfEnabled() is now an unconditional
+    // no-op, so every test below forces the legacy
+    // `telegram_publish_enabled` setting to true (proving a leftover
+    // value in an existing database, or any future attempt to re-add it
+    // to SettingsRegistry::EDITABLE_KEYS, has zero effect) and asserts
+    // nothing is ever dispatched. Job-level behavior for the retained-
+    // but-unreachable Job class itself lives in
+    // tests/Feature/Jobs/PublishAdvertisementToTelegramJobTest.php.
     // -----------------------------------------------------------------
 
-    public function test_cargo_creation_dispatches_a_publish_job_per_destination_when_enabled(): void
+    public function test_cargo_creation_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
 
-        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
+        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_CARGO));
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'group'
-            && $job->event === 'published');
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'channel'
-            && $job->event === 'published');
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
-    public function test_companion_creation_dispatches_a_publish_job_per_destination_when_enabled(): void
+    public function test_companion_creation_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         Queue::fake();
         Setting::set('telegram_publish_enabled', true);
 
-        $advertisement = $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_COMPANION));
+        $this->service()->create($this->makeUser(), $this->baseData(Advertisement::TYPE_COMPANION));
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id);
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     public function test_traveler_creation_never_dispatches_a_publish_job_even_when_enabled(): void
@@ -902,7 +900,7 @@ class AdvertisementServiceTest extends TestCase
     // pending_review.
     // -----------------------------------------------------------------
 
-    public function test_approving_a_pending_review_traveler_dispatches_a_publish_job_per_destination(): void
+    public function test_approving_a_pending_review_traveler_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
@@ -913,13 +911,7 @@ class AdvertisementServiceTest extends TestCase
 
         $this->service()->approve($admin, $advertisement);
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'group'
-            && $job->event === 'traveler_approved');
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'channel'
-            && $job->event === 'traveler_approved');
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     public function test_approve_dispatches_no_publish_job_when_the_feature_setting_is_at_its_seeded_default(): void
@@ -977,7 +969,7 @@ class AdvertisementServiceTest extends TestCase
         Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
-    public function test_restoring_a_suspended_traveler_dispatches_a_publish_job_per_destination(): void
+    public function test_restoring_a_suspended_traveler_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_TRAVELER));
@@ -990,24 +982,16 @@ class AdvertisementServiceTest extends TestCase
 
         $this->service()->restore($admin, $advertisement);
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'group'
-            && $job->event === 'restored');
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'channel'
-            && $job->event === 'restored');
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     /**
-     * Phase 17C-1 — previously this asserted the opposite (no publish job
-     * at all for a restored cargo advertisement), which was the bug this
-     * Slice fixes: suspend() has no type restriction, so a published
-     * cargo/companion ad could be suspended (retracted from Telegram) and
-     * then restored on the Website without ever being re-published — see
-     * AdvertisementService::publishModeratorEvent()'s docblock.
+     * Phase 17C-1 originally fixed a bug here (restore() failing to
+     * re-publish a cargo/companion ad); PERMANENT KOLEHCHI POLICY now
+     * supersedes that entirely — restore() must never dispatch a Telegram
+     * publish job for any type, regardless of the legacy setting.
      */
-    public function test_restoring_a_suspended_cargo_advertisement_dispatches_a_publish_job_per_destination(): void
+    public function test_restoring_a_suspended_cargo_advertisement_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_CARGO));
@@ -1019,20 +1003,14 @@ class AdvertisementServiceTest extends TestCase
 
         $this->service()->restore($admin, $advertisement);
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'group'
-            && $job->event === 'restored');
-        Queue::assertPushed(fn (PublishAdvertisementToTelegramJob $job) => $job->advertisementId === $advertisement->id
-            && $job->destination === 'channel'
-            && $job->event === 'restored');
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     /**
-     * Phase 17C-1 — companion is the third type; confirms the fix is not
+     * Companion is the third type; confirms the permanent disable is not
      * accidentally traveler/cargo-specific.
      */
-    public function test_restoring_a_suspended_companion_advertisement_dispatches_a_publish_job_per_destination(): void
+    public function test_restoring_a_suspended_companion_advertisement_never_dispatches_a_publish_job_even_with_the_legacy_setting_forced_on(): void
     {
         $user = $this->makeUser();
         $advertisement = $this->service()->create($user, $this->baseData(Advertisement::TYPE_COMPANION));
@@ -1044,7 +1022,7 @@ class AdvertisementServiceTest extends TestCase
 
         $this->service()->restore($admin, $advertisement);
 
-        Queue::assertPushed(PublishAdvertisementToTelegramJob::class, 2);
+        Queue::assertNotPushed(PublishAdvertisementToTelegramJob::class);
     }
 
     public function test_restoring_a_suspended_advertisement_dispatches_no_publish_job_when_the_feature_setting_is_at_its_seeded_default(): void
