@@ -6,6 +6,7 @@ use App\Jobs\NotifyAdvertisementOwnerJob;
 use App\Jobs\RetractAdvertisementTelegramPublicationsJob;
 use App\Models\Advertisement;
 use App\Models\AdvertisementTelegramPublication;
+use App\Models\TravelerVerification;
 use App\Models\User;
 use App\Services\Telegram\AdvertisementPublisher;
 use Carbon\CarbonImmutable;
@@ -264,6 +265,7 @@ class AdvertisementService
         // not in create()'s eligibility checks.
         if ($advertisement->type === Advertisement::TYPE_TRAVELER) {
             $this->eligibility->ensureTravelerApprovable($advertisement);
+            $this->ensureTravelerDocumentReviewComplete($advertisement);
         }
 
         // Phase 12B-2: recomputed fresh, not merely carried over from
@@ -909,6 +911,39 @@ class AdvertisementService
     private function onlyMaterialFields(array $data): array
     {
         return array_intersect_key($data, array_flip(Advertisement::MATERIAL_FIELDS));
+    }
+
+    /**
+     * Kolehchi traveler-review — document-completeness gate. Deliberately
+     * a no-op whenever the linked TravelerVerification's document_status
+     * is still NULL (no linked verification at all, or one that predates
+     * this feature / was never touched by the admin document-request
+     * workflow) — see the migration docblock on traveler_verifications for
+     * why this is what keeps every pre-existing approve()-on-a-traveler-ad
+     * test passing unmodified. Once an admin has actually started that
+     * workflow for this specific advertisement (App\Services\
+     * TravelerVerificationDocumentService::requestDocuments()/
+     * ensureVerificationForAdvertisement(), which are the only paths that
+     * ever set an initial non-null document_status), this becomes a real,
+     * unconditional precondition: all 4 required documents must be on
+     * file, or this advertisement cannot be approved/published, no matter
+     * who calls approve() or from where — Website, API, or Telegram all
+     * pass through this exact same method.
+     */
+    private function ensureTravelerDocumentReviewComplete(Advertisement $advertisement): void
+    {
+        $verification = TravelerVerification::query()
+            ->where('advertisement_id', $advertisement->id)
+            ->latest('id')
+            ->first();
+
+        if (! $verification || $verification->document_status === null) {
+            return;
+        }
+
+        if (! $verification->hasAllRequiredDocuments()) {
+            throw new RuntimeException('All 4 required traveler documents (identity card 1, identity card 2, passport bio page, confirmed ticket) must be uploaded and on file before this advertisement can be approved.');
+        }
     }
 
     private function guardActorIsActive(User $actor): void

@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\TravelerVerificationDocumentController;
 use App\Http\Livewire\Admin\AdvertisementModeration;
+use App\Http\Livewire\Admin\AdvertisementReview;
 use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\CommercialAdvertisementCreate;
 use App\Http\Livewire\Admin\CommercialAdvertisementEdit;
@@ -219,6 +221,17 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // (برخلاف صفحه Admin\TravelerVerificationReview) کاملاً در mount()
     // این Component اجرا می‌شود (رجوع به docblock Livewire\TravelerVerifications\Show).
     Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationShow::class)->name('traveler-verifications.show');
+
+    // Kolehchi traveler-review — the single authenticated route serving a
+    // traveler document's actual bytes, for both its owner and staff (see
+    // App\Http\Controllers\TravelerVerificationDocumentController's own
+    // docblock for why this is the ONLY read path, and why one route is
+    // enough: TravelerVerificationPolicy::viewDocument() already covers
+    // both branches). $documentType is a plain string constrained to the
+    // fixed enum inside the Controller itself, not via a Route parameter
+    // regex, to keep an invalid value a clean 404 rather than a route-miss.
+    Route::get('/traveler-verifications/{travelerVerification}/documents/{documentType}', [TravelerVerificationDocumentController::class, 'show'])
+        ->name('traveler-verifications.documents.show');
 });
 
 // --- Admin Panel (Phase 1: Users, Settings, Audit Log) ---
@@ -236,6 +249,17 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])->prefix
     // AdvertisementPolicy::viewAnyStatus() در mount() این Component اجرا
     // می‌شود (رجوع به docblock AdvertisementModeration).
     Route::get('/advertisements', AdvertisementModeration::class)->name('advertisements');
+
+    // Kolehchi traveler-review — full advertisement detail page, added so
+    // an admin clicking a pending traveler advertisement can review it
+    // (including the new "Traveler document review" section) on its own
+    // page, mirroring the TravelerVerificationModeration/
+    // TravelerVerificationReview list+detail split below rather than the
+    // list-only/inline-actions shape AdvertisementModeration itself has
+    // always had. Must come after the list route above for the same
+    // "/advertisements" vs "/advertisements/{advertisement}" ordering
+    // reason documented throughout this file.
+    Route::get('/advertisements/{advertisement}', AdvertisementReview::class)->name('advertisements.show');
 
     // Phase 2 Slice 10B-2 — Registered Traveler admin review UI. Same
     // pattern as the advertisements group above: admin.staff is only a

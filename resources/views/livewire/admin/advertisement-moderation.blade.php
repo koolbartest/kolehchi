@@ -1,8 +1,8 @@
 {{-- بازطراحی بصری صف مدیریت آگهی‌ها — همان سیستم تیره/طلایی Admin Shell
-     تأییدشده. هیچ Filter/Action/Route/Policy/منطق تغییر نکرده — فقط
-     Markup/کلاس‌ها. صفحهٔ Detail/Review جداگانه‌ای برای آگهی وجود ندارد —
-     برخلاف Traveler Verification، فیلتر/بازبینی/اقدامات همه همین‌جا،
-     درون‌خطی روی هر ردیف/کارت است. --}}
+     تأییدشده. Filter همچنان همین‌جا و درون‌خطی است؛ اما هر عنوان آگهی اکنون
+     به صفحهٔ Detail/Review جداگانه (admin.advertisements.show) لینک می‌شود —
+     Kolehchi traveler-review، دقیقاً همان الگوی Traveler Verification
+     (List + Detail) — بدون تغییر در خود اقدامات درون‌خطی این صف. --}}
 <div>
     <h1 class="text-h2 md:text-h1 font-bold text-cream mb-6">{{ __('admin.advertisements_title') }}</h1>
 
@@ -107,7 +107,7 @@
                         @php($badge = $statusBadge[$advertisement->status] ?? $statusBadge['pending_review'])
                         <tr class="align-top hover:bg-navy-surface-2/50 transition-colors" wire:key="ad-mod-row-{{ $advertisement->id }}">
                             <td class="p-3">
-                                <div class="text-cream font-medium">{{ $advertisement->title }}</div>
+                                <a href="{{ route('admin.advertisements.show', $advertisement) }}" class="text-cream font-medium hover:text-gold transition-colors">{{ $advertisement->title }}</a>
                                 @if($advertisement->travel_date)
                                     <div class="flex items-center gap-1 text-caption text-cream/75 mt-1">
                                         <x-heroicon-o-calendar class="w-3 h-3 shrink-0" width="12" height="12" aria-hidden="true" />
@@ -155,7 +155,7 @@
                 <div class="bg-navy-surface border border-navy-border rounded-xl p-4" wire:key="ad-mod-card-{{ $advertisement->id }}">
                     <div class="flex justify-between items-start gap-2">
                         <div class="min-w-0">
-                            <p class="font-bold text-cream truncate">{{ $advertisement->title }}</p>
+                            <a href="{{ route('admin.advertisements.show', $advertisement) }}" class="font-bold text-cream truncate hover:text-gold transition-colors block">{{ $advertisement->title }}</a>
                             <p class="flex items-center gap-1.5 text-caption text-cream/75 mt-0.5">
                                 <x-dynamic-component :component="'heroicon-o-'.($typeBadge[$advertisement->type] ?? 'truck')" class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
                                 {{ __('advertisements.type_'.$advertisement->type) }}

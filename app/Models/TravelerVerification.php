@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -35,6 +36,36 @@ class TravelerVerification extends Model
         self::STATUS_REJECTED,
         self::STATUS_EXPIRED,
         self::STATUS_CANCELLED,
+    ];
+
+    /**
+     * Kolehchi traveler-review — document-request workflow status, entirely
+     * independent from STATUSES above (that is the overall verification
+     * decision; this is "where is the admin/owner document exchange for
+     * this specific advertisement/trip"). `document_status` on the row
+     * itself stays NULL until an admin actually starts this workflow — see
+     * the migration docblock for why that matters for backward
+     * compatibility.
+     */
+    public const DOCUMENT_STATUS_AWAITING_DOCUMENTS = 'awaiting_documents';
+
+    public const DOCUMENT_STATUS_DOCUMENTS_SUBMITTED = 'documents_submitted';
+
+    public const DOCUMENT_STATUS_UNDER_REVIEW = 'under_review';
+
+    public const DOCUMENT_STATUS_APPROVED = 'approved';
+
+    public const DOCUMENT_STATUS_REJECTED = 'rejected';
+
+    public const DOCUMENT_STATUS_RESUBMISSION_REQUESTED = 'resubmission_requested';
+
+    public const DOCUMENT_STATUSES = [
+        self::DOCUMENT_STATUS_AWAITING_DOCUMENTS,
+        self::DOCUMENT_STATUS_DOCUMENTS_SUBMITTED,
+        self::DOCUMENT_STATUS_UNDER_REVIEW,
+        self::DOCUMENT_STATUS_APPROVED,
+        self::DOCUMENT_STATUS_REJECTED,
+        self::DOCUMENT_STATUS_RESUBMISSION_REQUESTED,
     ];
 
     /**
@@ -69,6 +100,11 @@ class TravelerVerification extends Model
         'rejection_reason',
         'reviewed_by',
         'reviewed_at',
+        'document_status',
+        'document_admin_message',
+        'document_types_requested',
+        'document_reviewed_by',
+        'document_reviewed_at',
     ];
 
     /**
@@ -86,6 +122,8 @@ class TravelerVerification extends Model
         return [
             'flight_date' => 'date',
             'reviewed_at' => 'datetime',
+            'document_types_requested' => 'array',
+            'document_reviewed_at' => 'datetime',
         ];
     }
 
@@ -102,6 +140,36 @@ class TravelerVerification extends Model
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function documentReviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'document_reviewed_by');
+    }
+
+    /**
+     * Kolehchi traveler-review — one row per uploaded required document
+     * type (App\Models\TravelerVerificationDocument::TYPES). Never eager
+     * loaded by TravelerVerificationResource or any other public-facing
+     * query — only the owner-facing Show page and the admin
+     * AdvertisementReview page ever load this relation.
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(TravelerVerificationDocument::class);
+    }
+
+    /**
+     * The sole source of truth App\Services\AdvertisementService::approve()
+     * consults for its document-completeness gate. True only when a
+     * current document row exists for every required type — the unique
+     * index on traveler_verification_documents guarantees no duplicate
+     * type can ever inflate this count, so a plain count comparison is
+     * sufficient (no need to dedupe by document_type here).
+     */
+    public function hasAllRequiredDocuments(): bool
+    {
+        return $this->documents()->count() >= count(TravelerVerificationDocument::TYPES);
     }
 
     public function isPending(): bool
