@@ -49,6 +49,7 @@ class AdvertisementService
     public function __construct(
         private readonly AuditLogService $auditLog,
         private readonly AdvertisementEligibilityService $eligibility,
+        private readonly AdvertisementContentPolicyService $contentPolicy,
         private readonly AdvertisementPublisher $publisher,
     ) {
     }
@@ -88,9 +89,17 @@ class AdvertisementService
             throw new RuntimeException('Invalid advertisement type.');
         }
 
+        $this->contentPolicy->ensureAllowed($type, $data);
+
         $this->eligibility->ensureEligible($actor, $type);
 
-        $status = $type === Advertisement::TYPE_TRAVELER
+        $requiresAdminApproval = $type === Advertisement::TYPE_TRAVELER
+            && $this->isRestrictedIranCanadaRoute(
+                $data['origin_country'] ?? null,
+                $data['destination_country'] ?? null,
+            );
+
+        $status = $requiresAdminApproval
             ? Advertisement::STATUS_PENDING_REVIEW
             : Advertisement::STATUS_PUBLISHED;
 
@@ -167,11 +176,24 @@ class AdvertisementService
 
         $changes = $this->onlyMaterialFields($data);
 
-        $revertedFromPublished = false;
+        $prospectiveContent = array_merge(
+            $advertisement->only(Advertisement::MATERIAL_FIELDS),
+            $changes,
+        );
+        $prospectiveType = (string) ($prospectiveContent['type'] ?? $advertisement->type);
+        $this->contentPolicy->ensureAllowed($prospectiveType, $prospectiveContent);
 
-        $advertisement = DB::transaction(function () use ($actor, $advertisement, $changes, &$revertedFromPublished) {
+        $revertedFromPublished = false;
+        $restrictedRouteEditAttempt = false;
+
+        $advertisement = DB::transaction(function () use ($actor, $advertisement, $changes, &$revertedFromPublished, &$restrictedRouteEditAttempt) {
             $trackedKeys = array_merge(array_keys($changes), ['status', 'expires_at']);
             $before = $advertisement->only($trackedKeys);
+
+            $beforeOrigin = $advertisement->origin_country;
+            $beforeDestination = $advertisement->destination_country;
+            $wasRestrictedRoute = $advertisement->type === Advertisement::TYPE_TRAVELER
+                && $this->isRestrictedIranCanadaRoute($beforeOrigin, $beforeDestination);
 
             // Captured *before* fill()/save(): Eloquent's save() calls
             // syncOriginal() internally, so getOriginal('status') read
@@ -184,6 +206,44 @@ class AdvertisementService
 
             $advertisement->fill($changes);
             $advertisement->save();
+
+            $isRestrictedRouteNow = $advertisement->type === Advertisement::TYPE_TRAVELER
+                && $this->isRestrictedIranCanadaRoute(
+                    $advertisement->origin_country,
+                    $advertisement->destination_country,
+                );
+
+            $restrictedRouteEditAttempt = $wasPublished
+                && ! $wasRestrictedRoute
+                && $isRestrictedRouteNow
+                && (
+                    strtoupper(trim((string) $beforeOrigin)) !== strtoupper(trim((string) $advertisement->origin_country))
+                    || strtoupper(trim((string) $beforeDestination)) !== strtoupper(trim((string) $advertisement->destination_country))
+                );
+
+            if ($restrictedRouteEditAttempt) {
+                $this->auditLog->log(
+                    $actor,
+                    'advertisement.restricted_route_edit_attempt',
+                    Advertisement::class,
+                    $advertisement->id,
+                    [
+                        'user_id' => $actor->id,
+                        'type' => Advertisement::TYPE_TRAVELER,
+                        'origin_country' => $beforeOrigin,
+                        'destination_country' => $beforeDestination,
+                        'status' => Advertisement::STATUS_PUBLISHED,
+                    ],
+                    [
+                        'user_id' => $actor->id,
+                        'type' => Advertisement::TYPE_TRAVELER,
+                        'origin_country' => $advertisement->origin_country,
+                        'destination_country' => $advertisement->destination_country,
+                        'status' => $advertisement->status,
+                        'requires_admin_review' => true,
+                    ],
+                );
+            }
 
             // Phase 17C-2 — captured immediately after this specific
             // save(), before the expires_at recompute below performs a
@@ -443,6 +503,63 @@ class AdvertisementService
         // safe no-op for a second dispatch since its own query only ever
         // acts on still-`sent` rows) — dispatched unconditionally, same
         // reasoning as reject() above.
+        RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
+
+        return $advertisement;
+    }
+
+    /**
+     * Admin-facing "Delete" operation.
+     *
+     * Product decision: the Admin UI presents this as "Delete", but the
+     * database record is preserved as archived so audit history, moderation
+     * history, and Telegram publication history remain traceable.
+     *
+     * Unlike archive(), this operation is intentionally allowed from
+     * pending_review too, because an Admin must be able to remove any
+     * advertisement directly from the management screen without first
+     * approving/rejecting it.
+     *
+     * No owner notification is dispatched here. Any still-sent Telegram
+     * publication is retracted after the transaction commits.
+     */
+    public function removeByModerator(User $actor, Advertisement $advertisement): Advertisement
+    {
+        $this->guardActorIsActive($actor);
+
+        Gate::forUser($actor)->authorize('archive', $advertisement);
+
+        $advertisement = DB::transaction(function () use ($actor, $advertisement) {
+            $locked = Advertisement::query()
+                ->whereKey($advertisement->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked) {
+                throw new RuntimeException('Advertisement no longer exists.');
+            }
+
+            $before = [
+                'status' => $locked->status,
+                'deleted_at' => $locked->deleted_at,
+            ];
+
+            $this->auditLog->log(
+                $actor,
+                'advertisement.removed_by_moderator',
+                Advertisement::class,
+                $locked->id,
+                $before,
+                [
+                    'soft_deleted' => true,
+                ],
+            );
+
+            $locked->delete();
+
+            return $locked;
+        });
+
         RetractAdvertisementTelegramPublicationsJob::dispatch($advertisement->id);
 
         return $advertisement;
@@ -904,6 +1021,15 @@ class AdvertisementService
         }
 
         $this->publisher->publishIfEnabled($advertisement, $event);
+    }
+
+    private function isRestrictedIranCanadaRoute(mixed $originCountry, mixed $destinationCountry): bool
+    {
+        $origin = strtoupper(trim((string) $originCountry));
+        $destination = strtoupper(trim((string) $destinationCountry));
+
+        return ($origin === 'IR' && $destination === 'CA')
+            || ($origin === 'CA' && $destination === 'IR');
     }
 
     private function onlyMaterialFields(array $data): array

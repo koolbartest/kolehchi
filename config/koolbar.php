@@ -24,6 +24,36 @@ return [
         'chat_id_channel' => env('TELEGRAM_CHAT_ID_CHANNEL'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Koolbar Telegram → Kolehchi Import Bridge
+    |--------------------------------------------------------------------------
+    |
+    | Secret مستقل برای ارتباط Server-to-Server بین Koolbar Vancouver Bot
+    | و Kolehchi.
+    |
+    | اولویت با فایل خصوصی زیر است:
+    |
+    | storage/app/private/koolbar_import_bridge_secret
+    |
+    | اگر فایل وجود نداشته باشد، برای سازگاری قبلی از
+    | KOOLBAR_IMPORT_BRIDGE_SECRET در Environment استفاده می‌شود.
+    |
+    | Secret هرگز نباید داخل Repository یا Public Web Root قرار بگیرد.
+    |
+    */
+    'import_bridge' => [
+        'secret' => (static function (): string {
+            $secretFile = storage_path('app/private/koolbar_import_bridge_secret');
+
+            if (is_file($secretFile) && is_readable($secretFile)) {
+                return trim((string) file_get_contents($secretFile));
+            }
+
+            return trim((string) env('KOOLBAR_IMPORT_BRIDGE_SECRET', ''));
+        })(),
+    ],
+
     // Phase 12B-1: fallback listing duration (days) used by
     // AdvertisementService::calculateExpiresAt() for cargo/companion
     // advertisements with no travel_date to derive an expiration from.

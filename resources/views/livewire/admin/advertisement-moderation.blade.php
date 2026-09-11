@@ -1,146 +1,191 @@
-{{-- بازطراحی بصری صف مدیریت آگهی‌ها — همان سیستم تیره/طلایی Admin Shell
-     تأییدشده. هیچ Filter/Action/Route/Policy/منطق تغییر نکرده — فقط
-     Markup/کلاس‌ها. صفحهٔ Detail/Review جداگانه‌ای برای آگهی وجود ندارد —
-     برخلاف Traveler Verification، فیلتر/بازبینی/اقدامات همه همین‌جا،
-     درون‌خطی روی هر ردیف/کارت است. --}}
-<div>
-    <h1 class="text-h2 md:text-h1 font-bold text-cream mb-6">{{ __('admin.advertisements_title') }}</h1>
-
-    <div class="bg-navy-surface border border-navy-border rounded-xl p-4 mb-6 space-y-3">
-        <div class="flex flex-col sm:flex-row gap-3">
-            <div class="flex-1">
-                <label for="ad-mod-keyword" class="sr-only">{{ __('admin.advertisements_keyword_label') }}</label>
-                <input
-                    id="ad-mod-keyword"
-                    type="text"
-                    wire:model.live.debounce.400ms="keyword"
-                    placeholder="{{ __('admin.advertisements_keyword_placeholder') }}"
-                    class="w-full rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-body text-cream placeholder:text-cream/50 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors"
-                >
-            </div>
-            <div>
-                <label for="ad-mod-status" class="sr-only">{{ __('admin.advertisements_status_filter_label') }}</label>
-                <select id="ad-mod-status" wire:model.live="status" class="w-full sm:w-auto rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-body text-cream focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-                    <option value="">{{ __('admin.advertisements_all_statuses') }}</option>
-                    <option value="pending_review">{{ __('advertisements.status_pending_review') }}</option>
-                    <option value="published">{{ __('advertisements.status_published') }}</option>
-                    <option value="rejected">{{ __('advertisements.status_rejected') }}</option>
-                    <option value="suspended">{{ __('advertisements.status_suspended') }}</option>
-                    <option value="expired">{{ __('advertisements.status_expired') }}</option>
-                    <option value="archived">{{ __('advertisements.status_archived') }}</option>
-                </select>
-            </div>
-            <div>
-                <label for="ad-mod-type" class="sr-only">{{ __('admin.advertisements_type_filter_label') }}</label>
-                <select id="ad-mod-type" wire:model.live="type" class="w-full sm:w-auto rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-body text-cream focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-                    <option value="">{{ __('advertisements.filter_all_types') }}</option>
-                    <option value="cargo">{{ __('advertisements.type_cargo') }}</option>
-                    <option value="traveler">{{ __('advertisements.type_traveler') }}</option>
-                    <option value="companion">{{ __('advertisements.type_companion') }}</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-                <label for="ad-mod-origin-country" class="sr-only">{{ __('advertisements.field_origin_country') }}</label>
-                <input id="ad-mod-origin-country" type="text" wire:model.live.debounce.400ms="originCountry" maxlength="2" placeholder="{{ __('advertisements.field_origin_country') }}" class="w-full rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-small text-cream placeholder:text-cream/50 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-            </div>
-            <div>
-                <label for="ad-mod-origin-city" class="sr-only">{{ __('advertisements.filter_origin_city') }}</label>
-                <input id="ad-mod-origin-city" type="text" wire:model.live.debounce.400ms="originCity" placeholder="{{ __('advertisements.filter_origin_city') }}" class="w-full rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-small text-cream placeholder:text-cream/50 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-            </div>
-            <div>
-                <label for="ad-mod-destination-country" class="sr-only">{{ __('advertisements.field_destination_country') }}</label>
-                <input id="ad-mod-destination-country" type="text" wire:model.live.debounce.400ms="destinationCountry" maxlength="2" placeholder="{{ __('advertisements.field_destination_country') }}" class="w-full rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-small text-cream placeholder:text-cream/50 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-            </div>
-            <div>
-                <label for="ad-mod-destination-city" class="sr-only">{{ __('advertisements.filter_destination_city') }}</label>
-                <input id="ad-mod-destination-city" type="text" wire:model.live.debounce.400ms="destinationCity" placeholder="{{ __('advertisements.filter_destination_city') }}" class="w-full rounded-lg border border-navy-border bg-navy-surface-2 px-3 py-2.5 text-small text-cream placeholder:text-cream/50 focus:outline-none focus:ring-2 focus:ring-gold focus:border-gold transition-colors">
-            </div>
-        </div>
-
-        <div>
-            <button type="button" wire:click="filterPendingTravelers" class="inline-flex items-center gap-1.5 text-caption font-medium border border-gold/30 rounded-lg px-3 py-1.5 text-gold hover:bg-navy-surface-2 transition-colors">
-                <x-heroicon-o-shield-check class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
-                {{ __('admin.advertisements_pending_travelers_quick_filter') }}
-            </button>
-        </div>
-    </div>
-
+<div class="space-y-5 pt-4 md:pt-6">
     @php
-        $typeBadge = [
-            'cargo' => 'truck',
+        $statusBadge = [
+            'pending_review' => ['icon' => 'clock', 'style' => 'background:#dc2626;color:#fff;border-color:#ef4444;'],
+            'published' => ['icon' => 'check-circle', 'style' => 'background:#15803d;color:#fff;border-color:#22c55e;'],
+            'rejected' => ['icon' => 'x-circle', 'style' => 'background:#7f1d1d;color:#fff;border-color:#ef4444;'],
+            'suspended' => ['icon' => 'exclamation-triangle', 'style' => 'background:#92400e;color:#fff;border-color:#f59e0b;'],
+            'expired' => ['icon' => 'no-symbol', 'style' => 'background:#334155;color:#fff;border-color:#64748b;'],
+            'archived' => ['icon' => 'archive-box', 'style' => 'background:#334155;color:#fff;border-color:#64748b;'],
+        ];
+
+        $typeRowStyle = [
+            'traveler' => 'background:linear-gradient(90deg,rgba(159,18,57,.22),rgba(10,26,46,.82) 32%);',
+            'cargo' => 'background:linear-gradient(90deg,rgba(30,64,175,.20),rgba(10,26,46,.82) 32%);',
+            'companion' => 'background:linear-gradient(90deg,rgba(6,95,70,.22),rgba(10,26,46,.82) 32%);',
+        ];
+
+        $typeBadgeStyle = [
+            'traveler' => 'background:rgba(159,18,57,.58);border-color:rgba(244,114,182,.65);',
+            'cargo' => 'background:rgba(15,39,71,.95);border-color:rgba(96,165,250,.50);',
+            'companion' => 'background:rgba(6,78,59,.82);border-color:rgba(52,211,153,.52);',
+        ];
+
+        $typeIcon = [
             'traveler' => 'paper-airplane',
+            'cargo' => 'truck',
             'companion' => 'heart',
         ];
-        $statusBadge = [
-            'pending_review' => ['icon' => 'clock', 'class' => 'bg-navy-surface-2 border border-gold/30 text-gold'],
-            'published' => ['icon' => 'check-circle', 'class' => 'bg-navy-surface-2 border border-navy-border text-cream'],
-            'rejected' => ['icon' => 'x-circle', 'class' => 'bg-navy-surface-2 border border-danger/40 text-danger'],
-            'suspended' => ['icon' => 'exclamation-triangle', 'class' => 'bg-navy-surface-2 border border-gold/30 text-gold'],
-            'expired' => ['icon' => 'no-symbol', 'class' => 'bg-navy-surface-2 border border-navy-border text-cream/75'],
-            'archived' => ['icon' => 'archive-box', 'class' => 'bg-navy-surface-2 border border-navy-border text-cream/75'],
-        ];
+
+        $sortArrow = function (string $column) use ($sortBy, $sortDirection): string {
+            if ($sortBy !== $column) {
+                return '↕';
+            }
+
+            return $sortDirection === 'asc' ? '↑' : '↓';
+        };
     @endphp
 
     @if($advertisements->isEmpty())
-        <div class="bg-navy-surface border border-navy-border rounded-xl p-8 text-center text-cream/75">
+        <div
+            class="rounded-2xl border border-white/10 p-8 text-center text-base font-bold text-white/70"
+            style="background:rgba(10,26,46,.78);"
+        >
             {{ __('advertisements.no_results') }}
         </div>
     @else
-        {{-- نمای دسکتاپ: جدول کامل (فقط md به بالا) --}}
-        <div class="hidden md:block bg-navy-surface border border-navy-border rounded-xl overflow-hidden">
-            <table class="w-full text-small">
-                <thead>
-                    <tr class="bg-navy-surface-2 text-caption text-cream/75 uppercase tracking-wide">
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.advertisements_col_title') }}</th>
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.advertisements_col_type') }}</th>
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.advertisements_col_status') }}</th>
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.advertisements_col_route') }}</th>
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.advertisements_col_owner') }}</th>
-                        <th scope="col" class="p-3 text-right font-medium">{{ __('admin.actions') }}</th>
+        <div
+            class="hidden md:block overflow-hidden rounded-2xl border border-white/10 shadow-xl shadow-black/10"
+            style="background:rgba(10,26,46,.80); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);"
+        >
+            <table class="w-full table-auto text-sm">
+                <thead style="background:rgba(255,255,255,.10); border-bottom:1px solid rgba(255,255,255,.20);">
+                    <tr class="text-white/90">
+                        <th class="px-4 py-4 text-right">
+                            <button
+                                type="button"
+                                wire:click="sort('user')"
+                                class="inline-flex items-center gap-2.5 font-black text-white hover:text-violet-200 transition" style="font-size:18px;line-height:1.2;"
+                            >
+                                {{ __('admin.advertisements_col_owner') }}
+                                <span class="font-black text-white/80" style="font-size:16px;line-height:1;">{{ $sortArrow('user') }}</span>
+                            </button>
+                        </th>
+
+                        <th class="px-4 py-4 text-right">
+                            <button
+                                type="button"
+                                wire:click="sort('route')"
+                                class="inline-flex items-center gap-2.5 font-black text-white hover:text-violet-200 transition" style="font-size:18px;line-height:1.2;"
+                            >
+                                {{ __('admin.advertisements_col_route') }}
+                                <span class="font-black text-white/80" style="font-size:16px;line-height:1;">{{ $sortArrow('route') }}</span>
+                            </button>
+                        </th>
+
+                        <th class="px-4 py-4 text-right">
+                            <button
+                                type="button"
+                                wire:click="sort('type')"
+                                class="inline-flex items-center gap-2.5 font-black text-white hover:text-violet-200 transition" style="font-size:18px;line-height:1.2;"
+                            >
+                                {{ __('admin.advertisements_col_type') }}
+                                <span class="font-black text-white/80" style="font-size:16px;line-height:1;">{{ $sortArrow('type') }}</span>
+                            </button>
+                        </th>
+
+                        <th class="px-4 py-4 text-right">
+                            <button
+                                type="button"
+                                wire:click="sort('status')"
+                                class="inline-flex items-center gap-2.5 font-black text-white hover:text-violet-200 transition" style="font-size:18px;line-height:1.2;"
+                            >
+                                {{ __('admin.advertisements_col_status') }}
+                                <span class="font-black text-white/80" style="font-size:16px;line-height:1;">{{ $sortArrow('status') }}</span>
+                            </button>
+                        </th>
+
+                        <th class="px-4 py-4 text-right font-black text-white" style="font-size:18px;line-height:1.2;">
+                            {{ __('admin.advertisements_col_title') }}
+                        </th>
+
+                        <th class="px-4 py-4 text-right font-black text-white" style="font-size:18px;line-height:1.2;">
+                            {{ __('admin.actions') }}
+                        </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-navy-border">
+
+                <tbody class="divide-y divide-white/10">
                     @foreach($advertisements as $advertisement)
-                        @php($badge = $statusBadge[$advertisement->status] ?? $statusBadge['pending_review'])
-                        <tr class="align-top hover:bg-navy-surface-2/50 transition-colors" wire:key="ad-mod-row-{{ $advertisement->id }}">
-                            <td class="p-3">
-                                <div class="text-cream font-medium">{{ $advertisement->title }}</div>
-                                @if($advertisement->travel_date)
-                                    <div class="flex items-center gap-1 text-caption text-cream/75 mt-1">
-                                        <x-heroicon-o-calendar class="w-3 h-3 shrink-0" width="12" height="12" aria-hidden="true" />
-                                        {{ $advertisement->travel_date->toDateString() }}
+                        @php
+                            $badge = $statusBadge[$advertisement->status] ?? $statusBadge['pending_review'];
+                        @endphp
+
+                        <tr
+                            wire:key="ad-mod-row-{{ $advertisement->id }}"
+                            class="transition hover:brightness-110"
+                            style="{{ $typeRowStyle[$advertisement->type] ?? 'background:rgba(10,26,46,.76);' }}"
+                        >
+                            <td class="px-3 py-2.5">
+                                <div class="min-w-[150px]">
+                                    <div class="text-sm font-black text-white leading-5">
+                                        {{ $advertisement->user?->name ?? __('advertisements.unknown_owner') }}
                                     </div>
-                                @endif
-                                @if($advertisement->rejection_reason)
-                                    <div class="text-caption text-danger mt-1">{{ $advertisement->rejection_reason }}</div>
-                                @endif
+
+                                    @if($advertisement->user?->email)
+                                        <div class="mt-0.5 max-w-[190px] truncate text-[11px] font-medium text-white/50">
+                                            {{ $advertisement->user?->email }}
+                                        </div>
+                                    @endif
+                                </div>
                             </td>
-                            <td class="p-3">
-                                <span class="inline-flex items-center gap-1.5 text-cream/90">
-                                    <x-dynamic-component :component="'heroicon-o-'.($typeBadge[$advertisement->type] ?? 'truck')" class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
+
+                            <td class="px-3 py-2.5">
+                                <div dir="ltr" class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-black text-white">
+                                    <span>{{ $advertisement->origin_city ?? $advertisement->origin_country ?? '—' }}</span>
+                                    <span class="text-white/40">→</span>
+                                    <span>{{ $advertisement->destination_city ?? $advertisement->destination_country ?? '—' }}</span>
+                                </div>
+
+                                <div dir="ltr" class="mt-0.5 text-[10px] font-bold tracking-wide text-white/45">
+                                    {{ $advertisement->origin_country ?? '—' }}
+                                    →
+                                    {{ $advertisement->destination_country ?? '—' }}
+                                </div>
+                            </td>
+
+                            <td class="px-3 py-2.5">
+                                <span
+                                    class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-black text-white"
+                                    style="{{ $typeBadgeStyle[$advertisement->type] ?? 'background:rgba(15,30,50,.78);border-color:rgba(255,255,255,.12);' }}"
+                                >
+                                    <x-dynamic-component
+                                        :component="'heroicon-o-'.($typeIcon[$advertisement->type] ?? 'truck')"
+                                        class="w-4 h-4"
+                                        aria-hidden="true"
+                                    />
                                     {{ __('advertisements.type_'.$advertisement->type) }}
                                 </span>
                             </td>
-                            <td class="p-3">
-                                <span class="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ $badge['class'] }}">
-                                    <x-dynamic-component :component="'heroicon-o-'.$badge['icon']" class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
+
+                            <td class="px-3 py-2.5">
+                                <span
+                                    class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-black"
+                                    style="{{ $badge['style'] }}"
+                                >
+                                    <x-dynamic-component
+                                        :component="'heroicon-o-'.$badge['icon']"
+                                        class="w-3.5 h-3.5"
+                                        aria-hidden="true"
+                                    />
                                     {{ __('advertisements.status_'.$advertisement->status) }}
                                 </span>
                             </td>
-                            <td class="p-3 text-cream/90">
-                                {{ $advertisement->origin_country ?? '—' }}/{{ $advertisement->origin_city ?? '—' }}
-                                ←
-                                {{ $advertisement->destination_country ?? '—' }}/{{ $advertisement->destination_city ?? '—' }}
+
+                            <td class="px-3 py-2.5">
+                                <div
+                                    class="max-w-[210px] truncate text-xs font-semibold text-white/65"
+                                    title="{{ $advertisement->title }}"
+                                >
+                                    {{ $advertisement->title }}
+                                </div>
                             </td>
-                            <td class="p-3">
-                                <div class="text-cream">{{ $advertisement->user?->name ?? __('advertisements.unknown_owner') }}</div>
-                                <div class="text-caption text-cream/75 break-all">{{ $advertisement->user?->email }}</div>
-                            </td>
-                            <td class="p-3">
-                                @include('livewire.admin.partials.advertisement-moderation-actions', ['advertisement' => $advertisement])
+
+                            <td class="px-3 py-2">
+                                @include(
+                                    'livewire.admin.partials.advertisement-moderation-actions',
+                                    ['advertisement' => $advertisement]
+                                )
                             </td>
                         </tr>
                     @endforeach
@@ -148,56 +193,165 @@
             </table>
         </div>
 
-        {{-- نمای موبایل: Card به‌جای جدول --}}
-        <div class="md:hidden space-y-3">
+        <div class="md:hidden space-y-2">
             @foreach($advertisements as $advertisement)
-                @php($badge = $statusBadge[$advertisement->status] ?? $statusBadge['pending_review'])
-                <div class="bg-navy-surface border border-navy-border rounded-xl p-4" wire:key="ad-mod-card-{{ $advertisement->id }}">
-                    <div class="flex justify-between items-start gap-2">
+                @php
+                    $badge = $statusBadge[$advertisement->status] ?? $statusBadge['pending_review'];
+                @endphp
+
+                <div
+                    wire:key="ad-mod-card-{{ $advertisement->id }}"
+                    class="rounded-xl border border-white/10 px-3 py-3"
+                    style="{{ $typeRowStyle[$advertisement->type] ?? 'background:rgba(10,26,46,.80);' }}"
+                >
+                    <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="font-bold text-cream truncate">{{ $advertisement->title }}</p>
-                            <p class="flex items-center gap-1.5 text-caption text-cream/75 mt-0.5">
-                                <x-dynamic-component :component="'heroicon-o-'.($typeBadge[$advertisement->type] ?? 'truck')" class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
-                                {{ __('advertisements.type_'.$advertisement->type) }}
-                            </p>
+                            <div class="truncate text-sm font-black text-white">
+                                {{ $advertisement->user?->name ?? __('advertisements.unknown_owner') }}
+                            </div>
+
+                            @if($advertisement->user?->email)
+                                <div class="mt-0.5 truncate text-[11px] font-medium text-white/45">
+                                    {{ $advertisement->user?->email }}
+                                </div>
+                            @endif
                         </div>
-                        <span class="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ $badge['class'] }}">
-                            <x-dynamic-component :component="'heroicon-o-'.$badge['icon']" class="w-3.5 h-3.5 shrink-0" width="14" height="14" aria-hidden="true" />
+
+                        <span
+                            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-black"
+                            style="{{ $badge['style'] }}"
+                        >
                             {{ __('advertisements.status_'.$advertisement->status) }}
                         </span>
                     </div>
 
-                    <p class="flex items-center gap-1.5 text-small text-cream/90 mt-3">
-                        <x-heroicon-o-map-pin class="w-4 h-4 text-cream/50 shrink-0" width="16" height="16" aria-hidden="true" />
-                        {{ $advertisement->origin_country ?? '—' }}/{{ $advertisement->origin_city ?? '—' }}
-                        ←
-                        {{ $advertisement->destination_country ?? '—' }}/{{ $advertisement->destination_city ?? '—' }}
-                    </p>
+                    <div class="mt-2.5 flex items-center justify-between gap-3">
+                        <div dir="ltr" class="min-w-0 truncate text-sm font-black text-white">
+                            {{ $advertisement->origin_city ?? $advertisement->origin_country ?? '—' }}
+                            <span class="mx-1 text-white/40">→</span>
+                            {{ $advertisement->destination_city ?? $advertisement->destination_country ?? '—' }}
+                        </div>
 
-                    @if($advertisement->travel_date)
-                        <p class="flex items-center gap-1.5 text-small text-cream/90 mt-1.5">
-                            <x-heroicon-o-calendar class="w-4 h-4 text-cream/50 shrink-0" width="16" height="16" aria-hidden="true" />
-                            {{ $advertisement->travel_date->toDateString() }}
-                        </p>
+                        <span
+                            class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-black text-white"
+                            style="{{ $typeBadgeStyle[$advertisement->type] ?? 'background:rgba(15,30,50,.78);border-color:rgba(255,255,255,.12);' }}"
+                        >
+                            {{ __('advertisements.type_'.$advertisement->type) }}
+                        </span>
+                    </div>
+
+                    @if($advertisement->title)
+                        <div class="mt-2 truncate text-[11px] font-semibold text-white/50">
+                            {{ $advertisement->title }}
+                        </div>
                     @endif
 
-                    <p class="text-caption text-cream/75 mt-2">
-                        {{ $advertisement->user?->name ?? __('advertisements.unknown_owner') }}
-                        —
-                        <span class="break-all">{{ $advertisement->user?->email }}</span>
-                    </p>
-
-                    @if($advertisement->rejection_reason)
-                        <p class="text-caption text-danger mt-1">{{ $advertisement->rejection_reason }}</p>
-                    @endif
-
-                    <div class="mt-3 pt-3 border-t border-navy-border">
-                        @include('livewire.admin.partials.advertisement-moderation-actions', ['advertisement' => $advertisement])
+                    <div class="mt-2.5 border-t border-white/10 pt-2.5">
+                        @include(
+                            'livewire.admin.partials.advertisement-moderation-actions',
+                            ['advertisement' => $advertisement]
+                        )
                     </div>
                 </div>
             @endforeach
         </div>
 
-        <div class="mt-6">{{ $advertisements->links() }}</div>
+        @if($advertisements->hasPages())
+            <nav class="mt-7 flex justify-center" aria-label="Pagination">
+                <div class="inline-flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#0a1a2e]/90 px-3 py-2 shadow-lg">
+                    {{-- Previous --}}
+                    @if($advertisements->onFirstPage())
+                        <span
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-black text-white/25"
+                            aria-disabled="true"
+                        >
+                            ‹
+                        </span>
+                    @else
+                        <button
+                            type="button"
+                            wire:click="previousPage"
+                            wire:loading.attr="disabled"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-black text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                            aria-label="صفحه قبل"
+                        >
+                            ‹
+                        </button>
+                    @endif
+
+                    @php
+                        $currentPage = $advertisements->currentPage();
+                        $lastPage = $advertisements->lastPage();
+
+                        $pages = collect([
+                            1,
+                            2,
+                            $currentPage - 2,
+                            $currentPage - 1,
+                            $currentPage,
+                            $currentPage + 1,
+                            $currentPage + 2,
+                            $lastPage - 1,
+                            $lastPage,
+                        ])
+                            ->filter(fn ($page) => $page >= 1 && $page <= $lastPage)
+                            ->unique()
+                            ->sort()
+                            ->values();
+
+                        $previousRenderedPage = null;
+                    @endphp
+
+                    @foreach($pages as $page)
+                        @if($previousRenderedPage !== null && $page - $previousRenderedPage > 1)
+                            <span class="px-1 text-sm font-bold text-white/35">...</span>
+                        @endif
+
+                        @if($page === $currentPage)
+                            <span
+                                aria-current="page"
+                                class="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-white px-3 text-sm font-black text-[#0a1a2e] shadow"
+                            >
+                                {{ $page }}
+                            </span>
+                        @else
+                            <button
+                                type="button"
+                                wire:click="gotoPage({{ $page }})"
+                                wire:loading.attr="disabled"
+                                class="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-3 text-sm font-black text-white/75 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                                aria-label="صفحه {{ $page }}"
+                            >
+                                {{ $page }}
+                            </button>
+                        @endif
+
+                        @php
+                            $previousRenderedPage = $page;
+                        @endphp
+                    @endforeach
+
+                    {{-- Next --}}
+                    @if($advertisements->hasMorePages())
+                        <button
+                            type="button"
+                            wire:click="nextPage"
+                            wire:loading.attr="disabled"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-black text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                            aria-label="صفحه بعد"
+                        >
+                            ›
+                        </button>
+                    @else
+                        <span
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-black text-white/25"
+                            aria-disabled="true"
+                        >
+                            ›
+                        </span>
+                    @endif
+                </div>
+            </nav>
+        @endif
     @endif
 </div>

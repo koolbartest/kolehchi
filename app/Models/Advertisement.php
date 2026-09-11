@@ -24,6 +24,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * دقیقاً همان الگویی که AdminAuditLog::booted() برای Append-only و
  * User::healExpiredSuspensionIfNeeded() برای انقضای Suspend در Phase 1
  * استفاده کرده‌اند.
+ *
+ * Kolehchi Koolbar Import Bridge:
+ * Advertisementهای واردشده از Koolbar Telegram می‌توانند user_id=null
+ * داشته باشند. منبع Import و شناسه خارجی و metadata فنی آن‌ها در ستون‌های
+ * مستقل source/source_external_id/source_metadata_json/imported_at
+ * نگهداری می‌شود و به User جعلی متصل نمی‌شوند.
  */
 class Advertisement extends Model
 {
@@ -81,6 +87,10 @@ class Advertisement extends Model
      * expires_at, approved_by, approved_at, views_count) عمداً اینجا
      * نیستند — تغییر آن‌ها (مثلاً توسط بازبینی Staff یا انقضای خودکار
      * فاز بعد) نباید این قید را دوباره فعال کند.
+     *
+     * فیلدهای Import Bridge نیز عمداً MATERIAL_FIELDS نیستند؛ تغییر
+     * metadata فنی منبع Import نباید یک Traveler منتشرشده را به
+     * pending_review برگرداند.
      */
     public const MATERIAL_FIELDS = [
         'type',
@@ -99,6 +109,13 @@ class Advertisement extends Model
 
     protected $fillable = [
         'user_id',
+
+        // Koolbar Telegram → Kolehchi Import Bridge.
+        'source',
+        'source_external_id',
+        'source_metadata_json',
+        'imported_at',
+
         'type',
         'status',
         'origin_country',
@@ -125,6 +142,11 @@ class Advertisement extends Model
             'travel_date' => 'date',
             'price' => 'decimal:2',
             'meta_json' => 'array',
+
+            // Koolbar Telegram → Kolehchi Import Bridge.
+            'source_metadata_json' => 'array',
+            'imported_at' => 'datetime',
+
             'views_count' => 'integer',
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
@@ -162,12 +184,29 @@ class Advertisement extends Model
                 return;
             }
 
-            if ($advertisement->isDirty(self::MATERIAL_FIELDS)) {
+            if (! $advertisement->isDirty(self::MATERIAL_FIELDS)) {
+                return;
+            }
+
+            $origin = strtoupper(trim((string) $advertisement->origin_country));
+            $destination = strtoupper(trim((string) $advertisement->destination_country));
+
+            $isRestrictedIranCanadaRoute =
+                ($origin === 'IR' && $destination === 'CA')
+                || ($origin === 'CA' && $destination === 'IR');
+
+            if ($isRestrictedIranCanadaRoute) {
                 $advertisement->status = self::STATUS_PENDING_REVIEW;
             }
         });
     }
 
+    /**
+     * برای Advertisementهای Native یک User واقعی وجود دارد.
+     * Imported Advertisementهای Koolbar می‌توانند user_id=null داشته
+     * باشند؛ Eloquent در آن حالت این Relationship را به null Resolve
+     * می‌کند و User جعلی ساخته نمی‌شود.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

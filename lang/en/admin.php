@@ -5,6 +5,7 @@ return [
     'nav_dashboard' => 'Dashboard',
     'nav_users' => 'Users',
     'nav_advertisements' => 'Advertisement Moderation',
+    'nav_content_guard' => 'Blocked Content',
     'nav_traveler_verifications' => 'Traveler Verification Review',
     'nav_interaction_disputes' => 'Interaction Disputes',
     'nav_reports' => 'Report Moderation',

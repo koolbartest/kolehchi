@@ -5,6 +5,7 @@ return [
     'nav_dashboard' => 'داشبورد',
     'nav_users' => 'کاربران',
     'nav_advertisements' => 'مدیریت آگهی‌ها',
+    'nav_content_guard' => 'کلمات ممنوع',
     'nav_traveler_verifications' => 'بررسی مسافر ثبت‌نام‌شده',
     'nav_interaction_disputes' => 'اختلاف‌های تعامل',
     'nav_reports' => 'مدیریت گزارش‌ها',
