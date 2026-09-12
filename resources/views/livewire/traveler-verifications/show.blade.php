@@ -138,7 +138,7 @@
                             @endif
                         </p>
 
-                        <input type="file" wire:model="documentUploads.{{ $type }}" class="block w-full text-caption text-cream/75 file:mr-2 file:rounded-lg file:border-0 file:bg-navy-surface-2 file:px-3 file:py-1.5 file:text-caption file:text-gold">
+                        <input type="file" wire:model="documentUploads.{{ $type }}" accept="image/jpeg,image/png,application/pdf" class="block w-full text-caption text-cream/75 file:mr-2 file:rounded-lg file:border-0 file:bg-navy-surface-2 file:px-3 file:py-1.5 file:text-caption file:text-gold">
                         @error('documentUploads.'.$type) <p role="alert" class="text-caption text-danger mt-1">{{ $message }}</p> @enderror
 
                         <button
