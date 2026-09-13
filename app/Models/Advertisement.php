@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -239,6 +240,21 @@ class Advertisement extends Model
     public function telegramPublications(): HasMany
     {
         return $this->hasMany(AdvertisementTelegramPublication::class)->latest();
+    }
+
+    /**
+     * Kolehchi traveler-review — the TravelerVerification linked to this
+     * exact advertisement, if any (App\Models\TravelerVerification::
+     * advertisement_id remains the sole per-advertisement authorization
+     * boundary — see that model's docblock). Nothing prevents more than one
+     * row from sharing the same advertisement_id at the database level, so
+     * `latest()` deterministically picks the most recently created one —
+     * consumed by App\Http\Livewire\Admin\AdvertisementReview and by
+     * AdvertisementService::approve()'s document-completeness gate.
+     */
+    public function travelerVerification(): HasOne
+    {
+        return $this->hasOne(TravelerVerification::class)->latest();
     }
 
     public function isPendingReview(): bool

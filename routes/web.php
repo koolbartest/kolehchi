@@ -4,7 +4,9 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PendingRegistrationVerificationController;
 use App\Http\Controllers\CommercialAdvertisementClickController;
+use App\Http\Controllers\TravelerVerificationDocumentController;
 use App\Http\Livewire\Admin\AdvertisementModeration;
+use App\Http\Livewire\Admin\AdvertisementReview;
 use App\Http\Livewire\Admin\AdminAccessManagement;
 use App\Http\Livewire\Admin\AuditLogViewer;
 use App\Http\Livewire\Admin\BroadcastMessageManager;
@@ -130,6 +132,13 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::get('/traveler-verifications/create', TravelerVerificationCreate::class)->name('traveler-verifications.create');
     Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationShow::class)->name('traveler-verifications.show');
 
+    // Kolehchi traveler-review — the single authenticated route serving a
+    // traveler document's actual bytes, for both its owner and staff. See
+    // App\Http\Controllers\TravelerVerificationDocumentController's own
+    // docblock for why this is the ONLY read path.
+    Route::get('/traveler-verifications/{travelerVerification}/documents/{documentType}', [TravelerVerificationDocumentController::class, 'show'])
+        ->name('traveler-verifications.documents.show');
+
     Route::get('/shopping', ShoppingCreate::class)->name('shopping.create');
     Route::get('/shopping/requests', ShoppingMyRequests::class)->name('shopping.mine');
     Route::get('/shopping/requests/{shoppingRequest}', ShoppingShow::class)->name('shopping.show');
@@ -146,6 +155,13 @@ Route::middleware(['auth', 'verified', 'admin.staff', 'account.active'])
         Route::get('/settings', SettingsManager::class)->name('settings');
         Route::get('/audit-log', AuditLogViewer::class)->name('audit-log');
         Route::get('/advertisements', AdvertisementModeration::class)->name('advertisements');
+
+        // Kolehchi traveler-review — full advertisement detail page, added
+        // so an admin clicking a pending traveler advertisement can review
+        // it (including the new "Traveler document review" section) on its
+        // own page.
+        Route::get('/advertisements/{advertisement}', AdvertisementReview::class)->name('advertisements.show');
+
         Route::get('/traveler-verifications', TravelerVerificationModeration::class)->name('traveler-verifications');
         Route::get('/traveler-verifications/{travelerVerification}', TravelerVerificationReview::class)->name('traveler-verifications.show');
         Route::get('/interaction-disputes', InteractionDisputeModeration::class)->name('interaction-disputes');

@@ -173,12 +173,13 @@
                             </td>
 
                             <td class="px-3 py-2.5">
-                                <div
+                                <a
+                                    href="{{ route('admin.advertisements.show', $advertisement) }}"
                                     class="max-w-[210px] truncate text-xs font-semibold text-white/65"
                                     title="{{ $advertisement->title }}"
                                 >
                                     {{ $advertisement->title }}
-                                </div>
+                                </a>
                             </td>
 
                             <td class="px-3 py-2">
@@ -241,9 +242,9 @@
                     </div>
 
                     @if($advertisement->title)
-                        <div class="mt-2 truncate text-[11px] font-semibold text-white/50">
+                        <a href="{{ route('admin.advertisements.show', $advertisement) }}" class="mt-2 block truncate text-[11px] font-semibold text-white/50">
                             {{ $advertisement->title }}
-                        </div>
+                        </a>
                     @endif
 
                     <div class="mt-2.5 border-t border-white/10 pt-2.5">

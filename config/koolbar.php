@@ -91,4 +91,18 @@ return [
             'outlook.com',
         ],
     ],
+
+    // Kolehchi traveler-review — server-side allowlist enforced by both
+    // App\Http\Livewire\TravelerVerifications\Show (Livewire-level
+    // validation, fast feedback) and independently re-checked inside
+    // App\Services\TravelerVerificationDocumentService::upload() (never
+    // trusts the caller's own validation alone, same convention as every
+    // other Service in this app). max_size_kb deliberately generous enough
+    // for a phone-camera photo or scanned PDF of an ID/passport/ticket,
+    // while still bounding worst-case private-disk usage per document.
+    'traveler_documents' => [
+        'allowed_extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+        'allowed_mime_types' => ['application/pdf', 'image/jpeg', 'image/png'],
+        'max_size_kb' => 8192,
+    ],
 ];

@@ -74,6 +74,41 @@ class TravelerVerificationPolicy
         return $this->canModerate($actor);
     }
 
+    /**
+     * Kolehchi traveler-review — owner-only upload ability. Deliberately
+     * NOT canModerate()'s "or staff" branch, unlike cancel(): staff review
+     * documents (viewDocument()/manageDocumentReview() below) but never
+     * upload on the owner's behalf — that would defeat the point of the
+     * owner attesting to their own identity documents.
+     */
+    public function uploadDocument(User $actor, TravelerVerification $verification): bool
+    {
+        return $actor->id === $verification->user_id && $actor->isActive();
+    }
+
+    /**
+     * View/download a single document. Exactly the same rule as view()
+     * above (owner or moderator) — kept as its own named ability rather
+     * than reusing view() directly so App\Http\Controllers\
+     * TravelerVerificationDocumentController's intent reads clearly at the
+     * call site, and so this can diverge from view() later without
+     * silently changing document access too.
+     */
+    public function viewDocument(User $actor, TravelerVerification $verification): bool
+    {
+        return $actor->id === $verification->user_id || $this->canModerate($actor);
+    }
+
+    /**
+     * Admin-side document-review actions: send a message/request, request
+     * resubmission of specific documents, approve or reject the document
+     * review. Same bar as approve()/reject()/expire() above.
+     */
+    public function manageDocumentReview(User $actor, TravelerVerification $verification): bool
+    {
+        return $this->canModerate($actor);
+    }
+
     protected function canModerate(User $actor): bool
     {
         if (! $actor->isActive()) {
